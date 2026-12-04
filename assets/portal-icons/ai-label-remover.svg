@@ -1,8 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none">
-  <rect x="1" y="1" width="94" height="94" rx="20" fill="#eef1f8" stroke="#d3d9e8"/>
-  <rect x="20" y="24" width="48" height="40" rx="4" stroke="#33427a" stroke-width="4"/>
-  <path d="M24 58l14-15 9 9 6-6 11 12" stroke="#33427a" stroke-width="4" stroke-linejoin="round"/>
-  <circle cx="54" cy="35" r="4" fill="#33427a"/>
-  <circle cx="66" cy="66" r="14" fill="#eef1f8" stroke="#5545d3" stroke-width="4"/>
-  <path d="M60 60l12 12M72 60L60 72" stroke="#5545d3" stroke-width="4" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="ailr-bg" x1="0" y1="0" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6a5cf0"/>
+      <stop offset="1" stop-color="#2f3b78"/>
+    </linearGradient>
+  </defs>
+  <rect width="96" height="96" rx="22" fill="url(#ailr-bg)"/>
+  <rect x="14" y="20" width="54" height="44" rx="6" fill="#fff"/>
+  <path d="M18 60l15-17 10 10 7-7 14 14z" fill="#8f84f3"/>
+  <circle cx="55" cy="32" r="5" fill="#ffc94d"/>
+  <circle cx="66" cy="66" r="18" fill="#fff" stroke="#2f3b78" stroke-width="3"/>
+  <path d="M56 73l5-14 5 14M58 68.5h6M71.5 59v14" stroke="#2f3b78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M54 77l24-22" stroke="#e5484d" stroke-width="4" stroke-linecap="round"/>
 </svg>
