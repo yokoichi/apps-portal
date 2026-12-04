@@ -10,6 +10,7 @@ GitHub Pages で公開するアプリポータル用の静的サイトです。
 - Xブックマークエクスポーター Privacy: https://apps.yokoichi.jp/x-bookmark-exporter/privacy/
 - まとめて非表示 for メルカリ（メルカリ非公式） URL: https://apps.yokoichi.jp/matomete-hihyoji/ (Chrome Web Store申請準備中)
 - まとめて非表示 for メルカリ Privacy: https://apps.yokoichi.jp/matomete-hihyoji/privacy/
+- AI Label Remover URL: https://apps.yokoichi.jp/ai-label-remover/ (en: https://apps.yokoichi.jp/ai-label-remover/en/) (ブラウザ内C2PA削除ツール＋Lightroom Classicプラグイン配布)
 - kokomemo URL: https://apps.yokoichi.jp/kokomemo/ (en: https://apps.yokoichi.jp/kokomemo/en/) (App Store公開中)
 - kokomemo Privacy: https://apps.yokoichi.jp/kokomemo/privacy/ (en: https://apps.yokoichi.jp/kokomemo/en/privacy/)
 - kokomemo Support: https://apps.yokoichi.jp/kokomemo/support/ (en: https://apps.yokoichi.jp/kokomemo/en/support/)

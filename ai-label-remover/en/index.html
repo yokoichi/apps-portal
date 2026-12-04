@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Label Remover — Remove C2PA (Content Credentials) records from photos.</title>
+  <meta name="description" content="Remove C2PA (Content Credentials) records from JPEG files in your browser without changing image quality, plus a Lightroom Classic plug-in. Your images are never uploaded.">
+  <link rel="canonical" href="https://apps.yokoichi.jp/ai-label-remover/en/">
+  <link rel="alternate" hreflang="ja" href="https://apps.yokoichi.jp/ai-label-remover/">
+  <link rel="alternate" hreflang="en" href="https://apps.yokoichi.jp/ai-label-remover/en/">
+  <link rel="alternate" hreflang="x-default" href="https://apps.yokoichi.jp/ai-label-remover/en/">
+  <link rel="stylesheet" href="../../assets/portal.css">
+  <link rel="stylesheet" href="../assets/tool.css">
+  <script type="module" src="../assets/app.js"></script>
+</head>
+<body class="portal-marketing">
+  <a class="portal-skip" href="#main">Skip to content</a>
+  <header class="portal-header portal-shell">
+    <a class="brand portal-brand" href="../../en/">All apps</a>
+    <nav class="portal-nav" aria-label="Product navigation"><a href="#privacy">Privacy</a><a class="locale-switch" href="../" lang="ja" hreflang="ja" aria-label="View in Japanese">Japanese</a></nav>
+  </header>
+  <main class="portal-shell" id="main">
+    <section class="ailr-hero" aria-labelledby="page-title">
+      <div class="portal-product-meta"><img class="portal-icon" src="../../assets/portal-icons/ai-label-remover.svg" alt="" width="96" height="96"><span>Web · Lightroom Classic</span></div>
+      <h1 id="page-title" lang="en">AI Label Remover</h1>
+      <p class="portal-lead">Remove C2PA (Content Credentials) records from photos.</p>
+      <p class="portal-description">JPEG files exported after using features such as Generative Remove in Lightroom Classic carry a C2PA (Content Credentials) record, and social networks may label them as "AI generated". This tool removes that record without changing image quality (pixels are not re-encoded).</p>
+    </section>
+    <section class="ailr-tool" id="tool" aria-labelledby="tool-title">
+      <h2 id="tool-title">Remove C2PA from a JPEG</h2>
+      <p>Your images are processed only in this browser and never sent anywhere.</p>
+      <div class="ailr-drop" id="ailr-drop">
+        <p>Drop JPEG files here</p>
+        <label class="ailr-pick">Choose files<input id="ailr-input" type="file" accept="image/jpeg" multiple></label>
+        <p class="portal-note">Up to 100 MB per file, and up to 20 files or 300 MB in total at a time.</p>
+      </div>
+      <p class="ailr-status" id="ailr-status" role="status" aria-live="polite"></p>
+      <ul class="ailr-results" id="ailr-results" aria-label="Results"></ul>
+      <noscript><p class="portal-note">Please enable JavaScript to use this tool.</p></noscript>
+    </section>
+    <section class="portal-features" aria-labelledby="scope-title">
+      <h2 id="scope-title">What is removed, and what is not.</h2>
+      <ul>
+        <li>The whole C2PA record is removed. This tool does not pick out only the AI-related entries (provenance such as the creator and edit history is removed as well).</li>
+        <li>Pixels are not re-encoded. EXIF, IPTC and XMP data such as copyright information are left unchanged.</li>
+        <li>The saved file keeps the original file name. The original file is not modified.</li>
+        <li>JPEG only. Invisible watermarks embedded in the image itself and Content Credentials records stored in the cloud are not affected.</li>
+      </ul>
+    </section>
+    <section class="portal-features" aria-labelledby="request-title">
+      <h2 id="request-title">Please use it responsibly.</h2>
+      <p>This tool was made for real photographs that get labeled "AI generated" after only a small retouch. Please do not use it to deceive viewers, for example to pass off AI-generated or composited images as photographs.</p>
+      <p>Photo contests, stock photo agencies and news outlets may require you to disclose the use of generative AI. This tool does not remove that obligation. Please follow the rules of each service or publication.</p>
+    </section>
+    <section class="portal-features" id="plugin" aria-labelledby="plugin-title">
+      <h2 id="plugin-title">Lightroom Classic plug-in</h2>
+      <p>A Lightroom Classic plug-in that automatically removes and verifies C2PA in every exported JPEG.</p>
+      <div class="portal-actions"><a class="portal-store" href="../downloads/AILabelRemover-1.1.0.zip" download>Download the plug-in (v1.1.0, zip)</a></div>
+      <ol class="ailr-steps">
+        <li>Download and unzip the file.</li>
+        <li>Move <code>AILabelRemover.lrplugin</code> to <code>~/Library/Application Support/Adobe/Lightroom/Modules/</code> and restart Lightroom Classic.</li>
+        <li>In the Export dialog, select the post-process action "C2PA（AI編集情報）を削除" (Remove C2PA) at the lower left and click Insert.</li>
+        <li>On export, C2PA is removed from each JPEG and the result is verified automatically.</li>
+      </ol>
+      <p class="portal-note">macOS only (Windows is not supported). Tested with Lightroom Classic 16.0.1. The plug-in's interface is in Japanese. MIT License.</p>
+    </section>
+    <section class="portal-product-support" id="privacy" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy and contact</h2>
+      <p>This tool does not send the images you choose, or their metadata, anywhere. Reading, removing and saving all happen in this browser. No analytics are used.</p>
+      <p>This page is served by GitHub Pages. Server logs created when the page is delivered are handled by GitHub.</p>
+      <p>Operator: Yuichi Yokota</p>
+      <div class="portal-links"><a href="mailto:main@yokoichi.jp">main@yokoichi.jp</a></div>
+    </section>
+  </main>
+  <footer class="portal-footer portal-shell"><span>© 2026 yokoichi</span><div class="portal-links"><a href="#privacy">Privacy</a><a href="mailto:main@yokoichi.jp">Contact</a></div></footer>
+</body>
+</html>

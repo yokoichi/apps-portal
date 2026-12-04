@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Label Remover — 写真から、C2PA（Content Credentials）の記録を削除。</title>
+  <meta name="description" content="JPEG に付いた C2PA（Content Credentials）の記録を、画質を変えずにブラウザ内で取り除くツールと、Lightroom Classic 用プラグイン。画像はどこにも送信されません。">
+  <link rel="canonical" href="https://apps.yokoichi.jp/ai-label-remover/">
+  <link rel="alternate" hreflang="ja" href="https://apps.yokoichi.jp/ai-label-remover/">
+  <link rel="alternate" hreflang="en" href="https://apps.yokoichi.jp/ai-label-remover/en/">
+  <link rel="alternate" hreflang="x-default" href="https://apps.yokoichi.jp/ai-label-remover/en/">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <link rel="stylesheet" href="./assets/tool.css">
+  <script type="module" src="./assets/app.js"></script>
+</head>
+<body class="portal-marketing">
+  <a class="portal-skip" href="#main">本文へ</a>
+  <header class="portal-header portal-shell">
+    <a class="brand portal-brand" href="../">yokoichi / tools</a>
+    <nav class="portal-nav" aria-label="製品の関連ページ"><a href="#privacy">プライバシー</a><a class="locale-switch" href="./en/" lang="en" hreflang="en" aria-label="View in English">English</a></nav>
+  </header>
+  <main class="portal-shell" id="main">
+    <section class="ailr-hero" aria-labelledby="page-title">
+      <div class="portal-product-meta"><img class="portal-icon" src="../assets/portal-icons/ai-label-remover.svg" alt="" width="96" height="96"><span>Web・Lightroom Classic</span></div>
+      <h1 id="page-title" lang="en">AI Label Remover</h1>
+      <p class="portal-lead">写真から、C2PA（Content Credentials）の記録を削除。</p>
+      <p class="portal-description">Lightroom Classic の「生成 AI 削除」などを使って書き出した JPEG には、C2PA（Content Credentials）の記録が付き、SNS などで「AI 生成」と表示されることがあります。このツールは、その記録を画質を変えずに取り除きます（画素は再圧縮しません）。</p>
+    </section>
+    <section class="ailr-tool" id="tool" aria-labelledby="tool-title">
+      <h2 id="tool-title">JPEG から C2PA を削除</h2>
+      <p>画像はこのブラウザの中だけで処理され、どこにも送信されません。</p>
+      <div class="ailr-drop" id="ailr-drop">
+        <p>ここに JPEG をドロップ</p>
+        <label class="ailr-pick">ファイルを選ぶ<input id="ailr-input" type="file" accept="image/jpeg" multiple></label>
+        <p class="portal-note">1 ファイル 100MB まで。1 回に 20 ファイル・合計 300MB まで。</p>
+      </div>
+      <p class="ailr-status" id="ailr-status" role="status" aria-live="polite"></p>
+      <ul class="ailr-results" id="ailr-results" aria-label="処理結果"></ul>
+      <noscript><p class="portal-note">このツールを使うには JavaScript を有効にしてください。</p></noscript>
+    </section>
+    <section class="portal-features" aria-labelledby="scope-title">
+      <h2 id="scope-title">削除するもの、しないもの。</h2>
+      <ul>
+        <li>C2PA の記録はまるごと削除します。AI に関する項目だけを選んで消すものではありません（撮影者・編集履歴などの来歴情報も消えます）。</li>
+        <li>画素は再圧縮しません。EXIF・IPTC・XMP の著作権情報などは変更しません。</li>
+        <li>保存するファイルは元と同じ名前です。元のファイルは変更しません。</li>
+        <li>対象は JPEG のみです。画像そのものに埋め込まれた不可視の透かしや、クラウド上に保存された Content Credentials の記録には影響しません。</li>
+      </ul>
+    </section>
+    <section class="portal-features" aria-labelledby="request-title">
+      <h2 id="request-title">ご利用にあたってのお願い。</h2>
+      <p>実際に撮影した写真に小さな修正をしただけで「AI で生成」と表示されてしまう状況を解消するために作りました。AI で生成・合成した画像を撮影した写真だと偽るなど、見る人をだます目的では使わないでください。</p>
+      <p>フォトコンテスト、ストックフォト、報道媒体などでは、生成 AI の利用申告が求められる場合があります。このツールはそうした申告義務をなくすものではありません。各サービス・媒体の規約に従ってご利用ください。</p>
+    </section>
+    <section class="portal-features" id="plugin" aria-labelledby="plugin-title">
+      <h2 id="plugin-title">Lightroom Classic プラグイン</h2>
+      <p>書き出しのたびに、JPEG から C2PA を自動で削除・検証する Lightroom Classic 用プラグインです。</p>
+      <div class="portal-actions"><a class="portal-store" href="./downloads/AILabelRemover-1.1.0.zip" download>プラグインをダウンロード（v1.1.0・zip）</a></div>
+      <ol class="ailr-steps">
+        <li>zip をダウンロードして展開します。</li>
+        <li><code>AILabelRemover.lrplugin</code> を <code>~/Library/Application Support/Adobe/Lightroom/Modules/</code> に置き、Lightroom Classic を再起動します。</li>
+        <li>書き出しダイアログ左下の「後処理」で「C2PA（AI編集情報）を削除」を選び、「挿入」します。</li>
+        <li>書き出すと、JPEG ごとに C2PA の削除と検証が自動で行われます。</li>
+      </ol>
+      <p class="portal-note">macOS のみ対応（Windows は未対応）。Lightroom Classic 16.0.1 で動作確認。MIT License。</p>
+    </section>
+    <section class="portal-product-support" id="privacy" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">プライバシーとお問い合わせ</h2>
+      <p>このツールは、選んだ画像やそのメタデータをどこにも送信しません。読み込み・削除・保存はすべてこのブラウザの中で行います。アクセス解析は使っていません。</p>
+      <p>このページは GitHub Pages で配信しています。配信時のサーバーログは GitHub の取り扱いに従います。</p>
+      <p>運営者：横田裕市</p>
+      <div class="portal-links"><a href="mailto:main@yokoichi.jp">main@yokoichi.jp</a></div>
+    </section>
+  </main>
+  <footer class="portal-footer portal-shell"><span>© 2026 yokoichi</span><div class="portal-links"><a href="#privacy">プライバシー</a><a href="mailto:main@yokoichi.jp">お問い合わせ</a></div></footer>
+</body>
+</html>

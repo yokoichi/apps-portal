@@ -190,5 +190,16 @@
     "height": 96,
     "kind": "icon",
     "sha256": "0d76a5b39cbfa915f86dedd676a81505fb40535aa2afa18a2431707e1ba1bf1b"
+  },
+  {
+    "product": "ai-label-remover",
+    "path": "assets/portal-icons/ai-label-remover.svg",
+    "source": "Original photo-frame and remove-mark outline SVG drawn for the AI Label Remover public page.",
+    "owner_verified": true,
+    "verification": "Original geometric artwork; no Adobe, C2PA, Content Credentials or other third-party logo reused.",
+    "width": 96,
+    "height": 96,
+    "kind": "icon",
+    "sha256": "3e9c9ae6912992cc8f3687520724ae9923f3446c6277f754f21c241ab564a38e"
   }
 ]

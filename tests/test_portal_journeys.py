@@ -13,6 +13,7 @@ DETAILS = ['yorishiro/index.html', 'yorishiro/en/index.html',
          'tozankinen/index.html', 'ichikeshi/index.html', 'ichikeshi/en/index.html',
          'realtime-search-shortcut/index.html', 'x-bookmark-exporter/index.html']
 PAGES = ['index.html', 'en/index.html'] + DETAILS
+AILR_PAGES = ['ai-label-remover/index.html', 'ai-label-remover/en/index.html']
 KOKOMEMO_PAGES = ['kokomemo/index.html', 'kokomemo/privacy/index.html', 'kokomemo/support/index.html',
                   'kokomemo/en/index.html', 'kokomemo/en/privacy/index.html', 'kokomemo/en/support/index.html']
 
@@ -42,12 +43,12 @@ class Document(HTMLParser):
 
 
 class PortalJourneyTests(unittest.TestCase):
-    def test_root_offers_eight_named_single_detail_links(self):
+    def test_root_offers_nine_named_single_detail_links(self):
         d = Document(ROOT / 'index.html')
         rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
         self.assertEqual([urlsplit(urljoin(ORIGIN + '/', a['href'])).path for a in rows],
-                         ['/yorishiro/', '/tozankinen/', '/ichikeshi/', '/kokomemo/', '/realtime-search-shortcut/', '/x-bookmark-exporter/', '/matomete-hihyoji/', '/'])  # 最後は外部ツール https://video-fixer.pages.dev/
-        for a, name in zip(rows, ['Yorishiro', '登山記念', '位置消し', 'kokomemo', 'リアルタイム検索', 'Xブックマークエクスポーター', 'まとめて非表示 for メルカリ', 'Google Pixel to mac Video Fixer']):
+                         ['/yorishiro/', '/tozankinen/', '/ichikeshi/', '/kokomemo/', '/realtime-search-shortcut/', '/x-bookmark-exporter/', '/matomete-hihyoji/', '/', '/ai-label-remover/'])  # 8番目は外部ツール https://video-fixer.pages.dev/
+        for a, name in zip(rows, ['Yorishiro', '登山記念', '位置消し', 'kokomemo', 'リアルタイム検索', 'Xブックマークエクスポーター', 'まとめて非表示 for メルカリ', 'Google Pixel to mac Video Fixer', 'AI Label Remover']):
             self.assertIn(name, a.get('aria-label', ''))
         self.assertEqual(d.nested_controls, [])
 
@@ -59,7 +60,8 @@ class PortalJourneyTests(unittest.TestCase):
                   '/yorishiro/legal-notice/', '/tozankinen/support/', '/tozankinen/privacy/',
                   '/tozankinen/terms/', '/ichikeshi/support/', '/ichikeshi/privacy/',
                   '/realtime-search-shortcut/privacy/', '/x-bookmark-exporter/privacy/',
-                  '/matomete-hihyoji/privacy/', '/kokomemo/support/', '/kokomemo/privacy/']:
+                  '/matomete-hihyoji/privacy/', '/kokomemo/support/', '/kokomemo/privacy/',
+                  '/ai-label-remover/']:
             self.assertIn(p, hrefs)
         self.assertGreaterEqual(sum(a.get('href') == '#support' for a in d.by_tag('a')), 1)
         self.assertNotIn('/ichikeshi/terms/', hrefs)
@@ -96,7 +98,7 @@ class PortalJourneyTests(unittest.TestCase):
 
     def test_every_local_navigation_media_and_fragment_resolves(self):
         for page in PAGES + ['x-bookmark-exporter/privacy/index.html', 'matomete-hihyoji/index.html',
-                             'matomete-hihyoji/privacy/index.html'] + KOKOMEMO_PAGES:
+                             'matomete-hihyoji/privacy/index.html'] + KOKOMEMO_PAGES + AILR_PAGES:
             d = Document(ROOT / page)
             base = ORIGIN + '/' + page.removesuffix('index.html')
             for tag, a in d.elements:
@@ -160,8 +162,9 @@ class PortalJourneyTests(unittest.TestCase):
         for filename in ['index.html', 'en/index.html']:
             d = Document(ROOT / filename)
             rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
-            self.assertEqual(len(rows), 8)
+            self.assertEqual(len(rows), 9)
             self.assertEqual(rows[7]['href'], 'https://video-fixer.pages.dev/')
+            self.assertTrue(rows[8]['href'].endswith('ai-label-remover/en/' if filename.startswith('en/') else 'ai-label-remover/'))
             self.assertTrue(rows[5]['href'].endswith('x-bookmark-exporter/'))
             if filename.startswith('en/'):
                 self.assertEqual(rows[5]['hreflang'], 'ja')
@@ -249,6 +252,51 @@ class PortalJourneyTests(unittest.TestCase):
                 with self.subTest(page=page, phrase=phrase):
                     self.assertIn(phrase, text)
             self.assertFalse(any('ndc.co.jp' in a.get('href', '') for a in Document(ROOT / page).by_tag('a')))
+
+    def test_ai_label_remover_runs_only_local_module_scripts_and_offers_the_plugin(self):
+        for page, phrases in [
+            ('ai-label-remover/index.html', ['画像はこのブラウザの中だけで処理され、どこにも送信されません',
+                                             'AI に関する項目だけを選んで消すものではありません',
+                                             '撮影した写真だと偽る', '申告', 'Lightroom Classic', 'MIT']),
+            ('ai-label-remover/en/index.html', ['processed only in this browser and never sent anywhere',
+                                                'does not pick out only the AI-related',
+                                                'pass off', 'disclose', 'Lightroom Classic', 'MIT'])]:
+            with self.subTest(page=page):
+                d = Document(ROOT / page)
+                text = (ROOT / page).read_text()
+                base = ORIGIN + '/' + page.removesuffix('index.html')
+                self.assertEqual(d.by_tag('html')[0].get('lang'), 'en' if '/en/' in page else 'ja')
+                scripts = d.by_tag('script')
+                self.assertGreaterEqual(len(scripts), 1)
+                for s in scripts:
+                    self.assertEqual(s.get('type'), 'module')
+                    u = urlsplit(urljoin(base, s['src']))
+                    self.assertEqual(u.netloc, 'apps.yokoichi.jp')
+                    self.assertTrue(u.path.startswith('/ai-label-remover/assets/'), u.path)
+                for tag, a in d.elements:
+                    attr = 'src' if tag in ('img', 'script') else 'href' if tag == 'link' else None
+                    if attr and attr in a:
+                        self.assertEqual(urlsplit(urljoin(base, a[attr])).netloc, 'apps.yokoichi.jp', a[attr])
+                zips = [urlsplit(urljoin(base, a['href'])).path for a in d.by_tag('a') if a.get('href', '').endswith('.zip')]
+                self.assertEqual(set(zips), {'/ai-label-remover/downloads/AILabelRemover-1.1.0.zip'})
+                self.assertEqual((ROOT / zips[0].lstrip('/')).read_bytes()[:4], b'PK\x03\x04')
+                self.assertTrue(any(a.get('id') == 'privacy' for _, a in d.elements))
+                self.assertIn('mailto:main@yokoichi.jp', [a.get('href') for a in d.by_tag('a')])
+                switches = [a for a in d.by_tag('a') if 'locale-switch' in a.get('class', '').split()]
+                self.assertEqual(len(switches), 1)
+                target = urlsplit(urljoin(base, switches[0]['href'])).path
+                self.assertEqual(target, '/ai-label-remover/' if '/en/' in page else '/ai-label-remover/en/')
+                for phrase in phrases:
+                    self.assertIn(phrase, text)
+        for name in ['app.js', 'c2pa.js']:
+            source = (ROOT / 'ai-label-remover/assets' / name).read_text()
+            for banned in ['fetch(', 'XMLHttpRequest', 'navigator.sendBeacon', 'innerHTML']:
+                self.assertNotIn(banned, source, name)
+        ledger = json.loads((ROOT / 'assets/portal-media.json').read_text())
+        entry = next(item for item in ledger if item['path'] == 'assets/portal-icons/ai-label-remover.svg')
+        self.assertEqual(hashlib.sha256((ROOT / entry['path']).read_bytes()).hexdigest(), entry['sha256'])
+        self.assertTrue(entry['owner_verified'])
+        self.assertEqual(entry['kind'], 'icon')
 
     def test_ichikeshi_copy_explains_processing_and_advertising_separately(self):
         ja = (ROOT / 'ichikeshi/index.html').read_text()
