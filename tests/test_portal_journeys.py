@@ -75,6 +75,11 @@ class PortalJourneyTests(unittest.TestCase):
                 for target in targets:
                     self.assertIn(target, hrefs)
 
+    def test_web_tools_link_back_to_the_home_page(self):
+        for page in ['video-fixer/index.html', 'face-mosaic/index.html']:
+            with self.subTest(page=page):
+                self.assertIn('../', [a.get('href') for a in Document(ROOT / page).by_tag('a')])
+
     def test_existing_extension_fragment_still_identifies_its_product(self):
         d = Document(ROOT / 'index.html')
         self.assertTrue(any(a.get('id') == 'extensions' for _, a in d.elements))
