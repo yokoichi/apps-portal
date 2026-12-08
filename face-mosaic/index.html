@@ -23,8 +23,8 @@
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="module" crossorigin src="/face-mosaic/assets/index-CHkBsCEt.js"></script>
-  <link rel="stylesheet" crossorigin href="/face-mosaic/assets/index-CSop_YZX.css">
+  <script type="module" crossorigin src="/face-mosaic/assets/index-BiaKBEzP.js"></script>
+  <link rel="stylesheet" crossorigin href="/face-mosaic/assets/index-BmPh_2et.css">
 </head>
 <body>
   <a class="skip" href="#main">本文へ</a>
@@ -116,10 +116,20 @@
               <input type="range" id="margin" min="0" max="60" step="5" value="25">
               <p class="note">検出した顔まわりに余白を足して隠します（全写真共通）</p>
             </div>
-            <div class="field">
-              <label for="block">モザイクの粗さ<output id="block-out" for="block">24px</output></label>
+            <fieldset class="field">
+              <legend>隠し方</legend>
+              <div class="seg seg-4" id="pattern-seg">
+                <button type="button" class="seg-btn" data-pattern="mosaic" aria-pressed="true">モザイク</button>
+                <button type="button" class="seg-btn" data-pattern="blur" aria-pressed="false">ぼかし</button>
+                <button type="button" class="seg-btn" data-pattern="black" aria-pressed="false">黒塗り</button>
+                <button type="button" class="seg-btn" data-pattern="swirl" aria-pressed="false">渦巻き</button>
+              </div>
+              <p class="note" id="swirl-note" hidden>渦巻きは元の顔に戻せる可能性があります。確実に隠したいときは、モザイクか黒塗りを選んでください。</p>
+            </fieldset>
+            <div class="field" id="block-field">
+              <label for="block"><span id="block-label">モザイクの粗さ</span><output id="block-out" for="block">24px</output></label>
               <input type="range" id="block" min="8" max="64" step="4" value="24">
-              <p class="note">数字が大きいほど粗く、顔が分かりにくくなります（全写真共通）</p>
+              <p class="note" id="block-note">数字が大きいほど粗く、顔が分かりにくくなります（全写真共通）</p>
             </div>
           </section>
 

@@ -38,6 +38,7 @@ const state = {
   finish: false, // 仕上がり確認（編集用の表示を隠し、編集操作を止める）
   margin: 25,
   block: 24,
+  pattern: 'mosaic', // 隠し方: mosaic / blur / black / swirl（粗さスライダーの値を各パターンの強さとして流用）
   longSide: 1920,
   format: 'image/jpeg',
   quality: 10, // 画質スライダーの位置（1〜9 = 数字、10 = 元の画質と同じ）
@@ -56,6 +57,7 @@ const el = {
   stage: $('stage'), preview: $('preview'), overlay: $('overlay'), chips: $('chips'),
   nudge: $('nudge'), nudgeTitle: $('nudge-title'), howto: $('howto'),
   margin: $('margin'), marginOut: $('margin-out'), block: $('block'), blockOut: $('block-out'),
+  patternSeg: $('pattern-seg'), swirlNote: $('swirl-note'), blockField: $('block-field'), blockLabel: $('block-label'), blockNote: $('block-note'),
   sizeSeg: $('size-seg'), outSize: $('out-size'), noUpscale: $('no-upscale'),
   formatSeg: $('format-seg'), webpNote: $('webp-note'), qualityField: $('quality-field'),
   quality: $('quality'), qualityOut: $('quality-out'),
@@ -483,6 +485,17 @@ function previewBlock(photo) {
   return Math.max(1, state.block * (photo.preview.width / out.width));
 }
 
+// 粗さスライダーの表示。パターンごとに意味が変わる（黒塗りでは使わない）
+function blockSetting() {
+  const level = `${(state.block - 8) / 4 + 1} / 15`; // 8〜64（4刻み）→ 1〜15
+  switch (state.pattern) {
+    case 'blur': return { label: 'ぼかしの強さ', value: level, note: '数字が大きいほど強くぼかし、顔が分かりにくくなります（全写真共通）', off: false };
+    case 'swirl': return { label: '渦巻きの強さ', value: level, note: '数字が大きいほど強くねじり、顔が分かりにくくなります（全写真共通）', off: false };
+    case 'black': return { label: 'モザイクの粗さ', value: '—', note: '黒塗りでは使いません（円の内側をすべて黒で塗ります）', off: true };
+    default: return { label: 'モザイクの粗さ', value: state.block + 'px', note: '数字が大きいほど粗く、顔が分かりにくくなります（全写真共通）', off: false };
+  }
+}
+
 let previewCtx = null;
 function renderStage() {
   const p = current();
@@ -498,7 +511,7 @@ function renderStage() {
   el.stage.style.aspectRatio = `${p.preview.width} / ${p.preview.height}`;
   el.stage.style.setProperty('--ar', String(p.preview.width / p.preview.height));
   previewCtx.drawImage(p.preview, 0, 0);
-  if (!state.compare) applyMosaic(previewCtx, c.width, c.height, p.regions, state.margin, previewBlock(p));
+  if (!state.compare) applyMosaic(previewCtx, c.width, c.height, p.regions, state.margin, previewBlock(p), state.pattern, state.block);
   c.setAttribute('aria-label', state.compare ? `元の写真：${p.name}` : state.finish ? `仕上がりの確認：${p.name}（範囲 ${p.regions.length} 件）` : `モザイクのプレビュー：${p.name}（範囲 ${p.regions.length} 件）`);
   renderOverlay(p);
 }
@@ -610,7 +623,15 @@ function renderSide() {
 
   // 設定表示
   el.marginOut.textContent = state.margin + '%';
-  el.blockOut.textContent = state.block + 'px';
+  const bs = blockSetting();
+  el.blockLabel.textContent = bs.label;
+  el.blockOut.textContent = bs.value;
+  el.blockNote.textContent = bs.note;
+  el.block.disabled = bs.off;
+  el.block.setAttribute('aria-valuetext', bs.value);
+  el.blockField.classList.toggle('is-off', bs.off);
+  for (const b of el.patternSeg.querySelectorAll('[data-pattern]')) b.setAttribute('aria-pressed', String(b.dataset.pattern === state.pattern));
+  el.swirlNote.hidden = state.pattern !== 'swirl';
   const qLabel = qualityLabel(state.quality);
   el.qualityOut.textContent = qLabel;
   el.quality.setAttribute('aria-valuetext', qLabel);
@@ -845,6 +866,12 @@ el.nudge.addEventListener('click', (e) => {
 function settingChanged() { invalidateAll(); renderAll(); }
 el.margin.addEventListener('input', () => { state.margin = Number(el.margin.value); settingChanged(); });
 el.block.addEventListener('input', () => { state.block = Number(el.block.value); settingChanged(); });
+el.patternSeg.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pattern]');
+  if (!b || b.dataset.pattern === state.pattern) return;
+  state.pattern = b.dataset.pattern;
+  settingChanged();
+});
 el.quality.addEventListener('input', () => { state.quality = Number(el.quality.value); settingChanged(); });
 el.sizeSeg.addEventListener('click', (e) => {
   const b = e.target.closest('[data-size]');
@@ -891,7 +918,7 @@ async function exportPhoto(photo) {
   const type = state.format;
   const r = await exportWorker.call({
     bitmap, width: out.width, height: out.height, regions: photo.regions.map(({ cx, cy, r }) => ({ cx, cy, r })),
-    marginPct: state.margin, block: state.block, type, quality: type === 'image/jpeg' ? await jpegQuality(photo) : undefined,
+    marginPct: state.margin, block: state.block, pattern: state.pattern, strength: state.block, type, quality: type === 'image/jpeg' ? await jpegQuality(photo) : undefined,
     colorSpace: EXPORT_COLOR_SPACE,
   }, [bitmap]);
   let blob = r.blob;
