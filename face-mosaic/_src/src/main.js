@@ -35,6 +35,7 @@ const state = {
   selected: null,
   addMode: false,
   compare: false,
+  finish: false, // 仕上がり確認（編集用の表示を隠し、編集操作を止める）
   margin: 25,
   block: 24,
   longSide: 1920,
@@ -51,7 +52,7 @@ const el = {
   messages: $('messages'), alerts: $('alerts'), workspace: $('workspace'),
   stripCount: $('strip-count'), strip: $('strip'), add: $('add-photos'), clear: $('clear-photos'),
   statusLine: $('status-line'), detectStatus: $('detect-status'),
-  toggleAdd: $('toggle-add'), del: $('delete-region'), toggleCompare: $('toggle-compare'),
+  toggleAdd: $('toggle-add'), del: $('delete-region'), toggleCompare: $('toggle-compare'), toggleFinish: $('toggle-finish'),
   stage: $('stage'), preview: $('preview'), overlay: $('overlay'), chips: $('chips'),
   nudge: $('nudge'), nudgeTitle: $('nudge-title'), howto: $('howto'),
   margin: $('margin'), marginOut: $('margin-out'), block: $('block'), blockOut: $('block-out'),
@@ -401,6 +402,7 @@ function selectPhoto(i) {
   state.selected = null;
   state.addMode = false;
   state.compare = false;
+  state.finish = false;
   renderAll();
 }
 
@@ -413,7 +415,7 @@ function removePhoto(i) {
   else if (i < state.current) state.current--;
   else if (i === state.current) {
     state.current = Math.min(i, state.photos.length - 1);
-    state.selected = null; state.addMode = false; state.compare = false;
+    state.selected = null; state.addMode = false; state.compare = false; state.finish = false;
   }
   renderAll();
 }
@@ -430,7 +432,7 @@ function clearPhotos() {
   for (const p of state.photos) disposePhoto(p);
   state.photos = [];
   state.current = -1;
-  state.selected = null; state.addMode = false; state.compare = false;
+  state.selected = null; state.addMode = false; state.compare = false; state.finish = false;
   renderAll();
 }
 
@@ -497,7 +499,7 @@ function renderStage() {
   el.stage.style.setProperty('--ar', String(p.preview.width / p.preview.height));
   previewCtx.drawImage(p.preview, 0, 0);
   if (!state.compare) applyMosaic(previewCtx, c.width, c.height, p.regions, state.margin, previewBlock(p));
-  c.setAttribute('aria-label', state.compare ? `元の写真：${p.name}` : `モザイクのプレビュー：${p.name}（範囲 ${p.regions.length} 件）`);
+  c.setAttribute('aria-label', state.compare ? `元の写真：${p.name}` : state.finish ? `仕上がりの確認：${p.name}（範囲 ${p.regions.length} 件）` : `モザイクのプレビュー：${p.name}（範囲 ${p.regions.length} 件）`);
   renderOverlay(p);
 }
 
@@ -505,11 +507,12 @@ function renderStage() {
 function renderOverlay(p) {
   el.overlay.classList.toggle('adding', state.addMode);
   el.overlay.classList.toggle('comparing', state.compare);
+  el.overlay.classList.toggle('finishing', state.finish);
   const aspect = aspectOf(p);
   const overlayH = el.overlay.clientHeight || 1;
   const nodes = [];
   const pct = (v) => v / 10 + '%';
-  if (!state.compare) {
+  if (!state.compare && !state.finish) {
     p.regions.forEach((r, i) => {
       const sel = r.id === state.selected;
       const ry = radiusY(r.r, aspect);
@@ -573,15 +576,17 @@ function renderSide() {
   // ツールバー
   el.toggleAdd.setAttribute('aria-pressed', String(state.addMode));
   el.toggleAdd.textContent = state.addMode ? '範囲の追加をやめる' : '範囲を追加';
-  el.toggleAdd.disabled = state.compare;
-  el.del.disabled = !sel || state.compare;
+  el.toggleAdd.disabled = state.compare || state.finish;
+  el.del.disabled = !sel || state.compare || state.finish;
   el.toggleCompare.setAttribute('aria-pressed', String(state.compare));
   el.toggleCompare.textContent = state.compare ? 'モザイク表示に戻す' : '元の写真と比べる';
-  el.overlay.setAttribute('aria-label', state.addMode ? '写真をクリックするとその位置に範囲を追加、ドラッグすると大きさを決めて追加' : 'モザイク範囲');
+  el.toggleFinish.setAttribute('aria-pressed', String(state.finish));
+  el.toggleFinish.textContent = state.finish ? '編集表示に戻す' : '仕上がりを確認';
+  el.overlay.setAttribute('aria-label', state.addMode ? '写真をクリックするとその位置に範囲を追加、ドラッグすると大きさを決めて追加' : state.finish ? '仕上がりの確認中（編集はできません）' : 'モザイク範囲');
 
   // 操作の案内（編集メニューのすぐ下）
   const tip = (mark, markCls, text) => h('li', {}, h('span', { class: 'howto-mark' + markCls, 'aria-hidden': 'true', text: mark }), h('span', { text }));
-  if (state.compare) el.howto.replaceChildren();
+  if (state.compare || state.finish) el.howto.replaceChildren();
   else if (state.addMode) {
     el.howto.replaceChildren(
       tip('タップ', ' add', '写真をクリック（タップ）すると、その位置に範囲を追加'),
@@ -594,13 +599,13 @@ function renderSide() {
 
   // 範囲チップ一覧
   el.chips.replaceChildren(...p.regions.map((r, k) => h('button', {
-    type: 'button', class: 'chip' + (r.source === 'manual' ? ' manual' : ''), 'aria-pressed': String(r.id === state.selected),
+    type: 'button', class: 'chip' + (r.source === 'manual' ? ' manual' : ''), 'aria-pressed': String(r.id === state.selected && !state.finish), disabled: state.finish,
     'aria-label': `${k + 1}番の範囲（${r.source === 'auto' ? '自動検出' : '手動追加'}）を選択`,
     onclick: () => { state.selected = r.id === state.selected ? null : r.id; state.compare = false; scheduleRender(); },
   }, h('span', { class: 'chip-num', text: String(k + 1) }), r.source === 'auto' ? '自動' : '手動')));
 
   // 微調整
-  el.nudge.hidden = !sel || state.compare;
+  el.nudge.hidden = !sel || state.compare || state.finish;
   if (sel) el.nudgeTitle.textContent = `${selIndex}番の範囲を微調整`;
 
   // 設定表示
@@ -688,7 +693,7 @@ function toNorm(e) {
 
 el.overlay.addEventListener('pointerdown', (e) => {
   const p = current();
-  if (!p || state.compare || drag) return;
+  if (!p || state.compare || state.finish || drag) return;
   if (e.button !== undefined && e.button !== 0) return;
   const pt = toNorm(e);
   const sel = p.regions.find((r) => r.id === state.selected);
@@ -792,18 +797,25 @@ el.file.addEventListener('change', () => {
 el.clear.addEventListener('click', clearPhotos);
 
 el.toggleAdd.addEventListener('click', () => {
+  if (state.finish) return;
   state.addMode = !state.addMode;
   if (state.addMode) state.compare = false;
   scheduleRender();
 });
 el.toggleCompare.addEventListener('click', () => {
   state.compare = !state.compare;
-  if (state.compare) state.addMode = false;
+  if (state.compare) { state.addMode = false; state.finish = false; }
+  scheduleRender();
+});
+// 仕上がりを確認: モザイクだけを残し、番号ラベル・タテ線・円・丸い点を隠す。確認中は編集操作を受け付けない
+el.toggleFinish.addEventListener('click', () => {
+  state.finish = !state.finish;
+  if (state.finish) { state.addMode = false; state.compare = false; }
   scheduleRender();
 });
 el.del.addEventListener('click', () => {
   const p = current();
-  if (!p || !state.selected) return;
+  if (!p || !state.selected || state.finish) return;
   p.regions = p.regions.filter((r) => r.id !== state.selected);
   state.selected = null;
   invalidate(p);
@@ -814,7 +826,7 @@ el.nudge.addEventListener('click', (e) => {
   const b = e.target.closest('[data-nudge]');
   const p = current();
   const r = p && p.regions.find((x) => x.id === state.selected);
-  if (!b || !r) return;
+  if (!b || !r || state.finish) return;
   const aspect = aspectOf(p);
   // 移動は円の中心、大きさは半径に作用する（大きさは 1 回で直径が NUDGE 変わる）
   switch (b.dataset.nudge) {
@@ -994,7 +1006,7 @@ document.addEventListener('paste', (e) => {
 document.addEventListener('keydown', (e) => {
   const p = current();
   const r = p && p.regions.find((x) => x.id === state.selected);
-  if (!r || state.compare) return;
+  if (!r || state.compare || state.finish) return;
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
   const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };

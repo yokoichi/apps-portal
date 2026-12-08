@@ -160,6 +160,7 @@ h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.2; }
 .chip.manual .chip-num { background: var(--manual); }
 .chip[aria-pressed="true"] { border-color: var(--region-sel); box-shadow: 0 0 0 2px var(--region-sel) inset; }
 .chip[aria-pressed="true"] .chip-num { background: var(--region-sel); color: #fff; }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
 
 .nudge { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--soft); }
 .nudge-title { font-weight: 600; font-size: 15px; }
