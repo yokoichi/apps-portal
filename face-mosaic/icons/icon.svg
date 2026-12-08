@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#5545d3"/>
+<circle cx="256" cy="256" r="176" fill="#ffffff" fill-opacity=".14"/>
+<rect x="204" y="100" width="52" height="52" fill="rgb(255, 200, 140)"/>
+<rect x="256" y="100" width="52" height="52" fill="rgb(255, 200, 140)"/>
+<rect x="152" y="152" width="52" height="52" fill="rgb(245, 176, 120)"/>
+<rect x="204" y="152" width="52" height="52" fill="rgb(232, 152, 100)"/>
+<rect x="256" y="152" width="52" height="52" fill="rgb(245, 176, 120)"/>
+<rect x="308" y="152" width="52" height="52" fill="rgb(255, 200, 140)"/>
+<rect x="100" y="204" width="52" height="52" fill="rgb(255, 200, 140)"/>
+<rect x="152" y="204" width="52" height="52" fill="rgb(232, 152, 100)"/>
+<rect x="204" y="204" width="52" height="52" fill="rgb(214, 130, 86)"/>
+<rect x="256" y="204" width="52" height="52" fill="rgb(232, 152, 100)"/>
+<rect x="308" y="204" width="52" height="52" fill="rgb(245, 176, 120)"/>
+<rect x="360" y="204" width="52" height="52" fill="rgb(255, 200, 140)"/>
+<rect x="100" y="256" width="52" height="52" fill="rgb(255, 200, 140)"/>
+<rect x="152" y="256" width="52" height="52" fill="rgb(245, 176, 120)"/>
+<rect x="204" y="256" width="52" height="52" fill="rgb(232, 152, 100)"/>
+<rect x="256" y="256" width="52" height="52" fill="rgb(214, 130, 86)"/>
+<rect x="308" y="256" width="52" height="52" fill="rgb(232, 152, 100)"/>
+<rect x="360" y="256" width="52" height="52" fill="rgb(255, 200, 140)"/>
+<rect x="152" y="308" width="52" height="52" fill="rgb(245, 176, 120)"/>
+<rect x="204" y="308" width="52" height="52" fill="rgb(214, 130, 86)"/>
+<rect x="256" y="308" width="52" height="52" fill="rgb(232, 152, 100)"/>
+<rect x="308" y="308" width="52" height="52" fill="rgb(245, 176, 120)"/>
+<rect x="204" y="360" width="52" height="52" fill="rgb(255, 200, 140)"/>
+<rect x="256" y="360" width="52" height="52" fill="rgb(245, 176, 120)"/>
+<rect x="90" y="90" width="332" height="332" rx="18" fill="none" stroke="#ffd60a" stroke-width="12"/>
+</svg>

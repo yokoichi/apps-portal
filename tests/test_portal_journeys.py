@@ -43,12 +43,12 @@ class Document(HTMLParser):
 
 
 class PortalJourneyTests(unittest.TestCase):
-    def test_root_offers_nine_named_single_detail_links(self):
+    def test_root_offers_ten_named_single_detail_links(self):
         d = Document(ROOT / 'index.html')
         rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
         self.assertEqual([urlsplit(urljoin(ORIGIN + '/', a['href'])).path for a in rows],
-                         ['/yorishiro/', '/tozankinen/', '/ichikeshi/', '/kokomemo/', '/realtime-search-shortcut/', '/x-bookmark-exporter/', '/matomete-hihyoji/', '/', '/ai-label-remover/'])  # 8番目は外部ツール https://video-fixer.pages.dev/
-        for a, name in zip(rows, ['Yorishiro', '登山記念', '位置消し', 'kokomemo', 'リアルタイム検索', 'Xブックマークエクスポーター', 'まとめて非表示 for メルカリ', 'Google Pixel to mac Video Fixer', 'AI Label Remover']):
+                         ['/yorishiro/', '/tozankinen/', '/ichikeshi/', '/kokomemo/', '/realtime-search-shortcut/', '/x-bookmark-exporter/', '/matomete-hihyoji/', '/', '/ai-label-remover/', '/face-mosaic/'])  # 8番目は外部ツール https://video-fixer.pages.dev/
+        for a, name in zip(rows, ['Yorishiro', '登山記念', '位置消し', 'kokomemo', 'リアルタイム検索', 'Xブックマークエクスポーター', 'まとめて非表示 for メルカリ', 'Google Pixel to mac Video Fixer', 'AI Label Remover', '顔モザイク加工']):
             self.assertIn(name, a.get('aria-label', ''))
         self.assertEqual(d.nested_controls, [])
 
@@ -162,7 +162,7 @@ class PortalJourneyTests(unittest.TestCase):
         for filename in ['index.html', 'en/index.html']:
             d = Document(ROOT / filename)
             rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
-            self.assertEqual(len(rows), 9)
+            self.assertEqual(len(rows), 10 if filename == 'index.html' else 9)
             self.assertEqual(rows[7]['href'], 'https://video-fixer.pages.dev/')
             self.assertTrue(rows[8]['href'].endswith('ai-label-remover/en/' if filename.startswith('en/') else 'ai-label-remover/'))
             self.assertTrue(rows[5]['href'].endswith('x-bookmark-exporter/'))

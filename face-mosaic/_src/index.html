@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>顔モザイク加工 — 写真の顔を自動で検出してモザイク｜端末内で処理</title>
+  <meta name="description" content="写真に写っている顔を自動で検出してモザイクをかける無料のWebアプリ。正面の顔も横顔も対象。複数枚をまとめて処理できます。写真はあなたの端末の中だけで処理され、どこにも送信されません。">
+  <meta name="theme-color" content="#17233a">
+  <link rel="canonical" href="https://apps.yokoichi.jp/face-mosaic/">
+  <link rel="icon" href="./favicon.ico" sizes="32x32">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="yokoichi / tools">
+  <meta property="og:title" content="顔モザイク加工">
+  <meta property="og:description" content="写真の顔を自動で検出してモザイク。写真はあなたの端末の中だけで処理され、どこにも送信されません。">
+  <meta property="og:url" content="https://apps.yokoichi.jp/face-mosaic/">
+  <meta property="og:image" content="https://apps.yokoichi.jp/face-mosaic/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ</a>
+  <header class="site-header shell">
+    <a class="brand" href="../">yokoichi / tools</a>
+  </header>
+
+  <main id="main" class="shell">
+    <section class="intro" aria-labelledby="app-title">
+      <div class="intro-head">
+        <img class="app-icon" src="./icons/icon.svg" alt="" width="56" height="56">
+        <h1 id="app-title">顔モザイク加工</h1>
+      </div>
+      <p class="privacy"><span class="privacy-mark" aria-hidden="true"></span>写真はあなたの端末の中だけで処理され、どこにも送信されません</p>
+      <div id="intro-body">
+        <p class="lead">写真を選ぶと、写っている顔を自動で検出してモザイクをかけます。正面の顔も横顔も対象です。複数枚をまとめて選ぶこともできます。</p>
+        <div class="picker">
+          <button type="button" class="btn btn-primary btn-large" id="pick-photos">写真を選ぶ</button>
+          <p class="note">JPEG・PNG・WebP・HEIC に対応。ドラッグ＆ドロップや、コピーした画像の貼り付け（Ctrl+V／⌘V）でも追加できます。</p>
+        </div>
+        <p class="caution">検出は100%ではありません。検出漏れは手動で範囲を追加できます。</p>
+      </div>
+      <input id="file-input" class="visually-hidden" type="file" accept="image/*,.heic,.heif" multiple tabindex="-1" aria-hidden="true">
+      <noscript><p class="alert">このアプリを使うには JavaScript を有効にしてください。</p></noscript>
+    </section>
+
+    <div id="messages" class="messages" role="status" aria-live="polite"></div>
+    <div id="alerts" class="messages" role="alert"></div>
+
+    <section id="workspace" class="workspace" hidden aria-label="編集">
+      <div class="strip-bar">
+        <h2 class="strip-count" id="strip-count">写真 0 枚</h2>
+        <div class="strip-actions">
+          <button type="button" class="btn" id="add-photos">写真を追加</button>
+          <button type="button" class="btn btn-quiet" id="clear-photos">すべての写真を外す</button>
+        </div>
+      </div>
+      <ul class="strip" id="strip" aria-label="読み込んだ写真"></ul>
+
+      <div class="layout">
+        <div class="col-stage">
+          <p class="status-line" id="status-line"></p>
+          <div class="detect-status" id="detect-status" aria-live="polite"></div>
+
+          <div class="toolbar" role="toolbar" aria-label="範囲の操作">
+            <button type="button" class="btn" id="toggle-add" aria-pressed="false">範囲を追加</button>
+            <button type="button" class="btn" id="delete-region" disabled>選択中の範囲を削除</button>
+            <button type="button" class="btn" id="toggle-compare" aria-pressed="false">元の写真と比べる</button>
+          </div>
+          <p class="hint" id="hint">範囲の移動は、番号のラベルをドラッグするのが確実です</p>
+
+          <div class="stage-wrap">
+            <div class="stage" id="stage">
+              <canvas id="preview" class="preview" aria-label="プレビュー"></canvas>
+              <div class="overlay" id="overlay"></div>
+            </div>
+          </div>
+
+          <div class="chips" id="chips" aria-label="モザイク範囲の一覧"></div>
+
+          <div class="nudge" id="nudge" hidden>
+            <p class="nudge-title" id="nudge-title">選択中の範囲を微調整</p>
+            <div class="nudge-rows">
+              <div class="nudge-group" role="group" aria-label="移動">
+                <span class="nudge-label">移動</span>
+                <button type="button" class="btn btn-icon" data-nudge="left" aria-label="左へ移動">←</button>
+                <button type="button" class="btn btn-icon" data-nudge="up" aria-label="上へ移動">↑</button>
+                <button type="button" class="btn btn-icon" data-nudge="down" aria-label="下へ移動">↓</button>
+                <button type="button" class="btn btn-icon" data-nudge="right" aria-label="右へ移動">→</button>
+              </div>
+              <div class="nudge-group" role="group" aria-label="大きさ">
+                <span class="nudge-label">大きさ</span>
+                <button type="button" class="btn btn-icon" data-nudge="smaller" aria-label="小さくする">−</button>
+                <button type="button" class="btn btn-icon" data-nudge="bigger" aria-label="大きくする">＋</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-panel">
+          <section class="panel" aria-labelledby="settings-title">
+            <h2 id="settings-title">設定（全写真共通）</h2>
+            <div class="field">
+              <label for="margin">範囲の広げ幅（余白）<output id="margin-out" for="margin">25%</output></label>
+              <input type="range" id="margin" min="0" max="60" step="5" value="25">
+              <p class="note">検出した顔まわりに余白を足して隠します（全写真共通）</p>
+            </div>
+            <div class="field">
+              <label for="block">モザイクの粗さ<output id="block-out" for="block">24px</output></label>
+              <input type="range" id="block" min="8" max="64" step="4" value="24">
+              <p class="note">数字が大きいほど粗く、顔が分かりにくくなります（全写真共通）</p>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="export-title">
+            <h2 id="export-title">書き出し</h2>
+            <fieldset class="field">
+              <legend>サイズ</legend>
+              <div class="seg" id="size-seg">
+                <button type="button" class="seg-btn" data-size="3840" aria-pressed="false">4K<span>長辺 3840px</span></button>
+                <button type="button" class="seg-btn" data-size="1920" aria-pressed="true">2K<span>長辺 1920px</span></button>
+                <button type="button" class="seg-btn" data-size="1024" aria-pressed="false">1K<span>長辺 1024px</span></button>
+              </div>
+              <p class="out-size" id="out-size"></p>
+              <p class="note" id="no-upscale" hidden>※元画像が小さいため、拡大はしません</p>
+            </fieldset>
+            <fieldset class="field">
+              <legend>形式</legend>
+              <div class="seg" id="format-seg">
+                <button type="button" class="seg-btn" data-format="image/jpeg" aria-pressed="true">JPEG</button>
+                <button type="button" class="seg-btn" data-format="image/png" aria-pressed="false">PNG</button>
+                <button type="button" class="seg-btn" data-format="image/webp" aria-pressed="false">WebP</button>
+              </div>
+              <p class="note" id="webp-note" hidden>このブラウザは WebP の書き出しに対応していません。</p>
+              <div class="field-sub" id="quality-field">
+                <label for="quality">JPEG の画質<output id="quality-out" for="quality">0.92</output></label>
+                <input type="range" id="quality" min="0.5" max="1" step="0.01" value="0.92">
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend>撮影情報（EXIF）</legend>
+              <label class="radio"><input type="radio" name="exif" value="none" checked> すべて削除する（おすすめ）</label>
+              <label class="radio"><input type="radio" name="exif" value="nogps"> 位置情報（GPS）だけ削除して残す</label>
+              <label class="radio"><input type="radio" name="exif" value="all"> 位置情報（GPS）も含めて残す</label>
+              <p class="note">初期設定では、位置情報を含む撮影情報（EXIF）をすべて削除して書き出します。残す場合も、モザイク前の写真が入っているサムネイルなどは削除します。</p>
+            </fieldset>
+
+            <div class="export-actions">
+              <button type="button" class="btn btn-primary" id="export-one" disabled>この写真のモザイク画像を作成</button>
+              <button type="button" class="btn" id="export-all" hidden disabled>すべての写真をまとめて作成</button>
+              <p class="note" id="export-hint"></p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section class="results" id="results-section" hidden aria-labelledby="results-title">
+        <h2 id="results-title">作成した画像</h2>
+        <p class="note">ダウンロードできない場合は、画像を長押し（パソコンでは右クリック）して保存してください。</p>
+        <ul class="results-list" id="results"></ul>
+      </section>
+    </section>
+
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">このアプリについて</h2>
+      <ul>
+        <li>顔の検出からモザイク加工・書き出しまで、すべてこのブラウザの中で行います。写真をサーバーへ送る仕組みはありません（ページの設定で外部への通信を禁止しています）。</li>
+        <li>読み込んだ写真・範囲・設定はこのページを開いている間だけ保持し、どこにも保存しません。ページを離れると作業内容は残りません。</li>
+        <li>一度開くと、オフラインでも使えます。</li>
+      </ul>
+    </section>
+  </main>
+
+  <div class="drop-overlay" id="drop-overlay" hidden><p>ここにドロップして写真を追加</p></div>
+
+  <footer class="site-footer shell">
+    <span>作者：<a href="https://yokoichi.jp/" rel="author">Yuichi Yokota</a></span>
+    <a href="../">yokoichi / tools</a>
+  </footer>
+</body>
+</html>

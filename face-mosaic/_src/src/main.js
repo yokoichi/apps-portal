@@ -1,0 +1,944 @@
+// 顔モザイク加工 — メインスレッド
+// 写真はすべてこの端末の中で処理する。ネットワーク通信は行わない（CSP で connect-src 'none'）。
+import detectWorkerUrl from './detect-worker.js?worker&url';
+import heicWorkerUrl from './heic-worker.js?worker&url';
+import exportWorkerUrl from './export-worker.js?worker&url';
+import { applyMosaic, exportSize } from './mosaic.js';
+import { extractExif, rebuildExif, insertExif } from './exif.js';
+
+// ---------- 定数 ----------
+const PREVIEW_MAX = 2048; // プレビュー用コピーの長辺
+const DETECT_MAX = 1024; // 検出用コピーの長辺
+const SMALL_MAX = 640; // 検出の全体パス用
+const MIN_SIZE = 20; // 範囲の最小サイズ（正規化座標）
+const NUDGE = 5;
+const HANDLE_HALF = 26; // リサイズハンドルの当たり判定（中心 ±26px）
+const IOS_CANVAS_LIMIT = 16777216;
+const FORMAT_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const FORMAT_LABEL = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' };
+
+// ---------- 状態（セッション内のみ。どこにも保存しない） ----------
+const state = {
+  photos: [],
+  current: -1,
+  selected: null,
+  addMode: false,
+  compare: false,
+  margin: 25,
+  block: 24,
+  longSide: 1920,
+  format: 'image/jpeg',
+  quality: 0.92,
+  exif: 'none',
+  busy: false,
+};
+let nextId = 1;
+
+const $ = (id) => document.getElementById(id);
+const el = {
+  pick: $('pick-photos'), file: $('file-input'), introBody: $('intro-body'),
+  messages: $('messages'), alerts: $('alerts'), workspace: $('workspace'),
+  stripCount: $('strip-count'), strip: $('strip'), add: $('add-photos'), clear: $('clear-photos'),
+  statusLine: $('status-line'), detectStatus: $('detect-status'),
+  toggleAdd: $('toggle-add'), del: $('delete-region'), toggleCompare: $('toggle-compare'),
+  stage: $('stage'), preview: $('preview'), overlay: $('overlay'), chips: $('chips'),
+  nudge: $('nudge'), nudgeTitle: $('nudge-title'),
+  margin: $('margin'), marginOut: $('margin-out'), block: $('block'), blockOut: $('block-out'),
+  sizeSeg: $('size-seg'), outSize: $('out-size'), noUpscale: $('no-upscale'),
+  formatSeg: $('format-seg'), webpNote: $('webp-note'), qualityField: $('quality-field'),
+  quality: $('quality'), qualityOut: $('quality-out'),
+  exportOne: $('export-one'), exportAll: $('export-all'), exportHint: $('export-hint'),
+  resultsSection: $('results-section'), results: $('results'), dropOverlay: $('drop-overlay'),
+};
+
+// ---------- 表示用ユーティリティ ----------
+function h(tag, attrs = {}, ...children) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k === 'style') Object.assign(n.style, v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null) n.append(c);
+  return n;
+}
+
+function notify(text, kind = 'info', { timeout = 0 } = {}) {
+  const box = kind === 'error' ? el.alerts : el.messages;
+  const close = h('button', { type: 'button', class: 'msg-close', 'aria-label': 'このお知らせを閉じる', text: '×' });
+  const item = h('div', { class: 'msg msg-' + kind }, h('p', { text }), close);
+  close.addEventListener('click', () => item.remove());
+  box.append(item);
+  if (timeout) setTimeout(() => item.remove(), timeout);
+  return item;
+}
+
+const errText = (err) => String((err && err.message) || err || '不明なエラー');
+const baseName = (name) => (name || 'photo').replace(/\.[^.]+$/, '') || 'photo';
+const fmtBytes = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+const current = () => state.photos[state.current] || null;
+
+// ---------- 色空間（Display P3 対応ブラウザでは P3 で処理） ----------
+const P3_SUPPORTED = (() => {
+  try {
+    const c = document.createElement('canvas');
+    const ctx = c.getContext('2d', { colorSpace: 'display-p3' });
+    return !!(ctx && ctx.getContextAttributes && ctx.getContextAttributes().colorSpace === 'display-p3');
+  } catch { return false; }
+})();
+const P3_DISPLAY = P3_SUPPORTED && matchMedia('(color-gamut: p3)').matches;
+const EXPORT_COLOR_SPACE = P3_SUPPORTED ? 'display-p3' : undefined;
+const WEBP_EXPORT = (() => {
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    return c.toDataURL('image/webp').startsWith('data:image/webp');
+  } catch { return false; }
+})();
+
+// ---------- ワーカー ----------
+// blob: のブートストラップ経由で起動し、ページの CSP（connect-src 'none'）をワーカーにも継承させる。
+function spawnWorker(url) {
+  const abs = new URL(url, location.href).href;
+  const blob = new Blob([`import ${JSON.stringify(abs)};`], { type: 'text/javascript' });
+  const blobUrl = URL.createObjectURL(blob);
+  const w = new Worker(blobUrl, { type: 'module' });
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  return w;
+}
+
+function rpcWorker(url) {
+  let worker = null;
+  const pending = new Map();
+  let seq = 0;
+  const fail = (message) => {
+    for (const { reject } of pending.values()) reject(new Error(message));
+    pending.clear();
+    if (worker) worker.terminate();
+    worker = null;
+  };
+  const get = () => {
+    if (worker) return worker;
+    worker = spawnWorker(url);
+    worker.onmessage = (e) => {
+      const p = pending.get(e.data.id);
+      if (!p) return;
+      pending.delete(e.data.id);
+      if (e.data.error) {
+        const err = new Error(e.data.error);
+        err.name = e.data.name || 'Error';
+        p.reject(err);
+      } else p.resolve(e.data);
+    };
+    worker.onerror = (e) => { e.preventDefault(); fail('処理用のワーカーを起動できませんでした' + (e.message ? '（' + e.message + '）' : '')); };
+    return worker;
+  };
+  return {
+    call(msg, transfer = []) {
+      const id = ++seq;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        get().postMessage({ ...msg, id }, transfer);
+      });
+    },
+  };
+}
+
+const heicWorker = rpcWorker(heicWorkerUrl);
+const exportWorker = rpcWorker(exportWorkerUrl);
+
+// 顔検出ワーカー（1 枚ずつ順番に処理）
+const detector = (() => {
+  let worker = null;
+  let readyPromise = null;
+  const pending = new Map();
+  let seq = 0;
+  const reset = (message) => {
+    for (const p of pending.values()) p.reject(new Error(message));
+    pending.clear();
+    if (worker) worker.terminate();
+    worker = null;
+    readyPromise = null;
+  };
+  const start = () => {
+    if (readyPromise) return readyPromise;
+    readyPromise = new Promise((resolve, reject) => {
+      worker = spawnWorker(detectWorkerUrl);
+      worker.onmessage = (e) => {
+        const m = e.data;
+        if (m.type === 'ready') resolve();
+        else if (m.type === 'init-error') { reject(new Error(m.message)); reset('顔検出の準備に失敗しました：' + m.message); }
+        else if (m.type === 'result' || m.type === 'error') {
+          const p = pending.get(m.id);
+          if (!p) return;
+          pending.delete(m.id);
+          if (m.type === 'result') p.resolve(m.boxes); else p.reject(new Error(m.message));
+        }
+      };
+      worker.onerror = (e) => {
+        e.preventDefault();
+        const msg = '顔検出の準備に失敗しました' + (e.message ? '（' + e.message + '）' : '');
+        reject(new Error(msg));
+        reset(msg);
+      };
+      worker.postMessage({ type: 'warmup' });
+    });
+    readyPromise.catch(() => {});
+    return readyPromise;
+  };
+  let chain = Promise.resolve();
+  return {
+    warmup: start,
+    detect(image, small) {
+      const run = async () => {
+        await start();
+        const id = ++seq;
+        return new Promise((resolve, reject) => {
+          pending.set(id, { resolve, reject });
+          worker.postMessage({ type: 'detect', id, image, small }, [image, small]);
+        });
+      };
+      const p = chain.then(run, run);
+      chain = p.catch(() => {});
+      return p;
+    },
+  };
+})();
+
+// ---------- 読み込み ----------
+const HEIC_EXT = /\.(heic|heif|hif)$/i;
+const isHeicName = (f) => HEIC_EXT.test(f.name || '') || /image\/hei[cf]/i.test(f.type || '');
+const isImageFile = (f) => (f.type && f.type.startsWith('image/')) || HEIC_EXT.test(f.name || '');
+
+async function looksLikeHeif(file) {
+  try {
+    const b = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+    const s = String.fromCharCode(...b.subarray(4, 12));
+    if (!s.startsWith('ftyp')) return false;
+    const brands = String.fromCharCode(...b.subarray(8, 32));
+    return /heic|heix|hevc|heim|heis|mif1|msf1|avif/.test(brands);
+  } catch { return false; }
+}
+
+async function decodeNative(file) {
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    // 通常の読み込みにフォールバック（<img> は EXIF の向きを反映する）
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return await createImageBitmap(img);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
+async function decodeHeic(file) {
+  const buffer = await file.arrayBuffer();
+  const r = await heicWorker.call({ buffer }, [buffer]);
+  const img = new ImageData(new Uint8ClampedArray(r.data.buffer), r.width, r.height);
+  return createImageBitmap(img);
+}
+
+async function resizeBitmap(src, maxSide, allowUpscale = false) {
+  const s = allowUpscale ? maxSide / Math.max(src.width, src.height) : Math.min(1, maxSide / Math.max(src.width, src.height));
+  if (s === 1) return createImageBitmap(src);
+  return createImageBitmap(src, {
+    resizeWidth: Math.max(1, Math.round(src.width * s)),
+    resizeHeight: Math.max(1, Math.round(src.height * s)),
+    resizeQuality: 'high',
+  });
+}
+
+function largeImageMessage(err) {
+  const m = errText(err);
+  if (/memory|allocation|too large|exceed|RangeError/i.test(m) || (err && err.name === 'RangeError')) {
+    return '画像が大きすぎます。端末のメモリが足りない可能性があります。写真を小さくしてから、もう一度お試しください。';
+  }
+  return m;
+}
+
+async function loadPhoto(file) {
+  let full = null;
+  let native = true;
+  try {
+    full = await decodeNative(file);
+  } catch (e) {
+    if (isHeicName(file) || (await looksLikeHeif(file))) {
+      native = false;
+      full = await decodeHeic(file);
+    } else {
+      throw new Error('この形式の画像は読み込めませんでした（' + largeImageMessage(e) + '）');
+    }
+  }
+  const photo = {
+    id: nextId++,
+    file,
+    name: file.name || '貼り付けた画像.png',
+    width: full.width,
+    height: full.height,
+    native,
+    full: null, // HEIC（WASM デコード）のときだけ元解像度を保持。それ以外は書き出し時に読み直す
+    preview: await resizeBitmap(full, PREVIEW_MAX),
+    thumb: null,
+    regions: [],
+    detect: 'pending',
+    detectError: '',
+    result: null,
+    exportError: '',
+  };
+  const det = await resizeBitmap(full, DETECT_MAX);
+  const small = await resizeBitmap(det, SMALL_MAX, true); // 小さい写真は拡大して小さな顔も拾う
+  if (native) full.close(); else photo.full = full;
+  photo.thumb = makeThumb(photo.preview);
+  photo._detectInput = { det, small };
+  return photo;
+}
+
+function makeThumb(bitmap) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const s = Math.max(128 / bitmap.width, 128 / bitmap.height);
+  const w = bitmap.width * s, hh = bitmap.height * s;
+  ctx.drawImage(bitmap, (128 - w) / 2, (128 - hh) / 2, w, hh);
+  c.className = 'thumb-img';
+  c.setAttribute('aria-hidden', 'true');
+  return c;
+}
+
+async function addFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  detector.warmup();
+  const images = files.filter(isImageFile);
+  const others = files.filter((f) => !isImageFile(f));
+  if (others.length) {
+    notify(`画像ではないファイルが ${others.length} 件あったため、読み込みませんでした（${others.map((f) => f.name || '名前なし').slice(0, 5).join('、')}${others.length > 5 ? ' ほか' : ''}）。`, 'warn');
+  }
+  if (!images.length) return;
+  const loading = notify(`写真を読み込んでいます…（${images.length} 枚）`, 'info');
+  const failed = [];
+  let firstNew = -1;
+  for (const f of images) {
+    try {
+      const photo = await loadPhoto(f);
+      state.photos.push(photo);
+      if (firstNew < 0) firstNew = state.photos.length - 1;
+      if (photo.width * photo.height > IOS_CANVAS_LIMIT) photo.big = true;
+      if (state.current < 0) selectPhoto(state.photos.length - 1);
+      else renderAll();
+      runDetect(photo);
+    } catch (e) {
+      console.error(e);
+      failed.push(`${f.name || '名前なし'}（${largeImageMessage(e)}）`);
+    }
+  }
+  loading.remove();
+  if (failed.length) notify('読み込めなかった写真があります：' + failed.join('、'), 'error');
+  if (firstNew >= 0 && firstNew !== state.current) selectPhoto(firstNew);
+  renderAll();
+}
+
+// ---------- 顔検出 ----------
+async function runDetect(photo, redo = false) {
+  photo.detect = 'pending';
+  photo.detectError = '';
+  renderAll();
+  try {
+    let input = photo._detectInput;
+    photo._detectInput = null;
+    if (!input || redo) {
+      const src = await getFullBitmap(photo);
+      const det = await resizeBitmap(src, DETECT_MAX);
+      if (src !== photo.full) src.close();
+      input = { det, small: await resizeBitmap(det, SMALL_MAX, true) };
+    }
+    const boxes = await detector.detect(input.det, input.small);
+    if (!state.photos.includes(photo)) return;
+    const manual = photo.regions.filter((r) => r.source === 'manual');
+    const auto = boxes.map((b) => ({ id: nextId++, source: 'auto', x: b.x, y: b.y, w: b.w, h: b.h }));
+    photo.regions = [...auto, ...manual];
+    photo.detect = 'done';
+    if (current() === photo && state.selected && !photo.regions.some((r) => r.id === state.selected)) state.selected = null;
+    invalidate(photo);
+  } catch (e) {
+    console.error(e);
+    if (!state.photos.includes(photo)) return;
+    photo.detect = 'error';
+    photo.detectError = errText(e);
+  }
+  renderAll();
+}
+
+async function getFullBitmap(photo) {
+  if (photo.full) return photo.full;
+  return decodeNative(photo.file);
+}
+
+// ---------- 写真の切り替え・削除 ----------
+function selectPhoto(i) {
+  state.current = i;
+  state.selected = null;
+  state.addMode = false;
+  state.compare = false;
+  renderAll();
+}
+
+function removePhoto(i) {
+  const p = state.photos[i];
+  if (!p) return;
+  disposePhoto(p);
+  state.photos.splice(i, 1);
+  if (!state.photos.length) state.current = -1;
+  else if (i < state.current) state.current--;
+  else if (i === state.current) {
+    state.current = Math.min(i, state.photos.length - 1);
+    state.selected = null; state.addMode = false; state.compare = false;
+  }
+  renderAll();
+}
+
+function disposePhoto(p) {
+  try { p.preview && p.preview.close(); } catch {}
+  try { p.full && p.full.close(); } catch {}
+  if (p._detectInput) { try { p._detectInput.det.close(); p._detectInput.small.close(); } catch {} }
+  if (p.result) URL.revokeObjectURL(p.result.url);
+  p.result = null;
+}
+
+function clearPhotos() {
+  for (const p of state.photos) disposePhoto(p);
+  state.photos = [];
+  state.current = -1;
+  state.selected = null; state.addMode = false; state.compare = false;
+  renderAll();
+}
+
+// ---------- 書き出し画像の無効化 ----------
+function invalidate(photo) {
+  if (photo.result) { URL.revokeObjectURL(photo.result.url); photo.result = null; }
+  photo.exportError = '';
+}
+function invalidateAll() { for (const p of state.photos) invalidate(p); }
+
+// ---------- 描画 ----------
+let rafPending = false;
+function scheduleRender() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => { rafPending = false; renderStage(); renderSide(); });
+}
+
+function renderAll() {
+  const has = state.photos.length > 0;
+  el.workspace.hidden = !has;
+  el.introBody.classList.toggle('compact', has);
+  renderStrip();
+  renderStage();
+  renderSide();
+  renderResults();
+}
+
+function renderStrip() {
+  el.stripCount.textContent = `写真 ${state.photos.length} 枚`;
+  el.strip.replaceChildren(...state.photos.map((p, i) => {
+    let badge;
+    if (p.detect === 'pending') badge = h('span', { class: 'badge badge-busy', text: '検出中' });
+    else if (p.detect === 'error') badge = h('span', { class: 'badge badge-error', text: '検出失敗' });
+    else badge = h('span', { class: 'badge', text: `範囲 ${p.regions.length} 件` });
+    const pick = h('button', {
+      type: 'button', class: 'thumb', 'aria-current': i === state.current ? 'true' : null,
+      'aria-label': `写真 ${i + 1}：${p.name}（${badge.textContent}）を表示`,
+      onclick: () => selectPhoto(i),
+    }, p.thumb, badge);
+    const rm = h('button', { type: 'button', class: 'thumb-remove', 'aria-label': `写真 ${i + 1}：${p.name} を外す`, text: '×', onclick: () => removePhoto(i) });
+    return h('li', { class: 'strip-item' }, pick, rm);
+  }));
+}
+
+function previewBlock(photo) {
+  const out = exportSize(photo.width, photo.height, state.longSide);
+  return Math.max(1, state.block * (photo.preview.width / out.width));
+}
+
+let previewCtx = null;
+function renderStage() {
+  const p = current();
+  if (!p) { el.overlay.replaceChildren(); return; }
+  const c = el.preview;
+  if (c.width !== p.preview.width || c.height !== p.preview.height || !previewCtx) {
+    c.width = p.preview.width;
+    c.height = p.preview.height;
+    const opts = { willReadFrequently: true };
+    if (P3_DISPLAY) opts.colorSpace = 'display-p3';
+    previewCtx = c.getContext('2d', opts);
+  }
+  el.stage.style.aspectRatio = `${p.preview.width} / ${p.preview.height}`;
+  el.stage.style.setProperty('--ar', String(p.preview.width / p.preview.height));
+  previewCtx.drawImage(p.preview, 0, 0);
+  if (!state.compare) applyMosaic(previewCtx, c.width, c.height, p.regions, state.margin, previewBlock(p));
+  c.setAttribute('aria-label', state.compare ? `元の写真：${p.name}` : `モザイクのプレビュー：${p.name}（範囲 ${p.regions.length} 件）`);
+  renderOverlay(p);
+}
+
+function renderOverlay(p) {
+  el.overlay.classList.toggle('adding', state.addMode);
+  el.overlay.classList.toggle('comparing', state.compare);
+  const nodes = [];
+  if (!state.compare) {
+    p.regions.forEach((r, i) => {
+      const sel = r.id === state.selected;
+      const box = h('div', {
+        class: 'region' + (sel ? ' selected' : '') + (r.source === 'manual' ? ' manual' : ''),
+        'data-id': r.id, 'data-part': 'box',
+        style: { left: r.x / 10 + '%', top: r.y / 10 + '%', width: r.w / 10 + '%', height: r.h / 10 + '%' },
+      });
+      const chip = h('span', { class: 'region-chip' + (r.y < 40 ? ' inside' : ''), 'data-id': r.id, 'data-part': 'chip', text: String(i + 1) });
+      box.append(chip);
+      if (sel) box.append(h('span', { class: 'region-handle', 'data-id': r.id, 'data-part': 'handle', 'aria-hidden': 'true' }));
+      nodes.push(box);
+    });
+  }
+  if (drag && drag.mode === 'draw' && drag.rect) {
+    const r = drag.rect;
+    nodes.push(h('div', { class: 'region drawing', style: { left: r.x / 10 + '%', top: r.y / 10 + '%', width: r.w / 10 + '%', height: r.h / 10 + '%' } }));
+  }
+  el.overlay.replaceChildren(...nodes);
+}
+
+function renderSide() {
+  const p = current();
+  if (!p) return;
+  const i = state.current;
+  const sel = p.regions.find((r) => r.id === state.selected) || null;
+  const selIndex = sel ? p.regions.indexOf(sel) + 1 : 0;
+
+  // ステータス
+  const parts = [`写真 ${i + 1}/${state.photos.length}`, p.name, `モザイク範囲 ${p.regions.length} 件`, `元画像 ${p.width}×${p.height} px`];
+  if (sel) parts.push(`選択中：${selIndex}番（${sel.source === 'auto' ? '自動検出' : '手動追加'}）`);
+  el.statusLine.replaceChildren(...parts.map((t) => h('span', { text: t })));
+
+  // 検出の状態
+  const ds = el.detectStatus;
+  if (p.detect === 'pending') ds.replaceChildren(h('p', { class: 'detecting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), '検出中…'));
+  else if (p.detect === 'error') {
+    ds.replaceChildren(h('div', { class: 'detect-error' },
+      h('p', { text: `顔の検出に失敗しました（${p.detectError}）。「もう一度検出」を押すか、「範囲を追加」から手動で囲んでください。` }),
+      h('button', { type: 'button', class: 'btn', text: 'もう一度検出', onclick: () => runDetect(p, true) })));
+  } else {
+    const autoN = p.regions.filter((r) => r.source === 'auto').length;
+    ds.replaceChildren(h('p', { text: autoN === 0 ? '顔は検出されませんでした。「範囲を追加」から手動で囲えます。' : `顔を ${autoN} 件検出しました。` }));
+  }
+
+  // ツールバー
+  el.toggleAdd.setAttribute('aria-pressed', String(state.addMode));
+  el.toggleAdd.textContent = state.addMode ? '範囲の追加をやめる' : '範囲を追加';
+  el.toggleAdd.disabled = state.compare;
+  el.del.disabled = !sel || state.compare;
+  el.toggleCompare.setAttribute('aria-pressed', String(state.compare));
+  el.toggleCompare.textContent = state.compare ? 'モザイク表示に戻す' : '元の写真と比べる';
+  el.overlay.setAttribute('aria-label', state.addMode ? '写真の上をドラッグして範囲を追加' : 'モザイク範囲');
+
+  // 範囲チップ一覧
+  el.chips.replaceChildren(...p.regions.map((r, k) => h('button', {
+    type: 'button', class: 'chip' + (r.source === 'manual' ? ' manual' : ''), 'aria-pressed': String(r.id === state.selected),
+    'aria-label': `${k + 1}番の範囲（${r.source === 'auto' ? '自動検出' : '手動追加'}）を選択`,
+    onclick: () => { state.selected = r.id === state.selected ? null : r.id; state.compare = false; scheduleRender(); },
+  }, h('span', { class: 'chip-num', text: String(k + 1) }), r.source === 'auto' ? '自動' : '手動')));
+
+  // 微調整
+  el.nudge.hidden = !sel || state.compare;
+  if (sel) el.nudgeTitle.textContent = `${selIndex}番の範囲を微調整`;
+
+  // 設定表示
+  el.marginOut.textContent = state.margin + '%';
+  el.blockOut.textContent = state.block + 'px';
+  el.qualityOut.textContent = state.quality.toFixed(2);
+  for (const b of el.sizeSeg.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed', String(Number(b.dataset.size) === state.longSide));
+  for (const b of el.formatSeg.querySelectorAll('[data-format]')) b.setAttribute('aria-pressed', String(b.dataset.format === state.format));
+  el.qualityField.hidden = state.format !== 'image/jpeg';
+  el.webpNote.hidden = !(state.format === 'image/webp' && !WEBP_EXPORT);
+
+  // 出力寸法
+  const out = exportSize(p.width, p.height, state.longSide);
+  el.outSize.textContent = `この写真の書き出しサイズ：${out.width} × ${out.height} px`;
+  el.noUpscale.hidden = !out.upscaleBlocked;
+
+  // 書き出しボタン
+  const can = p.regions.length > 0;
+  el.exportOne.textContent = p.result ? 'この写真のモザイク画像を作り直す' : 'この写真のモザイク画像を作成';
+  el.exportOne.disabled = !can || state.busy;
+  const targets = state.photos.filter((x) => x.regions.length > 0).length;
+  el.exportAll.hidden = state.photos.length < 2;
+  el.exportAll.textContent = `すべての写真をまとめて作成（範囲のある ${targets} 枚）`;
+  el.exportAll.disabled = targets === 0 || state.busy;
+  el.exportHint.textContent = state.busy ? '作成しています…' : can ? '' : 'モザイク範囲が1件以上ある写真だけ作成できます。';
+}
+
+function renderResults() {
+  const done = state.photos.filter((p) => p.result || p.exportError);
+  el.resultsSection.hidden = done.length === 0;
+  el.results.replaceChildren(...done.map((p) => {
+    if (!p.result) {
+      return h('li', { class: 'result result-error' }, h('p', { text: `${p.name}：作成に失敗しました（${p.exportError}）` }));
+    }
+    const r = p.result;
+    const actions = [h('a', { class: 'btn btn-primary', href: r.url, download: r.filename, text: 'ダウンロード' })];
+    if (r.shareable) {
+      actions.push(h('button', { type: 'button', class: 'btn', text: '共有', onclick: () => shareResult(r) }));
+    }
+    return h('li', { class: 'result' },
+      h('img', { src: r.url, alt: `${p.name} のモザイク画像`, width: r.width, height: r.height, loading: 'lazy', decoding: 'async' }),
+      h('div', { class: 'result-body' },
+        h('p', { class: 'result-name', text: r.filename }),
+        h('p', { class: 'note', text: `${r.width} × ${r.height} px・${FORMAT_LABEL[r.type] || r.type}・${fmtBytes(r.blob.size)}・撮影情報：${r.exifNote}` }),
+        r.warning ? h('p', { class: 'note warn', text: r.warning }) : null,
+        h('div', { class: 'result-actions' }, actions)));
+  }));
+}
+
+async function shareResult(r) {
+  try {
+    await navigator.share({ files: [r.file], title: r.filename });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    notify('共有できませんでした。「ダウンロード」を使うか、画像を長押し（パソコンでは右クリック）して保存してください。', 'warn', { timeout: 8000 });
+  }
+}
+
+// ---------- 範囲の操作（ポインター） ----------
+let drag = null;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+function toNorm(e) {
+  const rect = el.overlay.getBoundingClientRect();
+  return { x: ((e.clientX - rect.left) / rect.width) * 1000, y: ((e.clientY - rect.top) / rect.height) * 1000, rect };
+}
+
+el.overlay.addEventListener('pointerdown', (e) => {
+  const p = current();
+  if (!p || state.compare || drag) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  const pt = toNorm(e);
+  const sel = p.regions.find((r) => r.id === state.selected);
+
+  // 1) 選択中範囲の右下ハンドル（中心 ±26px）
+  if (sel) {
+    const cx = pt.rect.left + ((sel.x + sel.w) / 1000) * pt.rect.width;
+    const cy = pt.rect.top + ((sel.y + sel.h) / 1000) * pt.rect.height;
+    if (Math.abs(e.clientX - cx) <= HANDLE_HALF && Math.abs(e.clientY - cy) <= HANDLE_HALF) {
+      drag = { mode: 'resize', region: sel, start: pt, orig: { ...sel }, pointerId: e.pointerId };
+    }
+  }
+  // 2) 番号ラベル／範囲の内側 → 移動
+  if (!drag) {
+    const target = e.target.closest('[data-id]');
+    const region = target && p.regions.find((r) => r.id === Number(target.dataset.id));
+    if (region) {
+      state.selected = region.id;
+      drag = { mode: 'move', region, start: pt, orig: { ...region }, pointerId: e.pointerId, moved: false };
+    }
+  }
+  // 3) 追加モード → 新しい範囲を描く
+  if (!drag && state.addMode) {
+    drag = { mode: 'draw', start: pt, rect: null, pointerId: e.pointerId };
+  }
+  if (!drag) {
+    if (state.selected) { state.selected = null; scheduleRender(); }
+    return;
+  }
+  e.preventDefault();
+  el.overlay.setPointerCapture(e.pointerId);
+  scheduleRender();
+});
+
+el.overlay.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  e.preventDefault();
+  const pt = toNorm(e);
+  const dx = pt.x - drag.start.x;
+  const dy = pt.y - drag.start.y;
+  if (drag.mode === 'move') {
+    const r = drag.region, o = drag.orig;
+    r.x = clamp(o.x + dx, 0, 1000 - r.w);
+    r.y = clamp(o.y + dy, 0, 1000 - r.h);
+    if (Math.abs(dx) + Math.abs(dy) > 0.5) drag.moved = true;
+  } else if (drag.mode === 'resize') {
+    const r = drag.region, o = drag.orig;
+    r.w = clamp(o.w + dx, MIN_SIZE, 1000 - r.x);
+    r.h = clamp(o.h + dy, MIN_SIZE, 1000 - r.y);
+    drag.moved = true;
+  } else if (drag.mode === 'draw') {
+    const x1 = clamp(Math.min(drag.start.x, pt.x), 0, 1000);
+    const y1 = clamp(Math.min(drag.start.y, pt.y), 0, 1000);
+    const x2 = clamp(Math.max(drag.start.x, pt.x), 0, 1000);
+    const y2 = clamp(Math.max(drag.start.y, pt.y), 0, 1000);
+    drag.rect = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
+  scheduleRender();
+});
+
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const p = current();
+  const d = drag;
+  drag = null;
+  try { el.overlay.releasePointerCapture(e.pointerId); } catch {}
+  if (!p) return;
+  if (d.mode === 'draw') {
+    const r = d.rect;
+    if (r && r.w >= 15 && r.h >= 15 && e.type !== 'pointercancel') {
+      const region = { id: nextId++, source: 'manual', ...r };
+      p.regions.push(region);
+      state.selected = region.id;
+      invalidate(p);
+    }
+  } else if (d.moved) {
+    invalidate(p);
+  }
+  renderAll();
+}
+el.overlay.addEventListener('pointerup', endDrag);
+el.overlay.addEventListener('pointercancel', endDrag);
+
+// ---------- ボタン類 ----------
+el.pick.addEventListener('click', () => { detector.warmup(); el.file.click(); });
+el.add.addEventListener('click', () => el.file.click());
+el.file.addEventListener('change', () => {
+  const files = Array.from(el.file.files || []);
+  el.file.value = '';
+  addFiles(files);
+});
+el.clear.addEventListener('click', clearPhotos);
+
+el.toggleAdd.addEventListener('click', () => {
+  state.addMode = !state.addMode;
+  if (state.addMode) state.compare = false;
+  scheduleRender();
+});
+el.toggleCompare.addEventListener('click', () => {
+  state.compare = !state.compare;
+  if (state.compare) state.addMode = false;
+  scheduleRender();
+});
+el.del.addEventListener('click', () => {
+  const p = current();
+  if (!p || !state.selected) return;
+  p.regions = p.regions.filter((r) => r.id !== state.selected);
+  state.selected = null;
+  invalidate(p);
+  renderAll();
+});
+
+el.nudge.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-nudge]');
+  const p = current();
+  const r = p && p.regions.find((x) => x.id === state.selected);
+  if (!b || !r) return;
+  switch (b.dataset.nudge) {
+    case 'left': r.x = clamp(r.x - NUDGE, 0, 1000 - r.w); break;
+    case 'right': r.x = clamp(r.x + NUDGE, 0, 1000 - r.w); break;
+    case 'up': r.y = clamp(r.y - NUDGE, 0, 1000 - r.h); break;
+    case 'down': r.y = clamp(r.y + NUDGE, 0, 1000 - r.h); break;
+    case 'bigger': r.w = clamp(r.w + NUDGE, MIN_SIZE, 1000 - r.x); r.h = clamp(r.h + NUDGE, MIN_SIZE, 1000 - r.y); break;
+    case 'smaller': r.w = Math.max(MIN_SIZE, r.w - NUDGE); r.h = Math.max(MIN_SIZE, r.h - NUDGE); break;
+  }
+  invalidate(p);
+  renderAll();
+});
+
+// 設定（全写真共通）。変更したら全写真の作成済み画像をクリア
+function settingChanged() { invalidateAll(); renderAll(); }
+el.margin.addEventListener('input', () => { state.margin = Number(el.margin.value); settingChanged(); });
+el.block.addEventListener('input', () => { state.block = Number(el.block.value); settingChanged(); });
+el.quality.addEventListener('input', () => { state.quality = Number(el.quality.value); settingChanged(); });
+el.sizeSeg.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-size]');
+  if (!b || Number(b.dataset.size) === state.longSide) return;
+  state.longSide = Number(b.dataset.size);
+  settingChanged();
+});
+el.formatSeg.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-format]');
+  if (!b || b.dataset.format === state.format) return;
+  state.format = b.dataset.format;
+  settingChanged();
+});
+for (const r of document.querySelectorAll('input[name="exif"]')) {
+  r.addEventListener('change', () => { if (r.checked) { state.exif = r.value; settingChanged(); } });
+}
+
+// ---------- 書き出し ----------
+
+async function exportPhoto(photo) {
+  const out = exportSize(photo.width, photo.height, state.longSide);
+  const src = await getFullBitmap(photo);
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(src, { resizeWidth: out.width, resizeHeight: out.height, resizeQuality: 'high' });
+  } finally {
+    if (src !== photo.full) src.close();
+  }
+  const type = state.format;
+  const r = await exportWorker.call({
+    bitmap, width: out.width, height: out.height, regions: photo.regions.map(({ x, y, w, h: hh }) => ({ x, y, w, h: hh })),
+    marginPct: state.margin, block: state.block, type, quality: type === 'image/jpeg' ? state.quality : undefined,
+    colorSpace: EXPORT_COLOR_SPACE,
+  }, [bitmap]);
+  let blob = r.blob;
+  let warning = '';
+  const actualType = blob.type || type;
+  if (actualType !== type) warning = `このブラウザは ${FORMAT_LABEL[type]} で書き出せないため、${FORMAT_LABEL[actualType] || actualType} で保存しました。`;
+
+  // EXIF（初期設定はすべて削除。Canvas で再エンコードした時点で元の EXIF は消えている）
+  let exifNote = 'すべて削除';
+  if (state.exif !== 'none' && FORMAT_EXT[actualType]) {
+    const tiff = extractExif(await photo.file.arrayBuffer());
+    if (tiff) {
+      const keepGps = state.exif === 'all';
+      try {
+        const rebuilt = rebuildExif(tiff, { keepGps, width: out.width, height: out.height });
+        const bytes = insertExif(new Uint8Array(await blob.arrayBuffer()), actualType, rebuilt, out.width, out.height);
+        blob = new Blob([bytes], { type: actualType });
+        exifNote = keepGps ? '位置情報を含めて残す' : '位置情報を削除して残す';
+      } catch (e) {
+        console.warn(e);
+        exifNote = 'すべて削除';
+        warning = (warning ? warning + ' ' : '') + '撮影情報を書き込めなかったため、撮影情報なしで保存しました。';
+      }
+    } else {
+      exifNote = '元の写真に撮影情報がありません';
+    }
+  }
+  const ext = FORMAT_EXT[actualType] || 'img';
+  const filename = `${baseName(photo.name)}_mosaic_${out.width}x${out.height}.${ext}`;
+  const file = new File([blob], filename, { type: actualType });
+  let shareable = false;
+  try { shareable = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch {}
+  invalidate(photo);
+  photo.result = { blob, file, url: URL.createObjectURL(blob), filename, width: out.width, height: out.height, type: actualType, exifNote, warning, shareable };
+}
+
+function exportErrorMessage(e) {
+  const m = largeImageMessage(e);
+  if (/encod|convertToBlob|toBlob/i.test(m)) return '画像の書き出しに失敗しました。書き出しサイズを小さくするか、形式を変えてお試しください。（' + m + '）';
+  return m;
+}
+
+async function runExport(list) {
+  if (state.busy || !list.length) return;
+  state.busy = true;
+  renderSide();
+  const progress = list.length > 1 ? notify(`作成しています…（0/${list.length}）`, 'info') : null;
+  let ok = 0;
+  for (const [k, p] of list.entries()) {
+    try {
+      await exportPhoto(p);
+      ok++;
+    } catch (e) {
+      console.error(e);
+      invalidate(p);
+      p.exportError = exportErrorMessage(e);
+    }
+    if (progress) progress.querySelector('p').textContent = `作成しています…（${k + 1}/${list.length}）`;
+    renderResults();
+  }
+  state.busy = false;
+  if (progress) progress.remove();
+  renderAll();
+  if (ok) {
+    const first = state.photos.find((p) => list.includes(p) && p.result);
+    el.resultsSection.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    if (first && list.length > 1) notify(`${ok} 枚のモザイク画像を作成しました。`, 'info', { timeout: 6000 });
+  }
+  if (ok < list.length) notify('作成できなかった写真があります。「作成した画像」の欄で理由を確認してください。', 'error');
+}
+
+el.exportOne.addEventListener('click', () => { const p = current(); if (p && p.regions.length) runExport([p]); });
+el.exportAll.addEventListener('click', () => runExport(state.photos.filter((p) => p.regions.length > 0)));
+
+// ---------- ドラッグ＆ドロップ・貼り付け ----------
+let dragDepth = 0;
+const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth++;
+  el.dropOverlay.hidden = false;
+});
+window.addEventListener('dragover', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+window.addEventListener('dragleave', (e) => {
+  if (!hasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) el.dropOverlay.hidden = true;
+});
+window.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  el.dropOverlay.hidden = true;
+  addFiles(e.dataTransfer.files);
+});
+document.addEventListener('paste', (e) => {
+  const dt = e.clipboardData;
+  if (!dt) return;
+  let files = Array.from(dt.files || []);
+  if (!files.length) files = Array.from(dt.items || []).filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+  if (!files.length) return;
+  e.preventDefault();
+  addFiles(files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `貼り付けた画像${files.length > 1 ? '-' + (i + 1) : ''}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }))));
+});
+
+// ---------- キーボード（選択中の範囲を矢印キーで移動、Delete で削除） ----------
+document.addEventListener('keydown', (e) => {
+  const p = current();
+  const r = p && p.regions.find((x) => x.id === state.selected);
+  if (!r || state.compare) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+  if (map[e.key] && (e.target === document.body || e.target.closest('.stage, .chips'))) {
+    e.preventDefault();
+    el.nudge.querySelector(`[data-nudge="${map[e.key]}"]`).click();
+  } else if ((e.key === 'Delete' || e.key === 'Backspace') && (e.target === document.body || e.target.closest('.stage, .chips'))) {
+    e.preventDefault();
+    el.del.click();
+  } else if (e.key === 'Escape') {
+    state.selected = null; state.addMode = false; scheduleRender();
+  }
+});
+
+// ---------- エラー時に画面を真っ白にしない ----------
+window.addEventListener('error', (e) => {
+  if (!e.message) return;
+  notify('予期しないエラーが発生しました（' + e.message + '）。ページを再読み込みすると直る場合があります。', 'error');
+});
+window.addEventListener('unhandledrejection', (e) => {
+  notify('予期しないエラーが発生しました（' + errText(e.reason) + '）。ページを再読み込みすると直る場合があります。', 'error');
+});
+
+// ---------- 初期化 ----------
+if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function' || typeof Worker !== 'function') {
+  notify('このブラウザは古いため、一部の機能が動かない可能性があります。最新の Safari・Chrome・Edge・Firefox でお試しください。', 'error');
+}
+renderAll();
+
+// PWA: オフライン用の Service Worker（同一オリジンのファイルだけをキャッシュ）。初回表示の邪魔をしないよう読み込み後に登録
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => {
+    const reg = () => navigator.serviceWorker && navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((e) => console.warn('SW', e));
+    if ('requestIdleCallback' in window) requestIdleCallback(() => setTimeout(reg, 3000)); else setTimeout(reg, 4000);
+  });
+}
