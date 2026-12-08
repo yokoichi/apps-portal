@@ -38,7 +38,7 @@ const state = {
   finish: false, // 仕上がり確認（編集用の表示を隠し、編集操作を止める）
   margin: 25,
   block: 24,
-  pattern: 'mosaic', // 隠し方: mosaic / blur / black / swirl（粗さスライダーの値を各パターンの強さとして流用）
+  pattern: 'mosaic', // 隠し方: mosaic / blur / black（粗さスライダーの値を各パターンの強さとして流用）
   longSide: 1920,
   format: 'image/jpeg',
   quality: 10, // 画質スライダーの位置（1〜9 = 数字、10 = 元の画質と同じ）
@@ -57,7 +57,7 @@ const el = {
   stage: $('stage'), preview: $('preview'), overlay: $('overlay'), chips: $('chips'),
   nudge: $('nudge'), nudgeTitle: $('nudge-title'), howto: $('howto'),
   margin: $('margin'), marginOut: $('margin-out'), block: $('block'), blockOut: $('block-out'),
-  patternSeg: $('pattern-seg'), swirlNote: $('swirl-note'), blockField: $('block-field'), blockLabel: $('block-label'), blockNote: $('block-note'),
+  patternSeg: $('pattern-seg'), blockField: $('block-field'), blockLabel: $('block-label'), blockNote: $('block-note'),
   sizeSeg: $('size-seg'), outSize: $('out-size'), noUpscale: $('no-upscale'),
   formatSeg: $('format-seg'), webpNote: $('webp-note'), qualityField: $('quality-field'),
   quality: $('quality'), qualityOut: $('quality-out'),
@@ -490,7 +490,6 @@ function blockSetting() {
   const level = `${(state.block - 8) / 4 + 1} / 15`; // 8〜64（4刻み）→ 1〜15
   switch (state.pattern) {
     case 'blur': return { label: 'ぼかしの強さ', value: level, note: '数字が大きいほど強くぼかし、顔が分かりにくくなります（全写真共通）', off: false };
-    case 'swirl': return { label: '渦巻きの強さ', value: level, note: '数字が大きいほど強くねじり、顔が分かりにくくなります（全写真共通）', off: false };
     case 'black': return { label: 'モザイクの粗さ', value: '—', note: '黒塗りでは使いません（円の内側をすべて黒で塗ります）', off: true };
     default: return { label: 'モザイクの粗さ', value: state.block + 'px', note: '数字が大きいほど粗く、顔が分かりにくくなります（全写真共通）', off: false };
   }
@@ -631,7 +630,6 @@ function renderSide() {
   el.block.setAttribute('aria-valuetext', bs.value);
   el.blockField.classList.toggle('is-off', bs.off);
   for (const b of el.patternSeg.querySelectorAll('[data-pattern]')) b.setAttribute('aria-pressed', String(b.dataset.pattern === state.pattern));
-  el.swirlNote.hidden = state.pattern !== 'swirl';
   const qLabel = qualityLabel(state.quality);
   el.qualityOut.textContent = qLabel;
   el.quality.setAttribute('aria-valuetext', qLabel);

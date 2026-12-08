@@ -66,12 +66,10 @@ export function mosaicCircle(ctx, W, H, cx, cy, rad, block) {
 // 粗さスライダー（8〜64）を各パターンの強さとして流用する。
 //   モザイク … ブロックの一辺（書き出し画像の px）
 //   ぼかし   … ガウシアンの σ = 円の半径 × 粗さ / 160（円の大きさに比例。8→0.05r、24→0.15r、64→0.4r）
-//   渦巻き   … 中心での回転角 = 粗さ / 16 × π（8→0.5π、24→1.5π、64→4π）。外周に向かって 0 に減衰
 //   黒塗り   … 強さは使わない
-// ぼかし・渦巻きは円の半径に比例するので、プレビュー（縮小コピー）と書き出しで見た目が揃う。
-export const PATTERNS = ['mosaic', 'blur', 'black', 'swirl'];
+// ぼかしは円の半径に比例するので、プレビュー（縮小コピー）と書き出しで見た目が揃う。
+export const PATTERNS = ['mosaic', 'blur', 'black'];
 export const blurSigma = (rad, strength) => (rad * strength) / 160;
-export const swirlAngle = (strength) => (strength / 16) * Math.PI;
 
 /** 円を含む矩形（写真内にクランプ）。pad px だけ外側に広げる。空なら null */
 function circleBox(W, H, cx, cy, rad, pad = 0) {
@@ -184,53 +182,15 @@ export function blurCircle(ctx, W, H, cx, cy, rad, sigma) {
   ctx.putImageData(img, b.x0, b.y0);
 }
 
-/** 円の内側を、中心を軸に渦巻き状にねじる。回転角は中心で angle、外周で 0（(1 - d/r)² で減衰）。
- *  参照元は同じ距離の円周上なので円の内側に収まる（写真の端で切れている円は写真内にクランプ） */
-export function swirlCircle(ctx, W, H, cx, cy, rad, angle) {
-  if (!(rad > 0)) return;
-  const b = circleBox(W, H, cx, cy, rad);
-  if (!b) return;
-  const img = ctx.getImageData(b.x0, b.y0, b.w, b.h);
-  const d = img.data;
-  const s = Uint8ClampedArray.from(d);
-  const r2 = rad * rad, lcx = cx - b.x0, lcy = cy - b.y0;
-  const maxX = b.w - 1, maxY = b.h - 1;
-  for (let y = 0; y < b.h; y++) {
-    const dy = y + 0.5 - lcy;
-    for (let x = 0, i = y * b.w * 4; x < b.w; x++, i += 4) {
-      const dx = x + 0.5 - lcx;
-      const dist2 = dx * dx + dy * dy;
-      if (dist2 > r2) continue;
-      const f = 1 - Math.sqrt(dist2) / rad;
-      const th = angle * f * f;
-      const cos = Math.cos(th), sin = Math.sin(th);
-      // 参照元（画素中心座標 → 画素インデックス座標）
-      const sx = Math.min(maxX, Math.max(0, lcx + dx * cos - dy * sin - 0.5));
-      const sy = Math.min(maxY, Math.max(0, lcy + dx * sin + dy * cos - 0.5));
-      const ix = Math.floor(sx), iy = Math.floor(sy);
-      const fx = sx - ix, fy = sy - iy;
-      const ix1 = Math.min(maxX, ix + 1), iy1 = Math.min(maxY, iy + 1);
-      const p00 = (iy * b.w + ix) * 4, p10 = (iy * b.w + ix1) * 4, p01 = (iy1 * b.w + ix) * 4, p11 = (iy1 * b.w + ix1) * 4;
-      for (let c = 0; c < 4; c++) {
-        const top = s[p00 + c] + (s[p10 + c] - s[p00 + c]) * fx;
-        const bot = s[p01 + c] + (s[p11 + c] - s[p01 + c]) * fx;
-        d[i + c] = top + (bot - top) * fy;
-      }
-    }
-  }
-  ctx.putImageData(img, b.x0, b.y0);
-}
-
 /** 描画済みキャンバス（W×H）の各円に、選んだパターンをかける。余白は半径に対する割合で足す
  *  block … モザイクのブロックの一辺（このキャンバス上の px）
- *  strength … 粗さスライダーの値（ぼかし・渦巻きの強さ。円の半径に対する比率で効くので縮尺に依存しない） */
+ *  strength … 粗さスライダーの値（ぼかしの強さ。円の半径に対する比率で効くので縮尺に依存しない） */
 export function applyMosaic(ctx, W, H, regions, marginPct, block, pattern = 'mosaic', strength = block) {
   for (const c of regions) {
     const rad = (c.r / 1000) * W * (1 + marginPct / 100);
     const cx = (c.cx / 1000) * W, cy = (c.cy / 1000) * H;
     if (pattern === 'blur') blurCircle(ctx, W, H, cx, cy, rad, blurSigma(rad, strength));
     else if (pattern === 'black') blackCircle(ctx, W, H, cx, cy, rad);
-    else if (pattern === 'swirl') swirlCircle(ctx, W, H, cx, cy, rad, swirlAngle(strength));
     else mosaicCircle(ctx, W, H, cx, cy, rad, block);
   }
 }
