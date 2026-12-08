@@ -13,6 +13,8 @@ const SMALL_MAX = 640; // 検出の全体パス用
 const MIN_SIZE = 20; // 円の最小直径（正規化座標。縦横どちらの向きでもこれ以上）
 const MIN_DRAW = 15; // 手動追加で円を作る最小直径（正規化座標。縦横どちらの向きでもこれ以上）
 const NUDGE = 5;
+const TAP_SLOP = 6; // 追加モードで「クリック（タップ）」とみなす指の移動量（px）。これを超えたらドラッグで大きさを指定
+const DEFAULT_DIAMETER = 0.15; // クリックで追加する円の直径（範囲が無い写真のとき。写真の短辺に対する割合）
 const HANDLE_HALF = 26; // リサイズハンドルの当たり判定（中心 ±26px）
 const LABEL_H = 32; // 番号ラベルの高さ（px。style.css の .region-chip と揃える）
 const LABEL_GAP = 16; // ラベルと円の隙間 = タテ線の長さ（px）
@@ -46,7 +48,7 @@ const el = {
   statusLine: $('status-line'), detectStatus: $('detect-status'),
   toggleAdd: $('toggle-add'), del: $('delete-region'), toggleCompare: $('toggle-compare'),
   stage: $('stage'), preview: $('preview'), overlay: $('overlay'), chips: $('chips'),
-  nudge: $('nudge'), nudgeTitle: $('nudge-title'),
+  nudge: $('nudge'), nudgeTitle: $('nudge-title'), howto: $('howto'),
   margin: $('margin'), marginOut: $('margin-out'), block: $('block'), blockOut: $('block-out'),
   sizeSeg: $('size-seg'), outSize: $('out-size'), noUpscale: $('no-upscale'),
   formatSeg: $('format-seg'), webpNote: $('webp-note'), qualityField: $('quality-field'),
@@ -556,11 +558,11 @@ function renderSide() {
   if (p.detect === 'pending') ds.replaceChildren(h('p', { class: 'detecting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), '検出中…'));
   else if (p.detect === 'error') {
     ds.replaceChildren(h('div', { class: 'detect-error' },
-      h('p', { text: `顔の検出に失敗しました（${p.detectError}）。「もう一度検出」を押すか、「範囲を追加」から手動で囲んでください。` }),
+      h('p', { text: `顔の検出に失敗しました（${p.detectError}）。「もう一度検出」を押すか、写真の下の「範囲を追加」から手動で囲んでください。` }),
       h('button', { type: 'button', class: 'btn', text: 'もう一度検出', onclick: () => runDetect(p, true) })));
   } else {
     const autoN = p.regions.filter((r) => r.source === 'auto').length;
-    ds.replaceChildren(h('p', { text: autoN === 0 ? '顔は検出されませんでした。「範囲を追加」から手動で囲えます。' : `顔を ${autoN} 件検出しました。` }));
+    ds.replaceChildren(h('p', { text: autoN === 0 ? '顔は検出されませんでした。写真の下の「範囲を追加」から手動で囲えます。' : `顔を ${autoN} 件検出しました。` }));
   }
 
   // ツールバー
@@ -570,7 +572,20 @@ function renderSide() {
   el.del.disabled = !sel || state.compare;
   el.toggleCompare.setAttribute('aria-pressed', String(state.compare));
   el.toggleCompare.textContent = state.compare ? 'モザイク表示に戻す' : '元の写真と比べる';
-  el.overlay.setAttribute('aria-label', state.addMode ? '写真の上をドラッグして範囲を追加' : 'モザイク範囲');
+  el.overlay.setAttribute('aria-label', state.addMode ? '写真をクリックするとその位置に範囲を追加、ドラッグすると大きさを決めて追加' : 'モザイク範囲');
+
+  // 操作の案内（編集メニューのすぐ下）
+  const tip = (mark, markCls, text) => h('li', {}, h('span', { class: 'howto-mark' + markCls, 'aria-hidden': 'true', text: mark }), h('span', { text }));
+  if (state.compare) el.howto.replaceChildren();
+  else if (state.addMode) {
+    el.howto.replaceChildren(
+      tip('タップ', ' add', '写真をクリック（タップ）すると、その位置に範囲を追加'),
+      tip('ドラッグ', ' add', '写真の上をドラッグすると、大きさを決めて追加'));
+  } else if (p.regions.length) {
+    el.howto.replaceChildren(
+      tip('1', '', '番号ラベルを押したままドラッグすると、範囲を移動'),
+      tip('', ' dot', '円の下の丸い点をつまんでドラッグすると、大きさを変更'));
+  } else el.howto.replaceChildren();
 
   // 範囲チップ一覧
   el.chips.replaceChildren(...p.regions.map((r, k) => h('button', {
@@ -650,6 +665,15 @@ const minRadius = (aspect) => (MIN_SIZE / 2) * Math.max(1, 1 / aspect);
 const maxRadius = (aspect) => 1000 * Math.max(1, 1 / aspect);
 const clampRadius = (r, aspect) => clamp(r, minRadius(aspect), maxRadius(aspect));
 
+// クリックで追加する円の半径: この写真の既存の範囲の平均（画像ピクセル上の大きさ）。範囲が無ければ短辺の DEFAULT_DIAMETER
+function defaultRadius(p) {
+  const aspect = aspectOf(p);
+  const r = p.regions.length
+    ? p.regions.reduce((sum, x) => sum + x.r, 0) / p.regions.length
+    : (DEFAULT_DIAMETER * 1000 * Math.min(1, 1 / aspect)) / 2;
+  return clampRadius(r, aspect);
+}
+
 function toNorm(e) {
   const rect = el.overlay.getBoundingClientRect();
   return { x: ((e.clientX - rect.left) / rect.width) * 1000, y: ((e.clientY - rect.top) / rect.height) * 1000, rect };
@@ -682,7 +706,7 @@ el.overlay.addEventListener('pointerdown', (e) => {
   }
   // 3) 追加モード → 新しい範囲を描く
   if (!drag && state.addMode) {
-    drag = { mode: 'draw', start: pt, circle: null, pointerId: e.pointerId };
+    drag = { mode: 'draw', start: pt, circle: null, pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
   }
   if (!drag) {
     if (state.selected) { state.selected = null; scheduleRender(); }
@@ -711,6 +735,9 @@ el.overlay.addEventListener('pointermove', (e) => {
     r.r = clampRadius(o.r + dy / aspect, aspect);
     drag.moved = true;
   } else if (drag.mode === 'draw') {
+    // 少し動いただけ（タップのぶれ）はクリック扱い。TAP_SLOP を超えたらドラッグで大きさを指定する
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) <= TAP_SLOP) return;
+    drag.moved = true;
     // ドラッグした矩形に内接する円: 中心は矩形の中心、直径は矩形の長辺（画像ピクセル上）
     const x1 = clamp(Math.min(drag.start.x, pt.x), 0, 1000);
     const y1 = clamp(Math.min(drag.start.y, pt.y), 0, 1000);
@@ -729,9 +756,11 @@ function endDrag(e) {
   try { el.overlay.releasePointerCapture(e.pointerId); } catch {}
   if (!p) return;
   if (d.mode === 'draw') {
-    const c = d.circle;
     const aspect = aspectOf(p);
-    if (c && 2 * c.r >= MIN_DRAW && 2 * radiusY(c.r, aspect) >= MIN_DRAW && e.type !== 'pointercancel') {
+    // クリック（タップ）だけなら、その位置に既定の大きさの円を追加する
+    const c = d.moved ? d.circle : { cx: clamp(d.start.x, 0, 1000), cy: clamp(d.start.y, 0, 1000), r: defaultRadius(p) };
+    const bigEnough = !d.moved || (2 * c.r >= MIN_DRAW && 2 * radiusY(c.r, aspect) >= MIN_DRAW); // クリック追加の円は clampRadius 済み
+    if (c && bigEnough && e.type !== 'pointercancel') {
       const region = { id: nextId++, source: 'manual', cx: c.cx, cy: c.cy, r: Math.min(c.r, maxRadius(aspect)) };
       p.regions.push(region);
       state.selected = region.id;

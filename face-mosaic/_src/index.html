@@ -70,13 +70,6 @@
           <p class="status-line" id="status-line"></p>
           <div class="detect-status" id="detect-status" aria-live="polite"></div>
 
-          <div class="toolbar" role="toolbar" aria-label="範囲の操作">
-            <button type="button" class="btn" id="toggle-add" aria-pressed="false">範囲を追加</button>
-            <button type="button" class="btn" id="delete-region" disabled>選択中の範囲を削除</button>
-            <button type="button" class="btn" id="toggle-compare" aria-pressed="false">元の写真と比べる</button>
-          </div>
-          <p class="hint" id="hint">範囲の移動は、番号のラベルをドラッグするのが確実です</p>
-
           <div class="stage-wrap">
             <div class="stage" id="stage">
               <canvas id="preview" class="preview" aria-label="プレビュー"></canvas>
@@ -84,22 +77,31 @@
             </div>
           </div>
 
-          <div class="chips" id="chips" aria-label="モザイク範囲の一覧"></div>
+          <div class="edit-dock" role="group" aria-label="範囲の編集">
+            <div class="toolbar" role="toolbar" aria-label="範囲の操作">
+              <button type="button" class="btn" id="toggle-add" aria-pressed="false">範囲を追加</button>
+              <button type="button" class="btn" id="delete-region" disabled>選択中の範囲を削除</button>
+              <button type="button" class="btn" id="toggle-compare" aria-pressed="false">元の写真と比べる</button>
+            </div>
+            <ul class="howto" id="howto" aria-live="polite"></ul>
 
-          <div class="nudge" id="nudge" hidden>
-            <p class="nudge-title" id="nudge-title">選択中の範囲を微調整</p>
-            <div class="nudge-rows">
-              <div class="nudge-group" role="group" aria-label="移動">
-                <span class="nudge-label">移動</span>
-                <button type="button" class="btn btn-icon" data-nudge="left" aria-label="左へ移動">←</button>
-                <button type="button" class="btn btn-icon" data-nudge="up" aria-label="上へ移動">↑</button>
-                <button type="button" class="btn btn-icon" data-nudge="down" aria-label="下へ移動">↓</button>
-                <button type="button" class="btn btn-icon" data-nudge="right" aria-label="右へ移動">→</button>
-              </div>
-              <div class="nudge-group" role="group" aria-label="大きさ">
-                <span class="nudge-label">大きさ</span>
-                <button type="button" class="btn btn-icon" data-nudge="smaller" aria-label="小さくする">−</button>
-                <button type="button" class="btn btn-icon" data-nudge="bigger" aria-label="大きくする">＋</button>
+            <div class="chips" id="chips" aria-label="モザイク範囲の一覧"></div>
+
+            <div class="nudge" id="nudge" hidden>
+              <p class="nudge-title" id="nudge-title">選択中の範囲を微調整</p>
+              <div class="nudge-rows">
+                <div class="nudge-group" role="group" aria-label="移動">
+                  <span class="nudge-label">移動</span>
+                  <button type="button" class="btn btn-icon" data-nudge="left" aria-label="左へ移動">←</button>
+                  <button type="button" class="btn btn-icon" data-nudge="up" aria-label="上へ移動">↑</button>
+                  <button type="button" class="btn btn-icon" data-nudge="down" aria-label="下へ移動">↓</button>
+                  <button type="button" class="btn btn-icon" data-nudge="right" aria-label="右へ移動">→</button>
+                </div>
+                <div class="nudge-group" role="group" aria-label="大きさ">
+                  <span class="nudge-label">大きさ</span>
+                  <button type="button" class="btn btn-icon" data-nudge="smaller" aria-label="小さくする">−</button>
+                  <button type="button" class="btn btn-icon" data-nudge="bigger" aria-label="大きくする">＋</button>
+                </div>
               </div>
             </div>
           </div>
