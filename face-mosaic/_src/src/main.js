@@ -5,6 +5,7 @@ import heicWorkerUrl from './heic-worker.js?worker&url';
 import exportWorkerUrl from './export-worker.js?worker&url';
 import { applyMosaic, exportSize, circleFromRect, radiusY, FACE_CIRCLE_SCALE } from './mosaic.js';
 import { extractExif, rebuildExif, insertExif } from './exif.js';
+import { estimateJpegQuality } from './jpeg-quality.js';
 
 // ---------- 定数 ----------
 const PREVIEW_MAX = 2048; // プレビュー用コピーの長辺
@@ -22,6 +23,10 @@ const STAGE_PAD_TOP = 56; // 写真の上の余白（px。style.css の .stage-w
 const IOS_CANVAS_LIMIT = 16777216;
 const FORMAT_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const FORMAT_LABEL = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' };
+// JPEG 画質: スライダー位置 1〜9 → エンコード画質。10 は「元の画質と同じ」
+const QUALITY_STEPS = [0.55, 0.62, 0.68, 0.74, 0.8, 0.85, 0.9, 0.94, 0.98];
+const QUALITY_ORIGINAL = 10;
+const qualityLabel = (pos) => (pos === QUALITY_ORIGINAL ? '元の画質と同じ' : String(pos));
 
 // ---------- 状態（セッション内のみ。どこにも保存しない） ----------
 const state = {
@@ -34,7 +39,7 @@ const state = {
   block: 24,
   longSide: 1920,
   format: 'image/jpeg',
-  quality: 0.92,
+  quality: 10, // 画質スライダーの位置（1〜9 = 数字、10 = 元の画質と同じ）
   exif: 'none',
   busy: false,
 };
@@ -601,7 +606,9 @@ function renderSide() {
   // 設定表示
   el.marginOut.textContent = state.margin + '%';
   el.blockOut.textContent = state.block + 'px';
-  el.qualityOut.textContent = state.quality.toFixed(2);
+  const qLabel = qualityLabel(state.quality);
+  el.qualityOut.textContent = qLabel;
+  el.quality.setAttribute('aria-valuetext', qLabel);
   for (const b of el.sizeSeg.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed', String(Number(b.dataset.size) === state.longSide));
   for (const b of el.formatSeg.querySelectorAll('[data-format]')) b.setAttribute('aria-pressed', String(b.dataset.format === state.format));
   el.qualityField.hidden = state.format !== 'image/jpeg';
@@ -845,6 +852,21 @@ for (const r of document.querySelectorAll('input[name="exif"]')) {
 
 // ---------- 書き出し ----------
 
+
+// 元が JPEG なら量子化テーブルから推定した画質、推定できない・JPEG 以外なら 1.0
+async function originalQuality(photo) {
+  if (photo.srcQuality === undefined) {
+    let q = null;
+    try { q = estimateJpegQuality(new Uint8Array(await photo.file.arrayBuffer())); } catch {}
+    photo.srcQuality = q ? q / 100 : 1;
+  }
+  return photo.srcQuality;
+}
+
+async function jpegQuality(photo) {
+  return state.quality === QUALITY_ORIGINAL ? originalQuality(photo) : QUALITY_STEPS[state.quality - 1];
+}
+
 async function exportPhoto(photo) {
   const out = exportSize(photo.width, photo.height, state.longSide);
   const src = await getFullBitmap(photo);
@@ -857,7 +879,7 @@ async function exportPhoto(photo) {
   const type = state.format;
   const r = await exportWorker.call({
     bitmap, width: out.width, height: out.height, regions: photo.regions.map(({ cx, cy, r }) => ({ cx, cy, r })),
-    marginPct: state.margin, block: state.block, type, quality: type === 'image/jpeg' ? state.quality : undefined,
+    marginPct: state.margin, block: state.block, type, quality: type === 'image/jpeg' ? await jpegQuality(photo) : undefined,
     colorSpace: EXPORT_COLOR_SPACE,
   }, [bitmap]);
   let blob = r.blob;

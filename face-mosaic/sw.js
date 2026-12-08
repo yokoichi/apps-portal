@@ -1,6 +1,6 @@
 // 顔モザイク加工 Service Worker（オフライン用。同一オリジンのファイルだけをキャッシュする）
-const CACHE = 'face-mosaic-ca03b7accfee';
-const PRECACHE = ["./","assets/detect-worker-gLgmZcb7.js","assets/export-worker-CPAMqGa2.js","assets/heic-worker-B7O7xRJP.js","assets/index-BKEatNIy.js","assets/index-S3NpIhdg.css","favicon.ico","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","manifest.webmanifest"];
+const CACHE = 'face-mosaic-5bd948e43ff0';
+const PRECACHE = ["./","assets/detect-worker-gLgmZcb7.js","assets/export-worker-CPAMqGa2.js","assets/heic-worker-B7O7xRJP.js","assets/index-CMDpRlnG.css","assets/index-CjKBjq5t.js","favicon.ico","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/icon.svg","manifest.webmanifest"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
 });
