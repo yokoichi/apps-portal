@@ -3,16 +3,20 @@
 import detectWorkerUrl from './detect-worker.js?worker&url';
 import heicWorkerUrl from './heic-worker.js?worker&url';
 import exportWorkerUrl from './export-worker.js?worker&url';
-import { applyMosaic, exportSize } from './mosaic.js';
+import { applyMosaic, exportSize, circleFromRect, radiusY, FACE_CIRCLE_SCALE } from './mosaic.js';
 import { extractExif, rebuildExif, insertExif } from './exif.js';
 
 // ---------- 定数 ----------
 const PREVIEW_MAX = 2048; // プレビュー用コピーの長辺
 const DETECT_MAX = 1024; // 検出用コピーの長辺
 const SMALL_MAX = 640; // 検出の全体パス用
-const MIN_SIZE = 20; // 範囲の最小サイズ（正規化座標）
+const MIN_SIZE = 20; // 円の最小直径（正規化座標。縦横どちらの向きでもこれ以上）
+const MIN_DRAW = 15; // 手動追加で円を作る最小直径（正規化座標。縦横どちらの向きでもこれ以上）
 const NUDGE = 5;
 const HANDLE_HALF = 26; // リサイズハンドルの当たり判定（中心 ±26px）
+const LABEL_H = 32; // 番号ラベルの高さ（px。style.css の .region-chip と揃える）
+const LABEL_GAP = 16; // ラベルと円の隙間 = タテ線の長さ（px）
+const STAGE_PAD_TOP = 56; // 写真の上の余白（px。style.css の .stage-wrap と揃える）
 const IOS_CANVAS_LIMIT = 16777216;
 const FORMAT_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 const FORMAT_LABEL = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' };
@@ -364,7 +368,8 @@ async function runDetect(photo, redo = false) {
     const boxes = await detector.detect(input.det, input.small);
     if (!state.photos.includes(photo)) return;
     const manual = photo.regions.filter((r) => r.source === 'manual');
-    const auto = boxes.map((b) => ({ id: nextId++, source: 'auto', x: b.x, y: b.y, w: b.w, h: b.h }));
+    const aspect = photo.width / photo.height;
+    const auto = boxes.map((b) => ({ id: nextId++, source: 'auto', ...circleFromRect(b, aspect, FACE_CIRCLE_SCALE) }));
     photo.regions = [...auto, ...manual];
     photo.detect = 'done';
     if (current() === photo && state.selected && !photo.regions.some((r) => r.id === state.selected)) state.selected = null;
@@ -489,27 +494,47 @@ function renderStage() {
   renderOverlay(p);
 }
 
+// 範囲マーカー: 横長の番号ラベル ─ タテ線 ─ 円 ─ 円の最下点の丸い点（リサイズハンドル）
 function renderOverlay(p) {
   el.overlay.classList.toggle('adding', state.addMode);
   el.overlay.classList.toggle('comparing', state.compare);
+  const aspect = aspectOf(p);
+  const overlayH = el.overlay.clientHeight || 1;
   const nodes = [];
+  const pct = (v) => v / 10 + '%';
   if (!state.compare) {
     p.regions.forEach((r, i) => {
       const sel = r.id === state.selected;
-      const box = h('div', {
-        class: 'region' + (sel ? ' selected' : '') + (r.source === 'manual' ? ' manual' : ''),
-        'data-id': r.id, 'data-part': 'box',
-        style: { left: r.x / 10 + '%', top: r.y / 10 + '%', width: r.w / 10 + '%', height: r.h / 10 + '%' },
-      });
-      const chip = h('span', { class: 'region-chip' + (r.y < 40 ? ' inside' : ''), 'data-id': r.id, 'data-part': 'chip', text: String(i + 1) });
-      box.append(chip);
-      if (sel) box.append(h('span', { class: 'region-handle', 'data-id': r.id, 'data-part': 'handle', 'aria-hidden': 'true' }));
-      nodes.push(box);
+      const ry = radiusY(r.r, aspect);
+      const cls = (sel ? ' selected' : '') + (r.source === 'manual' ? ' manual' : '');
+      const top = r.cy - ry; // 円の上端（正規化座標）
+      nodes.push(h('div', {
+        class: 'region' + cls, 'data-id': r.id, 'data-part': 'circle',
+        style: { left: pct(r.cx - r.r), top: pct(top), width: pct(2 * r.r), height: pct(2 * ry) },
+      }));
+      // ラベルは円の真上に LABEL_GAP 離して置く。写真の上の余白にも収まらないときだけ、写真の上端に寄せて線を省く
+      const topPx = (top / 1000) * overlayH;
+      const pinned = topPx - LABEL_GAP - LABEL_H < -STAGE_PAD_TOP + 4;
+      if (!pinned) {
+        nodes.push(h('span', {
+          class: 'region-stem' + cls, 'aria-hidden': 'true',
+          style: { left: pct(r.cx), top: `calc(${pct(top)} - ${LABEL_GAP}px)`, height: LABEL_GAP + 'px' },
+        }));
+      }
+      nodes.push(h('span', {
+        class: 'region-chip' + cls, 'data-id': r.id, 'data-part': 'chip', text: String(i + 1),
+        style: { left: pct(r.cx), top: pinned ? `${-STAGE_PAD_TOP + 4}px` : `calc(${pct(top)} - ${LABEL_GAP + LABEL_H}px)` },
+      }));
+      nodes.push(h('span', {
+        class: 'region-handle' + cls, 'data-id': r.id, 'data-part': 'handle', 'aria-hidden': 'true',
+        style: { left: pct(r.cx), top: pct(r.cy + ry) },
+      }));
     });
   }
-  if (drag && drag.mode === 'draw' && drag.rect) {
-    const r = drag.rect;
-    nodes.push(h('div', { class: 'region drawing', style: { left: r.x / 10 + '%', top: r.y / 10 + '%', width: r.w / 10 + '%', height: r.h / 10 + '%' } }));
+  if (drag && drag.mode === 'draw' && drag.circle) {
+    const c = drag.circle;
+    const ry = radiusY(c.r, aspect);
+    nodes.push(h('div', { class: 'region drawing', style: { left: pct(c.cx - c.r), top: pct(c.cy - ry), width: pct(2 * c.r), height: pct(2 * ry) } }));
   }
   el.overlay.replaceChildren(...nodes);
 }
@@ -618,6 +643,13 @@ async function shareResult(r) {
 let drag = null;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+// 画像の幅 / 高さ（オーバーレイ・プレビューと同じ比率）
+const aspectOf = (p) => p.preview.width / p.preview.height;
+// 半径（幅の千分率）の範囲: 直径が縦横どちらの向きでも MIN_SIZE 以上、最大は長辺の 2 倍の直径まで
+const minRadius = (aspect) => (MIN_SIZE / 2) * Math.max(1, 1 / aspect);
+const maxRadius = (aspect) => 1000 * Math.max(1, 1 / aspect);
+const clampRadius = (r, aspect) => clamp(r, minRadius(aspect), maxRadius(aspect));
+
 function toNorm(e) {
   const rect = el.overlay.getBoundingClientRect();
   return { x: ((e.clientX - rect.left) / rect.width) * 1000, y: ((e.clientY - rect.top) / rect.height) * 1000, rect };
@@ -630,26 +662,27 @@ el.overlay.addEventListener('pointerdown', (e) => {
   const pt = toNorm(e);
   const sel = p.regions.find((r) => r.id === state.selected);
 
-  // 1) 選択中範囲の右下ハンドル（中心 ±26px）
-  if (sel) {
-    const cx = pt.rect.left + ((sel.x + sel.w) / 1000) * pt.rect.width;
-    const cy = pt.rect.top + ((sel.y + sel.h) / 1000) * pt.rect.height;
-    if (Math.abs(e.clientX - cx) <= HANDLE_HALF && Math.abs(e.clientY - cy) <= HANDLE_HALF) {
-      drag = { mode: 'resize', region: sel, start: pt, orig: { ...sel }, pointerId: e.pointerId };
-    }
+  // 1) 円の最下点の丸い点（リサイズハンドル）。選択中の範囲は点の中心 ±26px でも反応させる
+  const hit = e.target.closest('[data-id]');
+  const hitRegion = hit && p.regions.find((r) => r.id === Number(hit.dataset.id));
+  const startResize = (region) => {
+    state.selected = region.id;
+    drag = { mode: 'resize', region, start: pt, orig: { ...region }, pointerId: e.pointerId };
+  };
+  if (hitRegion && hit.dataset.part === 'handle') startResize(hitRegion);
+  if (!drag && sel) {
+    const cx = pt.rect.left + (sel.cx / 1000) * pt.rect.width;
+    const cy = pt.rect.top + ((sel.cy + radiusY(sel.r, aspectOf(p))) / 1000) * pt.rect.height;
+    if (Math.abs(e.clientX - cx) <= HANDLE_HALF && Math.abs(e.clientY - cy) <= HANDLE_HALF) startResize(sel);
   }
-  // 2) 番号ラベル／範囲の内側 → 移動
-  if (!drag) {
-    const target = e.target.closest('[data-id]');
-    const region = target && p.regions.find((r) => r.id === Number(target.dataset.id));
-    if (region) {
-      state.selected = region.id;
-      drag = { mode: 'move', region, start: pt, orig: { ...region }, pointerId: e.pointerId, moved: false };
-    }
+  // 2) 番号ラベル／円の内側 → 移動
+  if (!drag && hitRegion) {
+    state.selected = hitRegion.id;
+    drag = { mode: 'move', region: hitRegion, start: pt, orig: { ...hitRegion }, pointerId: e.pointerId, moved: false };
   }
   // 3) 追加モード → 新しい範囲を描く
   if (!drag && state.addMode) {
-    drag = { mode: 'draw', start: pt, rect: null, pointerId: e.pointerId };
+    drag = { mode: 'draw', start: pt, circle: null, pointerId: e.pointerId };
   }
   if (!drag) {
     if (state.selected) { state.selected = null; scheduleRender(); }
@@ -666,22 +699,24 @@ el.overlay.addEventListener('pointermove', (e) => {
   const pt = toNorm(e);
   const dx = pt.x - drag.start.x;
   const dy = pt.y - drag.start.y;
+  const aspect = aspectOf(current());
   if (drag.mode === 'move') {
     const r = drag.region, o = drag.orig;
-    r.x = clamp(o.x + dx, 0, 1000 - r.w);
-    r.y = clamp(o.y + dy, 0, 1000 - r.h);
+    r.cx = clamp(o.cx + dx, 0, 1000);
+    r.cy = clamp(o.cy + dy, 0, 1000);
     if (Math.abs(dx) + Math.abs(dy) > 0.5) drag.moved = true;
   } else if (drag.mode === 'resize') {
+    // 最下点がポインターの縦位置に付いていくよう半径を変える（縦の移動量を幅の千分率に換算）
     const r = drag.region, o = drag.orig;
-    r.w = clamp(o.w + dx, MIN_SIZE, 1000 - r.x);
-    r.h = clamp(o.h + dy, MIN_SIZE, 1000 - r.y);
+    r.r = clampRadius(o.r + dy / aspect, aspect);
     drag.moved = true;
   } else if (drag.mode === 'draw') {
+    // ドラッグした矩形に内接する円: 中心は矩形の中心、直径は矩形の長辺（画像ピクセル上）
     const x1 = clamp(Math.min(drag.start.x, pt.x), 0, 1000);
     const y1 = clamp(Math.min(drag.start.y, pt.y), 0, 1000);
     const x2 = clamp(Math.max(drag.start.x, pt.x), 0, 1000);
     const y2 = clamp(Math.max(drag.start.y, pt.y), 0, 1000);
-    drag.rect = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    drag.circle = circleFromRect({ x: x1, y: y1, w: x2 - x1, h: y2 - y1 }, aspect);
   }
   scheduleRender();
 });
@@ -694,9 +729,10 @@ function endDrag(e) {
   try { el.overlay.releasePointerCapture(e.pointerId); } catch {}
   if (!p) return;
   if (d.mode === 'draw') {
-    const r = d.rect;
-    if (r && r.w >= 15 && r.h >= 15 && e.type !== 'pointercancel') {
-      const region = { id: nextId++, source: 'manual', ...r };
+    const c = d.circle;
+    const aspect = aspectOf(p);
+    if (c && 2 * c.r >= MIN_DRAW && 2 * radiusY(c.r, aspect) >= MIN_DRAW && e.type !== 'pointercancel') {
+      const region = { id: nextId++, source: 'manual', cx: c.cx, cy: c.cy, r: Math.min(c.r, maxRadius(aspect)) };
       p.regions.push(region);
       state.selected = region.id;
       invalidate(p);
@@ -743,13 +779,15 @@ el.nudge.addEventListener('click', (e) => {
   const p = current();
   const r = p && p.regions.find((x) => x.id === state.selected);
   if (!b || !r) return;
+  const aspect = aspectOf(p);
+  // 移動は円の中心、大きさは半径に作用する（大きさは 1 回で直径が NUDGE 変わる）
   switch (b.dataset.nudge) {
-    case 'left': r.x = clamp(r.x - NUDGE, 0, 1000 - r.w); break;
-    case 'right': r.x = clamp(r.x + NUDGE, 0, 1000 - r.w); break;
-    case 'up': r.y = clamp(r.y - NUDGE, 0, 1000 - r.h); break;
-    case 'down': r.y = clamp(r.y + NUDGE, 0, 1000 - r.h); break;
-    case 'bigger': r.w = clamp(r.w + NUDGE, MIN_SIZE, 1000 - r.x); r.h = clamp(r.h + NUDGE, MIN_SIZE, 1000 - r.y); break;
-    case 'smaller': r.w = Math.max(MIN_SIZE, r.w - NUDGE); r.h = Math.max(MIN_SIZE, r.h - NUDGE); break;
+    case 'left': r.cx = clamp(r.cx - NUDGE, 0, 1000); break;
+    case 'right': r.cx = clamp(r.cx + NUDGE, 0, 1000); break;
+    case 'up': r.cy = clamp(r.cy - NUDGE, 0, 1000); break;
+    case 'down': r.cy = clamp(r.cy + NUDGE, 0, 1000); break;
+    case 'bigger': r.r = clampRadius(r.r + NUDGE / 2, aspect); break;
+    case 'smaller': r.r = clampRadius(r.r - NUDGE / 2, aspect); break;
   }
   invalidate(p);
   renderAll();
@@ -789,7 +827,7 @@ async function exportPhoto(photo) {
   }
   const type = state.format;
   const r = await exportWorker.call({
-    bitmap, width: out.width, height: out.height, regions: photo.regions.map(({ x, y, w, h: hh }) => ({ x, y, w, h: hh })),
+    bitmap, width: out.width, height: out.height, regions: photo.regions.map(({ cx, cy, r }) => ({ cx, cy, r })),
     marginPct: state.margin, block: state.block, type, quality: type === 'image/jpeg' ? state.quality : undefined,
     colorSpace: EXPORT_COLOR_SPACE,
   }, [bitmap]);
@@ -934,6 +972,8 @@ if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'funct
   notify('このブラウザは古いため、一部の機能が動かない可能性があります。最新の Safari・Chrome・Edge・Firefox でお試しください。', 'error');
 }
 renderAll();
+// ラベルの位置決めに表示サイズ（px）を使うため、プレビューの大きさが変わったら描き直す
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (current()) scheduleRender(); }).observe(el.stage);
 
 // PWA: オフライン用の Service Worker（同一オリジンのファイルだけをキャッシュ）。初回表示の邪魔をしないよう読み込み後に登録
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
