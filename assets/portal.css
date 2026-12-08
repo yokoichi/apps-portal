@@ -48,10 +48,6 @@ body.portal-marketing {
 .portal-marketing .portal-platform { color: var(--portal-muted); font-size: 14px; }
 .portal-marketing .portal-action { color: var(--portal-link); text-align: right; white-space: nowrap; }
 .portal-marketing .portal-action-arrow { margin-left: 12px; }
-.portal-marketing .portal-support { margin-top: 80px; }
-.portal-marketing .portal-support-intro { margin-block: 12px 20px; color: var(--portal-muted); }
-.portal-marketing .portal-support-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: start; gap: 12px 24px; padding-block: 16px; border-bottom: 1px solid var(--portal-rule); }
-.portal-marketing .portal-support-row h3 { padding-block: 6px; }
 .portal-marketing .portal-links { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 24px; }
 .portal-marketing .portal-links a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
 .portal-marketing .portal-note { color: var(--portal-muted); font-size: 14px; }
@@ -94,8 +90,6 @@ body.portal-marketing {
   .portal-marketing .portal-action { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
   .portal-marketing .portal-action-label { display: none; }
   .portal-marketing .portal-action-arrow { margin-left: 0; }
-  .portal-marketing .portal-support { margin-top: 56px; }
-  .portal-marketing .portal-support-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .portal-marketing .portal-footer { margin-top: 56px; }
   .portal-marketing .portal-product-view { display: flex; flex-direction: column; gap: 24px; padding-top: 32px; }
   .portal-marketing .portal-lead { font-size: 20px; }

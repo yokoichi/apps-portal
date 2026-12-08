@@ -52,19 +52,28 @@ class PortalJourneyTests(unittest.TestCase):
             self.assertIn(name, a.get('aria-label', ''))
         self.assertEqual(d.nested_controls, [])
 
-    def test_shared_support_is_a_product_specific_directory(self):
-        d = Document(ROOT / 'index.html')
-        self.assertTrue(any(a.get('id') == 'support' for _, a in d.elements))
-        hrefs = [urlsplit(urljoin(ORIGIN + '/', a.get('href', ''))).path for a in d.by_tag('a')]
-        for p in ['/yorishiro/support/', '/yorishiro/privacy/', '/yorishiro/terms/',
-                  '/yorishiro/legal-notice/', '/tozankinen/support/', '/tozankinen/privacy/',
-                  '/tozankinen/terms/', '/ichikeshi/support/', '/ichikeshi/privacy/',
-                  '/realtime-search-shortcut/privacy/', '/x-bookmark-exporter/privacy/',
-                  '/matomete-hihyoji/privacy/', '/kokomemo/support/', '/kokomemo/privacy/',
-                  '/ai-label-remover/']:
-            self.assertIn(p, hrefs)
-        self.assertGreaterEqual(sum(a.get('href') == '#support' for a in d.by_tag('a')), 1)
-        self.assertNotIn('/ichikeshi/terms/', hrefs)
+    def test_home_pages_omit_support_and_legal_links(self):
+        for page in ['index.html', 'en/index.html']:
+            d = Document(ROOT / page)
+            self.assertFalse(any(a.get('id') == 'support' for _, a in d.elements))
+            for a in d.by_tag('a'):
+                self.assertNotRegex(a.get('href', ''), r'support|privacy|terms|legal-notice|mailto:')
+
+    def test_product_pages_keep_their_support_and_legal_links(self):
+        for page, targets in {
+            'yorishiro': ['./support/', './privacy/', './terms/', './legal-notice/'],
+            'tozankinen': ['./support/', './privacy/', './terms/'],
+            'ichikeshi': ['./support/', './privacy/'],
+            'kokomemo': ['./support/', './privacy/'],
+            'realtime-search-shortcut': ['./privacy/'],
+            'x-bookmark-exporter': ['./privacy/', 'mailto:main@yokoichi.jp'],
+            'matomete-hihyoji': ['./privacy/', 'mailto:main@yokoichi.jp'],
+            'ai-label-remover': ['#privacy', 'mailto:main@yokoichi.jp'],
+        }.items():
+            with self.subTest(page=page):
+                hrefs = [a.get('href') for a in Document(ROOT / page / 'index.html').by_tag('a')]
+                for target in targets:
+                    self.assertIn(target, hrefs)
 
     def test_existing_extension_fragment_still_identifies_its_product(self):
         d = Document(ROOT / 'index.html')
@@ -168,7 +177,6 @@ class PortalJourneyTests(unittest.TestCase):
             self.assertTrue(rows[5]['href'].endswith('x-bookmark-exporter/'))
             if filename.startswith('en/'):
                 self.assertEqual(rows[5]['hreflang'], 'ja')
-            self.assertIn('mailto:main@yokoichi.jp', [a.get('href') for a in d.by_tag('a')])
 
     def test_exporter_privacy_discloses_local_and_billing_data_separately(self):
         path = ROOT / 'x-bookmark-exporter/privacy/index.html'
