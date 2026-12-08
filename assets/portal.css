@@ -34,9 +34,8 @@ body.portal-marketing {
 .portal-marketing .portal-locale a[aria-current="page"] { color: var(--portal-ink); font-weight: 600; text-decoration: underline; }
 .portal-marketing .portal-skip { position: absolute; left: 20px; top: 8px; padding: 10px 16px; background: #fff; transform: translateY(-200%); z-index: 1; }
 .portal-marketing .portal-skip:focus { transform: none; }
-.portal-marketing .portal-intro { padding-block: 48px 32px; }
-.portal-marketing .portal-intro p { margin-top: 12px; color: var(--portal-muted); }
 .portal-marketing .portal-list { margin: 0; padding: 0; list-style: none; }
+.portal-marketing #apps .portal-list { border-top: 1px solid var(--portal-rule); }
 .portal-marketing .portal-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(100px, 180px) 136px; align-items: center; gap: 24px; min-height: 112px; padding-block: 24px; border-bottom: 1px solid var(--portal-rule); color: var(--portal-ink); text-decoration: none; transition: color 120ms; }
 .portal-marketing .portal-row:hover { text-decoration: none; }
 .portal-marketing .portal-row:hover .portal-name, .portal-marketing .portal-row:hover .portal-action { color: var(--portal-link); text-decoration: underline; }
@@ -80,7 +79,6 @@ body.portal-marketing {
   .portal-marketing .portal-header { min-height: 76px; gap: 4px 20px; }
   .portal-marketing .portal-nav { gap: 4px 20px; }
   .portal-marketing h1 { font-size: 32px; }
-  .portal-marketing .portal-intro { padding-block: 32px 24px; }
   .portal-marketing .portal-row { grid-template-columns: 44px minmax(0, 1fr) 24px; column-gap: 16px; row-gap: 4px; min-height: 128px; }
   .portal-marketing .portal-icon { width: 44px; height: 44px; grid-row: 1 / span 2; align-self: center; }
   .portal-marketing .portal-icon--extension { width: 40px; height: 40px; }
