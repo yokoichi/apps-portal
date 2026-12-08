@@ -171,7 +171,8 @@ class PortalJourneyTests(unittest.TestCase):
         for filename in ['index.html', 'en/index.html']:
             d = Document(ROOT / filename)
             rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
-            self.assertEqual(len(rows), 10 if filename == 'index.html' else 9)
+            self.assertEqual(len(rows), 10)
+            self.assertTrue(rows[9]['href'].endswith('face-mosaic/'))
             self.assertTrue(rows[7]['href'].endswith('video-fixer/'))
             self.assertTrue(rows[8]['href'].endswith('ai-label-remover/en/' if filename.startswith('en/') else 'ai-label-remover/'))
             self.assertTrue(rows[5]['href'].endswith('x-bookmark-exporter/'))

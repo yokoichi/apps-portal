@@ -12,6 +12,7 @@ GitHub Pages で公開するアプリポータル用の静的サイトです。
 - まとめて非表示 for メルカリ Privacy: https://apps.yokoichi.jp/matomete-hihyoji/privacy/
 - AI Label Remover URL: https://apps.yokoichi.jp/ai-label-remover/ (en: https://apps.yokoichi.jp/ai-label-remover/en/) (ブラウザ内C2PA削除ツール＋Lightroom Classicプラグイン配布)
 - Google Pixel to mac Video Fixer URL: https://apps.yokoichi.jp/video-fixer/ (旧URL https://video-fixer.pages.dev/ から移設。ブラウザ内でVP9 mp4をH.264に変換)
+- 顔モザイク加工 URL: https://apps.yokoichi.jp/face-mosaic/ (ブラウザ内完結の顔モザイクツール。日本語のみ。ソースは face-mosaic/_src/)
 - kokomemo URL: https://apps.yokoichi.jp/kokomemo/ (en: https://apps.yokoichi.jp/kokomemo/en/) (App Store公開中)
 - kokomemo Privacy: https://apps.yokoichi.jp/kokomemo/privacy/ (en: https://apps.yokoichi.jp/kokomemo/en/privacy/)
 - kokomemo Support: https://apps.yokoichi.jp/kokomemo/support/ (en: https://apps.yokoichi.jp/kokomemo/en/support/)
