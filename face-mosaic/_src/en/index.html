@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Face Mosaic (No Data Upload) — Automatically pixelate faces in photos, on your device</title>
+  <meta name="description" content="A free web app that automatically detects faces in your photos and covers them with a mosaic. Works on front-facing faces and profiles, and on many photos at once. Your photos are processed only on your device and are never uploaded.">
+  <meta name="theme-color" content="#17233a">
+  <link rel="canonical" href="https://apps.yokoichi.jp/face-mosaic/en/">
+  <link rel="alternate" hreflang="ja" href="https://apps.yokoichi.jp/face-mosaic/">
+  <link rel="alternate" hreflang="en" href="https://apps.yokoichi.jp/face-mosaic/en/">
+  <link rel="alternate" hreflang="x-default" href="https://apps.yokoichi.jp/face-mosaic/en/">
+  <script src="../lang.js"></script>
+  <link rel="icon" href="../favicon.ico" sizes="32x32">
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="yokoichi / apps &amp; tools">
+  <meta property="og:title" content="Face Mosaic (No Data Upload)">
+  <meta property="og:description" content="Automatically detect and pixelate faces in photos. Your photos are processed only on your device and are never uploaded.">
+  <meta property="og:url" content="https://apps.yokoichi.jp/face-mosaic/en/">
+  <meta property="og:image" content="https://apps.yokoichi.jp/face-mosaic/en/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../src/style.css">
+  <script type="module" src="../src/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header shell">
+    <a class="brand" href="../../en/">yokoichi / apps &amp; tools</a>
+    <nav class="lang-nav" aria-label="Language"><a class="locale-switch" href="../?lang=ja" lang="ja" hreflang="ja" data-lang-choice="ja" aria-label="日本語で表示（View in Japanese）">日本語</a></nav>
+  </header>
+
+  <main id="main" class="shell">
+    <section class="intro" aria-labelledby="app-title">
+      <div class="intro-head">
+        <img class="app-icon" src="../icons/icon.svg" alt="" width="56" height="56">
+        <h1 id="app-title">Face Mosaic (No Data Upload)</h1>
+      </div>
+      <p class="privacy"><span class="privacy-mark" aria-hidden="true"></span>Your photos are processed only on your device and are never uploaded</p>
+      <div id="intro-body">
+        <p class="lead">Choose photos and the faces in them are detected automatically and covered with a mosaic. Works on front-facing faces and profiles. You can select many photos at once.</p>
+        <div class="picker">
+          <p class="drop-hint">Drag and drop photos (anywhere on the page), or choose them with the button</p>
+          <button type="button" class="btn btn-primary btn-large" id="pick-photos">Choose photos</button>
+          <p class="note">Supports JPEG, PNG, WebP and HEIC. You can also add photos by drag and drop, or by pasting a copied image (Ctrl+V / ⌘V).</p>
+        </div>
+        <p class="caution">Detection is not 100% accurate. You can add any missed faces by hand.</p>
+      </div>
+      <input id="file-input" class="visually-hidden" type="file" accept="image/*,.heic,.heif" multiple tabindex="-1" aria-hidden="true">
+      <noscript><p class="alert">Please enable JavaScript to use this app.</p></noscript>
+    </section>
+
+    <div id="messages" class="messages" role="status" aria-live="polite"></div>
+    <div id="alerts" class="messages" role="alert"></div>
+
+    <section id="workspace" class="workspace" hidden aria-label="Editor">
+      <div class="strip-bar">
+        <h2 class="strip-count" id="strip-count">0 photos</h2>
+        <div class="strip-actions">
+          <button type="button" class="btn" id="add-photos">Add photos</button>
+          <button type="button" class="btn btn-quiet" id="clear-photos">Remove all photos</button>
+        </div>
+      </div>
+      <ul class="strip" id="strip" aria-label="Loaded photos"></ul>
+
+      <div class="layout">
+        <div class="col-stage">
+          <p class="status-line" id="status-line"></p>
+          <div class="detect-status" id="detect-status" aria-live="polite"></div>
+
+          <div class="stage-wrap">
+            <div class="stage" id="stage">
+              <canvas id="preview" class="preview" aria-label="Preview"></canvas>
+              <div class="overlay" id="overlay"></div>
+            </div>
+          </div>
+
+          <div class="edit-dock" role="group" aria-label="Edit areas">
+            <div class="toolbar" role="toolbar" aria-label="Area tools">
+              <button type="button" class="btn" id="toggle-add" aria-pressed="false">Add area</button>
+              <button type="button" class="btn" id="delete-region" disabled>Delete selected area</button>
+              <button type="button" class="btn" id="toggle-compare" aria-pressed="false">Compare with original</button>
+              <button type="button" class="btn" id="toggle-finish" aria-pressed="false">Preview result</button>
+            </div>
+            <ul class="howto" id="howto" aria-live="polite"></ul>
+
+            <div class="chips" id="chips" aria-label="Mosaic areas"></div>
+
+            <div class="nudge" id="nudge" hidden>
+              <p class="nudge-title" id="nudge-title">Fine-tune the selected area</p>
+              <div class="nudge-rows">
+                <div class="nudge-group" role="group" aria-label="Move">
+                  <span class="nudge-label">Move</span>
+                  <button type="button" class="btn btn-icon" data-nudge="left" aria-label="Move left">←</button>
+                  <button type="button" class="btn btn-icon" data-nudge="up" aria-label="Move up">↑</button>
+                  <button type="button" class="btn btn-icon" data-nudge="down" aria-label="Move down">↓</button>
+                  <button type="button" class="btn btn-icon" data-nudge="right" aria-label="Move right">→</button>
+                </div>
+                <div class="nudge-group" role="group" aria-label="Size">
+                  <span class="nudge-label">Size</span>
+                  <button type="button" class="btn btn-icon" data-nudge="smaller" aria-label="Make smaller">−</button>
+                  <button type="button" class="btn btn-icon" data-nudge="bigger" aria-label="Make bigger">＋</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-panel">
+          <section class="panel" aria-labelledby="settings-title">
+            <h2 id="settings-title">Settings (all photos)</h2>
+            <div class="field">
+              <label for="margin">Extra margin around faces<output id="margin-out" for="margin">25%</output></label>
+              <input type="range" id="margin" min="0" max="60" step="5" value="25">
+              <p class="note">Adds a margin around each detected face before covering it (applies to all photos)</p>
+            </div>
+            <fieldset class="field">
+              <legend>Style</legend>
+              <div class="seg" id="pattern-seg">
+                <button type="button" class="seg-btn" data-pattern="mosaic" aria-pressed="true">Mosaic</button>
+                <button type="button" class="seg-btn" data-pattern="blur" aria-pressed="false">Blur</button>
+                <button type="button" class="seg-btn" data-pattern="black" aria-pressed="false">Black fill</button>
+              </div>
+            </fieldset>
+            <div class="field" id="block-field">
+              <label for="block"><span id="block-label">Mosaic coarseness</span><output id="block-out" for="block">24px</output></label>
+              <input type="range" id="block" min="8" max="64" step="4" value="24">
+              <p class="note" id="block-note">Higher numbers make the mosaic coarser and faces harder to recognize (applies to all photos)</p>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="export-title">
+            <h2 id="export-title">Export</h2>
+            <fieldset class="field">
+              <legend>Size</legend>
+              <div class="seg" id="size-seg">
+                <button type="button" class="seg-btn" data-size="3840" aria-pressed="false">4K<span>Long side 3840px</span></button>
+                <button type="button" class="seg-btn" data-size="1920" aria-pressed="true">2K<span>Long side 1920px</span></button>
+                <button type="button" class="seg-btn" data-size="1024" aria-pressed="false">1K<span>Long side 1024px</span></button>
+              </div>
+              <p class="out-size" id="out-size"></p>
+              <p class="note" id="no-upscale" hidden>* The original is smaller than this, so it will not be enlarged</p>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Format</legend>
+              <div class="seg" id="format-seg">
+                <button type="button" class="seg-btn" data-format="image/jpeg" aria-pressed="true">JPEG</button>
+                <button type="button" class="seg-btn" data-format="image/png" aria-pressed="false">PNG</button>
+                <button type="button" class="seg-btn" data-format="image/webp" aria-pressed="false">WebP</button>
+              </div>
+              <p class="note" id="webp-note" hidden>This browser cannot export WebP.</p>
+              <div class="field-sub" id="quality-field">
+                <label for="quality">JPEG quality<output id="quality-out" for="quality">Same as original</output></label>
+                <input type="range" id="quality" min="1" max="10" step="1" value="10" aria-valuetext="Same as original">
+                <div class="range-ticks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                <p class="note">Higher numbers mean better quality and larger files. The far right matches the quality of the original photo</p>
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Photo metadata (EXIF)</legend>
+              <label class="radio"><input type="radio" name="exif" value="none" checked> Remove all (recommended)</label>
+              <label class="radio"><input type="radio" name="exif" value="nogps"> Keep, but remove location (GPS)</label>
+              <label class="radio"><input type="radio" name="exif" value="all"> Keep, including location (GPS)</label>
+              <p class="note">By default, all photo metadata (EXIF), including location, is removed on export. Even when you keep it, embedded thumbnails that contain the unmosaicked photo are removed.</p>
+            </fieldset>
+
+            <div class="export-actions">
+              <button type="button" class="btn btn-primary" id="export-one" disabled>Create the mosaic image for this photo</button>
+              <button type="button" class="btn" id="export-all" hidden disabled>Create all at once</button>
+              <p class="note" id="export-hint"></p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section class="results" id="results-section" hidden aria-labelledby="results-title">
+        <h2 id="results-title">Created images</h2>
+        <p class="note">If a download doesn’t start, long-press the image (right-click on a computer) to save it.</p>
+        <div class="bulk-download" id="bulk-download" hidden>
+          <button type="button" class="btn btn-primary" id="export-zip">Download all (ZIP)</button>
+          <div class="zip-result" id="zip-result" hidden aria-live="polite"></div>
+        </div>
+        <ul class="results-list" id="results"></ul>
+      </section>
+    </section>
+
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">About this app</h2>
+      <ul>
+        <li>Everything from face detection to mosaic and export happens inside this browser. There is no mechanism for sending your photos to a server (the page settings block all outgoing connections).</li>
+        <li>Your photos, areas and settings are kept only while this page is open and are not saved anywhere. Nothing remains after you leave the page.</li>
+        <li>Once opened, the app also works offline.</li>
+        <li>Only when you switch the display language (<span lang="ja">日本語</span> / English) is that choice remembered in this browser, so the app opens in the same language next time.</li>
+      </ul>
+    </section>
+  </main>
+
+  <div class="drop-overlay" id="drop-overlay" hidden><p>Drop here to add photos</p></div>
+
+  <footer class="site-footer shell">
+    <span>Made by <a href="https://www.yokoichi.jp/" rel="author">Yuichi Yokota</a></span>
+    <a href="../../en/">yokoichi / apps &amp; tools</a>
+  </footer>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// ビルド: モデルと ORT の WASM を base64 で JS に埋め込み → Vite でバンドル → Service Worker を生成 → ../ (face-mosaic/) に配置
+// ビルド: モデルと ORT の WASM を base64 で JS に埋め込み → Vite でバンドル（日本語 index.html と英語 en/index.html）→ Service Worker を生成 → ../ (face-mosaic/) に配置
 // 使い方: cd face-mosaic/_src && npm install && npm run build
 import { build } from 'vite';
 import { createHash } from 'node:crypto';
@@ -35,6 +35,8 @@ await build({
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 30000,
     modulePreload: { polyfill: false },
+    // 日本語版と英語版は同じ JS・CSS を共有し、文言だけ <html lang> で切り替える
+    rollupOptions: { input: { ja: join(SRC, 'index.html'), en: join(SRC, 'en', 'index.html') } },
   },
   worker: { format: 'es' },
 });
@@ -51,7 +53,8 @@ const files = walk(DIST).map((f) => relative(DIST, f).split('\\').join('/')).fil
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(join(DIST, f)));
 const version = hash.digest('hex').slice(0, 12);
-const precache = ['./', ...files.filter((f) => f !== 'index.html' && f !== 'og.png')];
+const PAGES = ['index.html', 'en/index.html'];
+const precache = ['./', 'en/', ...files.filter((f) => !PAGES.includes(f) && !f.endsWith('og.png'))];
 writeFileSync(join(DIST, 'sw.js'), `// 顔モザイク加工 Service Worker（オフライン用。同一オリジンのファイルだけをキャッシュする）
 const CACHE = 'face-mosaic-${version}';
 const PRECACHE = ${JSON.stringify(precache)};
@@ -69,11 +72,12 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith('${BASE}')) return;
   if (req.mode === 'navigate') {
-    // ページ本体はネットワーク優先（更新を早く反映）、オフライン時はキャッシュ
+    // ページ本体はネットワーク優先（更新を早く反映）、オフライン時はキャッシュ。日本語版と英語版は別々に保存する
+    const page = url.pathname.startsWith('${BASE}en/') ? './en/' : './';
     e.respondWith(fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./', copy)); }
+      if (res.ok && !res.redirected) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(page, copy)); }
       return res;
-    }).catch(() => caches.match('./', { ignoreSearch: true })));
+    }).catch(() => caches.match(page, { ignoreSearch: true })));
     return;
   }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
@@ -90,4 +94,4 @@ cpSync(DIST, TARGET, { recursive: true });
 let total = 0;
 for (const f of walk(DIST)) total += statSync(f).size;
 console.log(`built ${files.length + 1} files, ${(total / 1024 / 1024).toFixed(2)} MiB, sw version ${version}`);
-if (!existsSync(join(TARGET, 'index.html'))) throw new Error('index.html was not copied');
+for (const page of PAGES) if (!existsSync(join(TARGET, page))) throw new Error(page + ' was not copied');

@@ -9,6 +9,10 @@
   <meta name="description" content="写真に写っている顔を自動で検出してモザイクをかける無料のWebアプリ。正面の顔も横顔も対象。複数枚をまとめて処理できます。写真はあなたの端末の中だけで処理され、どこにも送信されません。">
   <meta name="theme-color" content="#17233a">
   <link rel="canonical" href="https://apps.yokoichi.jp/face-mosaic/">
+  <link rel="alternate" hreflang="ja" href="https://apps.yokoichi.jp/face-mosaic/">
+  <link rel="alternate" hreflang="en" href="https://apps.yokoichi.jp/face-mosaic/en/">
+  <link rel="alternate" hreflang="x-default" href="https://apps.yokoichi.jp/face-mosaic/en/">
+  <script src="./lang.js"></script>
   <link rel="icon" href="./favicon.ico" sizes="32x32">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -23,13 +27,14 @@
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="module" crossorigin src="/face-mosaic/assets/index-CSIBVP53.js"></script>
-  <link rel="stylesheet" crossorigin href="/face-mosaic/assets/index-DMhRkUft.css">
+  <script type="module" crossorigin src="/face-mosaic/assets/main-Cjn7rnHY.js"></script>
+  <link rel="stylesheet" crossorigin href="/face-mosaic/assets/main-Dd5YUxSL.css">
 </head>
 <body>
   <a class="skip" href="#main">本文へ</a>
   <header class="site-header shell">
     <a class="brand" href="../">yokoichi / apps &amp; tools</a>
+    <nav class="lang-nav" aria-label="言語"><a class="locale-switch" href="./en/" lang="en" hreflang="en" data-lang-choice="en" aria-label="View in English">English</a></nav>
   </header>
 
   <main id="main" class="shell">
@@ -192,6 +197,7 @@
         <li>顔の検出からモザイク加工・書き出しまで、すべてこのブラウザの中で行います。写真をサーバーへ送る仕組みはありません（ページの設定で外部への通信を禁止しています）。</li>
         <li>読み込んだ写真・範囲・設定はこのページを開いている間だけ保持し、どこにも保存しません。ページを離れると作業内容は残りません。</li>
         <li>一度開くと、オフラインでも使えます。</li>
+        <li>表示言語（日本語／English）を切り替えたときだけ、その選択をこのブラウザに記録します（次回から同じ言語で開くため）。</li>
       </ul>
     </section>
   </main>

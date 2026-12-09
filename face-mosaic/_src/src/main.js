@@ -6,6 +6,7 @@ import exportWorkerUrl from './export-worker.js?worker&url';
 import { applyMosaic, exportSize, circleFromRect, radiusY, FACE_CIRCLE_SCALE } from './mosaic.js';
 import { extractExif, rebuildExif, insertExif } from './exif.js';
 import { estimateJpegQuality } from './jpeg-quality.js';
+import { t, plural, localizeError } from './i18n.js';
 import { Zip, ZipPassThrough } from 'fflate';
 
 // ---------- 定数 ----------
@@ -27,7 +28,7 @@ const FORMAT_LABEL = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': '
 // JPEG 画質: スライダー位置 1〜9 → エンコード画質。10 は「元の画質と同じ」
 const QUALITY_STEPS = [0.55, 0.62, 0.68, 0.74, 0.8, 0.85, 0.9, 0.94, 0.98];
 const QUALITY_ORIGINAL = 10;
-const qualityLabel = (pos) => (pos === QUALITY_ORIGINAL ? '元の画質と同じ' : String(pos));
+const qualityLabel = (pos) => (pos === QUALITY_ORIGINAL ? t('元の画質と同じ', 'Same as original') : String(pos));
 
 // ---------- 状態（セッション内のみ。どこにも保存しない） ----------
 const state = {
@@ -84,7 +85,7 @@ function h(tag, attrs = {}, ...children) {
 
 function notify(text, kind = 'info', { timeout = 0 } = {}) {
   const box = kind === 'error' ? el.alerts : el.messages;
-  const close = h('button', { type: 'button', class: 'msg-close', 'aria-label': 'このお知らせを閉じる', text: '×' });
+  const close = h('button', { type: 'button', class: 'msg-close', 'aria-label': t('このお知らせを閉じる', 'Dismiss this message'), text: '×' });
   const item = h('div', { class: 'msg msg-' + kind }, h('p', { text }), close);
   close.addEventListener('click', () => item.remove());
   box.append(item);
@@ -92,7 +93,7 @@ function notify(text, kind = 'info', { timeout = 0 } = {}) {
   return item;
 }
 
-const errText = (err) => String((err && err.message) || err || '不明なエラー');
+const errText = (err) => localizeError(String((err && err.message) || err || t('不明なエラー', 'Unknown error')));
 const baseName = (name) => (name || 'photo').replace(/\.[^.]+$/, '') || 'photo';
 const fmtBytes = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const current = () => state.photos[state.current] || null;
@@ -149,7 +150,7 @@ function rpcWorker(url) {
         p.reject(err);
       } else p.resolve(e.data);
     };
-    worker.onerror = (e) => { e.preventDefault(); fail('処理用のワーカーを起動できませんでした' + (e.message ? '（' + e.message + '）' : '')); };
+    worker.onerror = (e) => { e.preventDefault(); fail(t('処理用のワーカーを起動できませんでした', 'Could not start the processing worker') + (e.message ? t('（' + e.message + '）', ' (' + e.message + ')') : '')); };
     return worker;
   };
   return {
@@ -186,7 +187,7 @@ const detector = (() => {
       worker.onmessage = (e) => {
         const m = e.data;
         if (m.type === 'ready') resolve();
-        else if (m.type === 'init-error') { reject(new Error(m.message)); reset('顔検出の準備に失敗しました：' + m.message); }
+        else if (m.type === 'init-error') { reject(new Error(m.message)); reset(t('顔検出の準備に失敗しました：', 'Failed to prepare face detection: ') + m.message); }
         else if (m.type === 'result' || m.type === 'error') {
           const p = pending.get(m.id);
           if (!p) return;
@@ -196,7 +197,7 @@ const detector = (() => {
       };
       worker.onerror = (e) => {
         e.preventDefault();
-        const msg = '顔検出の準備に失敗しました' + (e.message ? '（' + e.message + '）' : '');
+        const msg = t('顔検出の準備に失敗しました', 'Failed to prepare face detection') + (e.message ? t('（' + e.message + '）', ' (' + e.message + ')') : '');
         reject(new Error(msg));
         reset(msg);
       };
@@ -276,7 +277,7 @@ async function resizeBitmap(src, maxSide, allowUpscale = false) {
 function largeImageMessage(err) {
   const m = errText(err);
   if (/memory|allocation|too large|exceed|RangeError/i.test(m) || (err && err.name === 'RangeError')) {
-    return '画像が大きすぎます。端末のメモリが足りない可能性があります。写真を小さくしてから、もう一度お試しください。';
+    return t('画像が大きすぎます。端末のメモリが足りない可能性があります。写真を小さくしてから、もう一度お試しください。', 'The image is too large. Your device may be running out of memory. Please make the photo smaller and try again.');
   }
   return m;
 }
@@ -291,13 +292,13 @@ async function loadPhoto(file) {
       native = false;
       full = await decodeHeic(file);
     } else {
-      throw new Error('この形式の画像は読み込めませんでした（' + largeImageMessage(e) + '）');
+      throw new Error(t('この形式の画像は読み込めませんでした（' + largeImageMessage(e) + '）', 'This image format could not be read (' + largeImageMessage(e) + ')'));
     }
   }
   const photo = {
     id: nextId++,
     file,
-    name: file.name || '貼り付けた画像.png',
+    name: file.name || t('貼り付けた画像.png', 'pasted-image.png'),
     width: full.width,
     height: full.height,
     native,
@@ -337,10 +338,11 @@ async function addFiles(fileList) {
   const images = files.filter(isImageFile);
   const others = files.filter((f) => !isImageFile(f));
   if (others.length) {
-    notify(`画像ではないファイルが ${others.length} 件あったため、読み込みませんでした（${others.map((f) => f.name || '名前なし').slice(0, 5).join('、')}${others.length > 5 ? ' ほか' : ''}）。`, 'warn');
+    notify(t(`画像ではないファイルが ${others.length} 件あったため、読み込みませんでした（${others.map((f) => f.name || '名前なし').slice(0, 5).join('、')}${others.length > 5 ? ' ほか' : ''}）。`,
+    `${others.length} ${others.length === 1 ? 'file was' : 'files were'} skipped because ${others.length === 1 ? 'it is' : 'they are'} not an image (${others.map((f) => f.name || 'untitled').slice(0, 5).join(', ')}${others.length > 5 ? ', and more' : ''}).`), 'warn');
   }
   if (!images.length) return;
-  const loading = notify(`写真を読み込んでいます…（${images.length} 枚）`, 'info');
+  const loading = notify(t(`写真を読み込んでいます…（${images.length} 枚）`, `Loading photos… (${images.length})`), 'info');
   const failed = [];
   let firstNew = -1;
   for (const f of images) {
@@ -354,11 +356,11 @@ async function addFiles(fileList) {
       runDetect(photo);
     } catch (e) {
       console.error(e);
-      failed.push(`${f.name || '名前なし'}（${largeImageMessage(e)}）`);
+      failed.push(t(`${f.name || '名前なし'}（${largeImageMessage(e)}）`, `${f.name || 'untitled'} (${largeImageMessage(e)})`));
     }
   }
   loading.remove();
-  if (failed.length) notify('読み込めなかった写真があります：' + failed.join('、'), 'error');
+  if (failed.length) notify(t('読み込めなかった写真があります：' + failed.join('、'), 'Some photos could not be loaded: ' + failed.join(', ')), 'error');
   if (firstNew >= 0 && firstNew !== state.current) selectPhoto(firstNew);
   renderAll();
 }
@@ -470,18 +472,18 @@ function renderAll() {
 }
 
 function renderStrip() {
-  el.stripCount.textContent = `写真 ${state.photos.length} 枚`;
+  el.stripCount.textContent = t(`写真 ${state.photos.length} 枚`, plural(state.photos.length, 'photo'));
   el.strip.replaceChildren(...state.photos.map((p, i) => {
     let badge;
-    if (p.detect === 'pending') badge = h('span', { class: 'badge badge-busy', text: '検出中' });
-    else if (p.detect === 'error') badge = h('span', { class: 'badge badge-error', text: '検出失敗' });
-    else badge = h('span', { class: 'badge', text: `範囲 ${p.regions.length} 件` });
+    if (p.detect === 'pending') badge = h('span', { class: 'badge badge-busy', text: t('検出中', 'Detecting') });
+    else if (p.detect === 'error') badge = h('span', { class: 'badge badge-error', text: t('検出失敗', 'Detection failed') });
+    else badge = h('span', { class: 'badge', text: t(`範囲 ${p.regions.length} 件`, plural(p.regions.length, 'area')) });
     const pick = h('button', {
       type: 'button', class: 'thumb', 'aria-current': i === state.current ? 'true' : null,
-      'aria-label': `写真 ${i + 1}：${p.name}（${badge.textContent}）を表示`,
+      'aria-label': t(`写真 ${i + 1}：${p.name}（${badge.textContent}）を表示`, `Show photo ${i + 1}: ${p.name} (${badge.textContent})`),
       onclick: () => selectPhoto(i),
     }, p.thumb, badge);
-    const rm = h('button', { type: 'button', class: 'thumb-remove', 'aria-label': `写真 ${i + 1}：${p.name} を外す`, text: '×', onclick: () => removePhoto(i) });
+    const rm = h('button', { type: 'button', class: 'thumb-remove', 'aria-label': t(`写真 ${i + 1}：${p.name} を外す`, `Remove photo ${i + 1}: ${p.name}`), text: '×', onclick: () => removePhoto(i) });
     return h('li', { class: 'strip-item' }, pick, rm);
   }));
 }
@@ -495,9 +497,9 @@ function previewBlock(photo) {
 function blockSetting() {
   const level = `${(state.block - 8) / 4 + 1} / 15`; // 8〜64（4刻み）→ 1〜15
   switch (state.pattern) {
-    case 'blur': return { label: 'ぼかしの強さ', value: level, note: '数字が大きいほど強くぼかし、顔が分かりにくくなります（全写真共通）', off: false };
-    case 'black': return { label: 'モザイクの粗さ', value: '—', note: '黒塗りでは使いません（円の内側をすべて黒で塗ります）', off: true };
-    default: return { label: 'モザイクの粗さ', value: state.block + 'px', note: '数字が大きいほど粗く、顔が分かりにくくなります（全写真共通）', off: false };
+    case 'blur': return { label: t('ぼかしの強さ', 'Blur strength'), value: level, note: t('数字が大きいほど強くぼかし、顔が分かりにくくなります（全写真共通）', 'Higher numbers blur more strongly, making faces harder to recognize (applies to all photos)'), off: false };
+    case 'black': return { label: t('モザイクの粗さ', 'Mosaic coarseness'), value: '—', note: t('黒塗りでは使いません（円の内側をすべて黒で塗ります）', 'Not used for black fill (the whole inside of the circle is filled with black)'), off: true };
+    default: return { label: t('モザイクの粗さ', 'Mosaic coarseness'), value: state.block + 'px', note: t('数字が大きいほど粗く、顔が分かりにくくなります（全写真共通）', 'Higher numbers make the mosaic coarser and faces harder to recognize (applies to all photos)'), off: false };
   }
 }
 
@@ -517,7 +519,9 @@ function renderStage() {
   el.stage.style.setProperty('--ar', String(p.preview.width / p.preview.height));
   previewCtx.drawImage(p.preview, 0, 0);
   if (!state.compare) applyMosaic(previewCtx, c.width, c.height, p.regions, state.margin, previewBlock(p), state.pattern, state.block);
-  c.setAttribute('aria-label', state.compare ? `元の写真：${p.name}` : state.finish ? `仕上がりの確認：${p.name}（範囲 ${p.regions.length} 件）` : `モザイクのプレビュー：${p.name}（範囲 ${p.regions.length} 件）`);
+  c.setAttribute('aria-label', state.compare ? t(`元の写真：${p.name}`, `Original photo: ${p.name}`)
+    : state.finish ? t(`仕上がりの確認：${p.name}（範囲 ${p.regions.length} 件）`, `Final result: ${p.name} (${plural(p.regions.length, 'area')})`)
+    : t(`モザイクのプレビュー：${p.name}（範囲 ${p.regions.length} 件）`, `Mosaic preview: ${p.name} (${plural(p.regions.length, 'area')})`));
   renderOverlay(p);
 }
 
@@ -575,56 +579,57 @@ function renderSide() {
   const selIndex = sel ? p.regions.indexOf(sel) + 1 : 0;
 
   // ステータス
-  const parts = [`写真 ${i + 1}/${state.photos.length}`, p.name, `モザイク範囲 ${p.regions.length} 件`, `元画像 ${p.width}×${p.height} px`];
-  if (sel) parts.push(`選択中：${selIndex}番（${sel.source === 'auto' ? '自動検出' : '手動追加'}）`);
-  el.statusLine.replaceChildren(...parts.map((t) => h('span', { text: t })));
+  const parts = [t(`写真 ${i + 1}/${state.photos.length}`, `Photo ${i + 1}/${state.photos.length}`), p.name, t(`モザイク範囲 ${p.regions.length} 件`, plural(p.regions.length, 'mosaic area')), t(`元画像 ${p.width}×${p.height} px`, `Original ${p.width}×${p.height} px`)];
+  if (sel) parts.push(t(`選択中：${selIndex}番（${sel.source === 'auto' ? '自動検出' : '手動追加'}）`, `Selected: #${selIndex} (${sel.source === 'auto' ? 'auto-detected' : 'added manually'})`));
+  el.statusLine.replaceChildren(...parts.map((s) => h('span', { text: s })));
 
   // 検出の状態
   const ds = el.detectStatus;
-  if (p.detect === 'pending') ds.replaceChildren(h('p', { class: 'detecting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), '検出中…'));
+  if (p.detect === 'pending') ds.replaceChildren(h('p', { class: 'detecting' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), t('検出中…', 'Detecting…')));
   else if (p.detect === 'error') {
     ds.replaceChildren(h('div', { class: 'detect-error' },
-      h('p', { text: `顔の検出に失敗しました（${p.detectError}）。「もう一度検出」を押すか、写真の下の「範囲を追加」から手動で囲んでください。` }),
-      h('button', { type: 'button', class: 'btn', text: 'もう一度検出', onclick: () => runDetect(p, true) })));
+      h('p', { text: t(`顔の検出に失敗しました（${p.detectError}）。「もう一度検出」を押すか、写真の下の「範囲を追加」から手動で囲んでください。`, `Face detection failed (${p.detectError}). Press “Detect again”, or mark faces manually with “Add area” below the photo.`) }),
+      h('button', { type: 'button', class: 'btn', text: t('もう一度検出', 'Detect again'), onclick: () => runDetect(p, true) })));
   } else {
     const autoN = p.regions.filter((r) => r.source === 'auto').length;
-    ds.replaceChildren(h('p', { text: autoN === 0 ? '顔は検出されませんでした。写真の下の「範囲を追加」から手動で囲えます。' : `顔を ${autoN} 件検出しました。` }));
+    ds.replaceChildren(h('p', { text: autoN === 0 ? t('顔は検出されませんでした。写真の下の「範囲を追加」から手動で囲えます。', 'No faces were detected. You can mark them manually with “Add area” below the photo.') : t(`顔を ${autoN} 件検出しました。`, `Detected ${plural(autoN, 'face')}.`) }));
   }
 
   // ツールバー
   el.toggleAdd.setAttribute('aria-pressed', String(state.addMode));
-  el.toggleAdd.textContent = state.addMode ? '範囲の追加をやめる' : '範囲を追加';
+  el.toggleAdd.textContent = state.addMode ? t('範囲の追加をやめる', 'Stop adding areas') : t('範囲を追加', 'Add area');
   el.toggleAdd.disabled = state.compare || state.finish;
   el.del.disabled = !sel || state.compare || state.finish;
   el.toggleCompare.setAttribute('aria-pressed', String(state.compare));
-  el.toggleCompare.textContent = state.compare ? 'モザイク表示に戻す' : '元の写真と比べる';
+  el.toggleCompare.textContent = state.compare ? t('モザイク表示に戻す', 'Back to mosaic view') : t('元の写真と比べる', 'Compare with original');
   el.toggleFinish.setAttribute('aria-pressed', String(state.finish));
-  el.toggleFinish.textContent = state.finish ? '編集表示に戻す' : '仕上がりを確認';
-  el.overlay.setAttribute('aria-label', state.addMode ? '写真をクリックするとその位置に範囲を追加、ドラッグすると大きさを決めて追加' : state.finish ? '仕上がりの確認中（編集はできません）' : 'モザイク範囲');
+  el.toggleFinish.textContent = state.finish ? t('編集表示に戻す', 'Back to editing') : t('仕上がりを確認', 'Preview result');
+  el.overlay.setAttribute('aria-label', state.addMode ? t('写真をクリックするとその位置に範囲を追加、ドラッグすると大きさを決めて追加', 'Click the photo to add an area there, or drag to add one of a chosen size')
+    : state.finish ? t('仕上がりの確認中（編集はできません）', 'Previewing the result (editing is disabled)') : t('モザイク範囲', 'Mosaic areas'));
 
   // 操作の案内（編集メニューのすぐ下）
   const tip = (mark, markCls, text) => h('li', {}, h('span', { class: 'howto-mark' + markCls, 'aria-hidden': 'true', text: mark }), h('span', { text }));
   if (state.compare || state.finish) el.howto.replaceChildren();
   else if (state.addMode) {
     el.howto.replaceChildren(
-      tip('タップ', ' add', '写真をクリック（タップ）すると、その位置に範囲を追加'),
-      tip('ドラッグ', ' add', '写真の上をドラッグすると、大きさを決めて追加'));
+      tip(t('タップ', 'Tap'), ' add', t('写真をクリック（タップ）すると、その位置に範囲を追加', 'Click (tap) the photo to add an area at that spot')),
+      tip(t('ドラッグ', 'Drag'), ' add', t('写真の上をドラッグすると、大きさを決めて追加', 'Drag across the photo to add an area of a chosen size')));
   } else if (p.regions.length) {
     el.howto.replaceChildren(
-      tip('1', '', '番号ラベルを押したままドラッグすると、範囲を移動'),
-      tip('', ' dot', '円の下の丸い点をつまんでドラッグすると、大きさを変更'));
+      tip('1', '', t('番号ラベルを押したままドラッグすると、範囲を移動', 'Drag a number label to move its area')),
+      tip('', ' dot', t('円の下の丸い点をつまんでドラッグすると、大きさを変更', 'Drag the round dot below a circle to resize it')));
   } else el.howto.replaceChildren();
 
   // 範囲チップ一覧
   el.chips.replaceChildren(...p.regions.map((r, k) => h('button', {
     type: 'button', class: 'chip' + (r.source === 'manual' ? ' manual' : ''), 'aria-pressed': String(r.id === state.selected && !state.finish), disabled: state.finish,
-    'aria-label': `${k + 1}番の範囲（${r.source === 'auto' ? '自動検出' : '手動追加'}）を選択`,
+    'aria-label': t(`${k + 1}番の範囲（${r.source === 'auto' ? '自動検出' : '手動追加'}）を選択`, `Select area #${k + 1} (${r.source === 'auto' ? 'auto-detected' : 'added manually'})`),
     onclick: () => { state.selected = r.id === state.selected ? null : r.id; state.compare = false; scheduleRender(); },
-  }, h('span', { class: 'chip-num', text: String(k + 1) }), r.source === 'auto' ? '自動' : '手動')));
+  }, h('span', { class: 'chip-num', text: String(k + 1) }), r.source === 'auto' ? t('自動', 'Auto') : t('手動', 'Manual'))));
 
   // 微調整
   el.nudge.hidden = !sel || state.compare || state.finish;
-  if (sel) el.nudgeTitle.textContent = `${selIndex}番の範囲を微調整`;
+  if (sel) el.nudgeTitle.textContent = t(`${selIndex}番の範囲を微調整`, `Fine-tune area #${selIndex}`);
 
   // 設定表示
   el.marginOut.textContent = state.margin + '%';
@@ -646,18 +651,18 @@ function renderSide() {
 
   // 出力寸法
   const out = exportSize(p.width, p.height, state.longSide);
-  el.outSize.textContent = `この写真の書き出しサイズ：${out.width} × ${out.height} px`;
+  el.outSize.textContent = t(`この写真の書き出しサイズ：${out.width} × ${out.height} px`, `Output size for this photo: ${out.width} × ${out.height} px`);
   el.noUpscale.hidden = !out.upscaleBlocked;
 
   // 書き出しボタン
   const can = p.regions.length > 0;
-  el.exportOne.textContent = p.result ? 'この写真のモザイク画像を作り直す' : 'この写真のモザイク画像を作成';
+  el.exportOne.textContent = p.result ? t('この写真のモザイク画像を作り直す', 'Recreate the mosaic image for this photo') : t('この写真のモザイク画像を作成', 'Create the mosaic image for this photo');
   el.exportOne.disabled = !can || state.busy;
   const targets = state.photos.filter((x) => x.regions.length > 0).length;
   el.exportAll.hidden = state.photos.length < 2;
-  el.exportAll.textContent = `すべての写真をまとめて作成（範囲のある ${targets} 枚）`;
+  el.exportAll.textContent = t(`すべての写真をまとめて作成（範囲のある ${targets} 枚）`, `Create all at once (${plural(targets, 'photo')} with areas)`);
   el.exportAll.disabled = targets === 0 || state.busy;
-  el.exportHint.textContent = state.busy ? '作成しています…' : can ? '' : 'モザイク範囲が1件以上ある写真だけ作成できます。';
+  el.exportHint.textContent = state.busy ? t('作成しています…', 'Creating…') : can ? '' : t('モザイク範囲が1件以上ある写真だけ作成できます。', 'Only photos with at least one mosaic area can be created.');
 }
 
 function renderResults() {
@@ -666,22 +671,22 @@ function renderResults() {
   // 一括ダウンロード：作成済みの画像が 2 枚以上あるときだけ出す
   const made = done.filter((p) => p.result).length;
   el.bulkDownload.hidden = made < 2;
-  el.exportZip.textContent = `一括ダウンロード（ZIP・作成した画像 ${made} 枚）`;
+  el.exportZip.textContent = t(`一括ダウンロード（ZIP・作成した画像 ${made} 枚）`, `Download all (ZIP, ${plural(made, 'image')})`);
   el.exportZip.disabled = state.busy;
   el.results.replaceChildren(...done.map((p) => {
     if (!p.result) {
-      return h('li', { class: 'result result-error' }, h('p', { text: `${p.name}：作成に失敗しました（${p.exportError}）` }));
+      return h('li', { class: 'result result-error' }, h('p', { text: t(`${p.name}：作成に失敗しました（${p.exportError}）`, `${p.name}: could not be created (${p.exportError})`) }));
     }
     const r = p.result;
-    const actions = [h('a', { class: 'btn btn-primary', href: r.url, download: r.filename, text: 'ダウンロード' })];
+    const actions = [h('a', { class: 'btn btn-primary', href: r.url, download: r.filename, text: t('ダウンロード', 'Download') })];
     if (r.shareable) {
-      actions.push(h('button', { type: 'button', class: 'btn', text: '共有', onclick: () => shareResult(r) }));
+      actions.push(h('button', { type: 'button', class: 'btn', text: t('共有', 'Share'), onclick: () => shareResult(r) }));
     }
     return h('li', { class: 'result' },
-      h('img', { src: r.url, alt: `${p.name} のモザイク画像`, width: r.width, height: r.height, loading: 'lazy', decoding: 'async' }),
+      h('img', { src: r.url, alt: t(`${p.name} のモザイク画像`, `Mosaic image of ${p.name}`), width: r.width, height: r.height, loading: 'lazy', decoding: 'async' }),
       h('div', { class: 'result-body' },
         h('p', { class: 'result-name', text: r.filename }),
-        h('p', { class: 'note', text: `${r.width} × ${r.height} px・${FORMAT_LABEL[r.type] || r.type}・${fmtBytes(r.blob.size)}・撮影情報：${r.exifNote}` }),
+        h('p', { class: 'note', text: t(`${r.width} × ${r.height} px・${FORMAT_LABEL[r.type] || r.type}・${fmtBytes(r.blob.size)}・撮影情報：${r.exifNote}`, `${r.width} × ${r.height} px · ${FORMAT_LABEL[r.type] || r.type} · ${fmtBytes(r.blob.size)} · EXIF: ${r.exifNote}`) }),
         r.warning ? h('p', { class: 'note warn', text: r.warning }) : null,
         h('div', { class: 'result-actions' }, actions)));
   }));
@@ -692,7 +697,7 @@ async function shareResult(r) {
     await navigator.share({ files: [r.file], title: r.filename });
   } catch (e) {
     if (e && e.name === 'AbortError') return;
-    notify('共有できませんでした。「ダウンロード」を使うか、画像を長押し（パソコンでは右クリック）して保存してください。', 'warn', { timeout: 8000 });
+    notify(t('共有できませんでした。「ダウンロード」を使うか、画像を長押し（パソコンでは右クリック）して保存してください。', 'Could not share. Use “Download”, or long-press the image (right-click on a computer) to save it.'), 'warn', { timeout: 8000 });
   }
 }
 
@@ -934,10 +939,10 @@ async function buildExport(photo) {
   let blob = r.blob;
   let warning = '';
   const actualType = blob.type || type;
-  if (actualType !== type) warning = `このブラウザは ${FORMAT_LABEL[type]} で書き出せないため、${FORMAT_LABEL[actualType] || actualType} で保存しました。`;
+  if (actualType !== type) warning = t(`このブラウザは ${FORMAT_LABEL[type]} で書き出せないため、${FORMAT_LABEL[actualType] || actualType} で保存しました。`, `This browser cannot export ${FORMAT_LABEL[type]}, so the image was saved as ${FORMAT_LABEL[actualType] || actualType}.`);
 
   // EXIF（初期設定はすべて削除。Canvas で再エンコードした時点で元の EXIF は消えている）
-  let exifNote = 'すべて削除';
+  let exifNote = t('すべて削除', 'all removed');
   if (state.exif !== 'none' && FORMAT_EXT[actualType]) {
     const tiff = extractExif(await photo.file.arrayBuffer());
     if (tiff) {
@@ -946,14 +951,14 @@ async function buildExport(photo) {
         const rebuilt = rebuildExif(tiff, { keepGps, width: out.width, height: out.height });
         const bytes = insertExif(new Uint8Array(await blob.arrayBuffer()), actualType, rebuilt, out.width, out.height);
         blob = new Blob([bytes], { type: actualType });
-        exifNote = keepGps ? '位置情報を含めて残す' : '位置情報を削除して残す';
+        exifNote = keepGps ? t('位置情報を含めて残す', 'kept, including location') : t('位置情報を削除して残す', 'kept, location removed');
       } catch (e) {
         console.warn(e);
-        exifNote = 'すべて削除';
-        warning = (warning ? warning + ' ' : '') + '撮影情報を書き込めなかったため、撮影情報なしで保存しました。';
+        exifNote = t('すべて削除', 'all removed');
+        warning = (warning ? warning + ' ' : '') + t('撮影情報を書き込めなかったため、撮影情報なしで保存しました。', 'EXIF data could not be written, so the image was saved without it.');
       }
     } else {
-      exifNote = '元の写真に撮影情報がありません';
+      exifNote = t('元の写真に撮影情報がありません', 'none in the original photo');
     }
   }
   const ext = FORMAT_EXT[actualType] || 'img';
@@ -972,7 +977,7 @@ async function exportPhoto(photo) {
 
 function exportErrorMessage(e) {
   const m = largeImageMessage(e);
-  if (/encod|convertToBlob|toBlob/i.test(m)) return '画像の書き出しに失敗しました。書き出しサイズを小さくするか、形式を変えてお試しください。（' + m + '）';
+  if (/encod|convertToBlob|toBlob/i.test(m)) return t('画像の書き出しに失敗しました。書き出しサイズを小さくするか、形式を変えてお試しください。（' + m + '）', 'Failed to export the image. Try a smaller output size or a different format. (' + m + ')');
   return m;
 }
 
@@ -980,7 +985,7 @@ async function runExport(list) {
   if (state.busy || !list.length) return;
   state.busy = true;
   renderSide();
-  const progress = list.length > 1 ? notify(`作成しています…（0/${list.length}）`, 'info') : null;
+  const progress = list.length > 1 ? notify(t(`作成しています…（0/${list.length}）`, `Creating… (0/${list.length})`), 'info') : null;
   let ok = 0;
   for (const [k, p] of list.entries()) {
     try {
@@ -991,7 +996,7 @@ async function runExport(list) {
       invalidate(p);
       p.exportError = exportErrorMessage(e);
     }
-    if (progress) progress.querySelector('p').textContent = `作成しています…（${k + 1}/${list.length}）`;
+    if (progress) progress.querySelector('p').textContent = t(`作成しています…（${k + 1}/${list.length}）`, `Creating… (${k + 1}/${list.length})`);
     renderResults();
   }
   state.busy = false;
@@ -1000,9 +1005,9 @@ async function runExport(list) {
   if (ok) {
     const first = state.photos.find((p) => list.includes(p) && p.result);
     el.resultsSection.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    if (first && list.length > 1) notify(`${ok} 枚のモザイク画像を作成しました。`, 'info', { timeout: 6000 });
+    if (first && list.length > 1) notify(t(`${ok} 枚のモザイク画像を作成しました。`, `Created ${plural(ok, 'mosaic image')}.`), 'info', { timeout: 6000 });
   }
-  if (ok < list.length) notify('作成できなかった写真があります。「作成した画像」の欄で理由を確認してください。', 'error');
+  if (ok < list.length) notify(t('作成できなかった写真があります。「作成した画像」の欄で理由を確認してください。', 'Some photos could not be created. See “Created images” for the reasons.'), 'error');
 }
 
 el.exportOne.addEventListener('click', () => { const p = current(); if (p && p.regions.length) runExport([p]); });
@@ -1041,8 +1046,8 @@ async function runZip(list) {
   state.busy = true;
   renderSide();
   el.exportZip.disabled = true;
-  const progress = notify(`ZIP を作成しています…（0/${list.length}）`, 'info');
-  const setProgress = (t) => { const n = progress.querySelector('p'); if (n) n.textContent = t; };
+  const progress = notify(t(`ZIP を作成しています…（0/${list.length}）`, `Creating ZIP… (0/${list.length})`), 'info');
+  const setProgress = (s) => { const n = progress.querySelector('p'); if (n) n.textContent = s; };
   const parts = [];
   const failed = [];
   const used = new Set();
@@ -1057,10 +1062,10 @@ async function runZip(list) {
       if (final) resolveDone();
     });
     for (const [k, p] of list.entries()) {
-      setProgress(`ZIP を作成しています…（${k}/${list.length}）${p.name}`);
+      setProgress(t(`ZIP を作成しています…（${k}/${list.length}）${p.name}`, `Creating ZIP… (${k}/${list.length}) ${p.name}`));
       try {
         const r = p.result;
-        if (!r) throw new Error('作成した画像がありません');
+        if (!r) throw new Error(t('作成した画像がありません', 'No created image'));
         const bytes = new Uint8Array(await r.blob.arrayBuffer());
         const entry = new ZipPassThrough(uniqueName(r.filename, used));
         entry.mtime = Date.now();
@@ -1073,39 +1078,39 @@ async function runZip(list) {
       }
       if (zipError) throw zipError;
     }
-    setProgress(`ZIP を作成しています…（${list.length}/${list.length}）`);
+    setProgress(t(`ZIP を作成しています…（${list.length}/${list.length}）`, `Creating ZIP… (${list.length}/${list.length})`));
     zip.end();
     await done;
     if (zipError) throw zipError;
-    if (!ok) throw new Error('ZIP に入れられる画像を作成できませんでした');
+    if (!ok) throw new Error(t('ZIP に入れられる画像を作成できませんでした', 'No images could be created for the ZIP'));
 
     const name = zipFileName();
     const blob = new Blob(parts, { type: 'application/zip' });
     parts.length = 0;
     zipUrl = URL.createObjectURL(blob);
-    const link = h('a', { class: 'btn btn-primary', href: zipUrl, download: name, text: 'ZIP をダウンロード' });
+    const link = h('a', { class: 'btn btn-primary', href: zipUrl, download: name, text: t('ZIP をダウンロード', 'Download ZIP') });
     el.zipResult.replaceChildren(h('div', { class: 'zip-body' },
       h('p', { class: 'zip-name', text: name }),
-      h('p', { class: 'note', text: `${ok} 枚・${fmtBytes(blob.size)}` + (failed.length ? `（${failed.length} 枚は作成できませんでした）` : '') }),
-      failed.length ? h('ul', { class: 'zip-failed' }, failed.map((f) => h('li', { text: `${f.name}：${f.message}` }))) : null,
+      h('p', { class: 'note', text: t(`${ok} 枚・${fmtBytes(blob.size)}` + (failed.length ? `（${failed.length} 枚は作成できませんでした）` : ''), `${plural(ok, 'image')} · ${fmtBytes(blob.size)}` + (failed.length ? ` (${failed.length} could not be created)` : '')) }),
+      failed.length ? h('ul', { class: 'zip-failed' }, failed.map((f) => h('li', { text: t(`${f.name}：${f.message}`, `${f.name}: ${f.message}`) }))) : null,
       link));
     el.zipResult.hidden = false;
     link.click(); // 自動でダウンロードを始める（始まらない環境ではボタンから保存できる）
-    notify(`${ok} 枚の画像を ZIP にまとめました。`, 'info', { timeout: 6000 });
+    notify(t(`${ok} 枚の画像を ZIP にまとめました。`, `Packed ${plural(ok, 'image')} into a ZIP.`), 'info', { timeout: 6000 });
   } catch (e) {
     console.error(e);
     parts.length = 0;
     clearZip();
     el.zipResult.replaceChildren(h('div', { class: 'zip-body' },
-      h('p', { class: 'note warn', text: `ZIP を作成できませんでした（${errText(e)}）` }),
-      failed.length ? h('ul', { class: 'zip-failed' }, failed.map((f) => h('li', { text: `${f.name}：${f.message}` }))) : null));
+      h('p', { class: 'note warn', text: t(`ZIP を作成できませんでした（${errText(e)}）`, `Could not create the ZIP (${errText(e)})`) }),
+      failed.length ? h('ul', { class: 'zip-failed' }, failed.map((f) => h('li', { text: t(`${f.name}：${f.message}`, `${f.name}: ${f.message}`) }))) : null));
     el.zipResult.hidden = false;
   } finally {
     state.busy = false;
     progress.remove();
     renderAll();
   }
-  if (failed.length) notify(`ZIP に入れられなかった写真があります：${failed.map((f) => f.name).join('、')}`, 'error');
+  if (failed.length) notify(t(`ZIP に入れられなかった写真があります：${failed.map((f) => f.name).join('、')}`, `Some photos could not be added to the ZIP: ${failed.map((f) => f.name).join(', ')}`), 'error');
 }
 
 // ---------- ドラッグ＆ドロップ・貼り付け ----------
@@ -1141,7 +1146,7 @@ document.addEventListener('paste', (e) => {
   if (!files.length) files = Array.from(dt.items || []).filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
   if (!files.length) return;
   e.preventDefault();
-  addFiles(files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `貼り付けた画像${files.length > 1 ? '-' + (i + 1) : ''}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }))));
+  addFiles(files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `${t('貼り付けた画像', 'pasted-image')}${files.length > 1 ? '-' + (i + 1) : ''}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }))));
 });
 
 // ---------- キーボード（選択中の範囲を矢印キーで移動、Delete で削除） ----------
@@ -1166,15 +1171,15 @@ document.addEventListener('keydown', (e) => {
 // ---------- エラー時に画面を真っ白にしない ----------
 window.addEventListener('error', (e) => {
   if (!e.message) return;
-  notify('予期しないエラーが発生しました（' + e.message + '）。ページを再読み込みすると直る場合があります。', 'error');
+  notify(t('予期しないエラーが発生しました（' + e.message + '）。ページを再読み込みすると直る場合があります。', 'An unexpected error occurred (' + e.message + '). Reloading the page may fix it.'), 'error');
 });
 window.addEventListener('unhandledrejection', (e) => {
-  notify('予期しないエラーが発生しました（' + errText(e.reason) + '）。ページを再読み込みすると直る場合があります。', 'error');
+  notify(t('予期しないエラーが発生しました（' + errText(e.reason) + '）。ページを再読み込みすると直る場合があります。', 'An unexpected error occurred (' + errText(e.reason) + '). Reloading the page may fix it.'), 'error');
 });
 
 // ---------- 初期化 ----------
 if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function' || typeof Worker !== 'function') {
-  notify('このブラウザは古いため、一部の機能が動かない可能性があります。最新の Safari・Chrome・Edge・Firefox でお試しください。', 'error');
+  notify(t('このブラウザは古いため、一部の機能が動かない可能性があります。最新の Safari・Chrome・Edge・Firefox でお試しください。', 'This browser is outdated and some features may not work. Please try the latest Safari, Chrome, Edge or Firefox.'), 'error');
 }
 renderAll();
 // ラベルの位置決めに表示サイズ（px）を使うため、プレビューの大きさが変わったら描き直す
@@ -1183,7 +1188,7 @@ if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (current
 // PWA: オフライン用の Service Worker（同一オリジンのファイルだけをキャッシュ）。初回表示の邪魔をしないよう読み込み後に登録
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {
-    const reg = () => navigator.serviceWorker && navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((e) => console.warn('SW', e));
+    const reg = () => navigator.serviceWorker && navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js', { scope: import.meta.env.BASE_URL }).catch((e) => console.warn('SW', e));
     if ('requestIdleCallback' in window) requestIdleCallback(() => setTimeout(reg, 3000)); else setTimeout(reg, 4000);
   });
 }
