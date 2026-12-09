@@ -6,6 +6,7 @@ import exportWorkerUrl from './export-worker.js?worker&url';
 import { applyMosaic, exportSize, circleFromRect, radiusY, FACE_CIRCLE_SCALE } from './mosaic.js';
 import { extractExif, rebuildExif, insertExif } from './exif.js';
 import { estimateJpegQuality } from './jpeg-quality.js';
+import { Zip, ZipPassThrough } from 'fflate';
 
 // ---------- 定数 ----------
 const PREVIEW_MAX = 2048; // プレビュー用コピーの長辺
@@ -61,7 +62,8 @@ const el = {
   sizeSeg: $('size-seg'), outSize: $('out-size'), noUpscale: $('no-upscale'),
   formatSeg: $('format-seg'), webpNote: $('webp-note'), qualityField: $('quality-field'),
   quality: $('quality'), qualityOut: $('quality-out'),
-  exportOne: $('export-one'), exportAll: $('export-all'), exportHint: $('export-hint'),
+  exportOne: $('export-one'), exportAll: $('export-all'), exportZip: $('export-zip'), exportHint: $('export-hint'),
+  zipResult: $('zip-result'),
   resultsSection: $('results-section'), results: $('results'), dropOverlay: $('drop-overlay'),
 };
 
@@ -412,6 +414,7 @@ function removePhoto(i) {
   const p = state.photos[i];
   if (!p) return;
   disposePhoto(p);
+  clearZip();
   state.photos.splice(i, 1);
   if (!state.photos.length) state.current = -1;
   else if (i < state.current) state.current--;
@@ -432,6 +435,7 @@ function disposePhoto(p) {
 
 function clearPhotos() {
   for (const p of state.photos) disposePhoto(p);
+  clearZip();
   state.photos = [];
   state.current = -1;
   state.selected = null; state.addMode = false; state.compare = false; state.finish = false;
@@ -439,9 +443,10 @@ function clearPhotos() {
 }
 
 // ---------- 書き出し画像の無効化 ----------
-function invalidate(photo) {
+function invalidate(photo, { keepZip = false } = {}) {
   if (photo.result) { URL.revokeObjectURL(photo.result.url); photo.result = null; }
   photo.exportError = '';
+  if (!keepZip) clearZip();
 }
 function invalidateAll() { for (const p of state.photos) invalidate(p); }
 
@@ -651,6 +656,9 @@ function renderSide() {
   el.exportAll.hidden = state.photos.length < 2;
   el.exportAll.textContent = `すべての写真をまとめて作成（範囲のある ${targets} 枚）`;
   el.exportAll.disabled = targets === 0 || state.busy;
+  el.exportZip.hidden = state.photos.length < 2;
+  el.exportZip.textContent = `ZIPでまとめてダウンロード（範囲のある ${targets} 枚）`;
+  el.exportZip.disabled = targets === 0 || state.busy;
   el.exportHint.textContent = state.busy ? '作成しています…' : can ? '' : 'モザイク範囲が1件以上ある写真だけ作成できます。';
 }
 
@@ -904,7 +912,8 @@ async function jpegQuality(photo) {
   return state.quality === QUALITY_ORIGINAL ? originalQuality(photo) : QUALITY_STEPS[state.quality - 1];
 }
 
-async function exportPhoto(photo) {
+// 現在の共通設定で書き出し画像を作る（状態は変えない）
+async function buildExport(photo) {
   const out = exportSize(photo.width, photo.height, state.longSide);
   const src = await getFullBitmap(photo);
   let bitmap;
@@ -946,11 +955,16 @@ async function exportPhoto(photo) {
   }
   const ext = FORMAT_EXT[actualType] || 'img';
   const filename = `${baseName(photo.name)}_mosaic_${out.width}x${out.height}.${ext}`;
-  const file = new File([blob], filename, { type: actualType });
+  return { blob, filename, width: out.width, height: out.height, type: actualType, exifNote, warning };
+}
+
+async function exportPhoto(photo) {
+  const r = await buildExport(photo);
+  const file = new File([r.blob], r.filename, { type: r.type });
   let shareable = false;
   try { shareable = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch {}
-  invalidate(photo);
-  photo.result = { blob, file, url: URL.createObjectURL(blob), filename, width: out.width, height: out.height, type: actualType, exifNote, warning, shareable };
+  invalidate(photo, { keepZip: true });
+  photo.result = { ...r, file, url: URL.createObjectURL(r.blob), shareable };
 }
 
 function exportErrorMessage(e) {
@@ -971,7 +985,7 @@ async function runExport(list) {
       ok++;
     } catch (e) {
       console.error(e);
-      invalidate(p);
+      invalidate(p, { keepZip: true });
       p.exportError = exportErrorMessage(e);
     }
     if (progress) progress.querySelector('p').textContent = `作成しています…（${k + 1}/${list.length}）`;
@@ -990,6 +1004,105 @@ async function runExport(list) {
 
 el.exportOne.addEventListener('click', () => { const p = current(); if (p && p.regions.length) runExport([p]); });
 el.exportAll.addEventListener('click', () => runExport(state.photos.filter((p) => p.regions.length > 0)));
+el.exportZip.addEventListener('click', () => runZip(state.photos.filter((p) => p.regions.length > 0)));
+
+// ---------- ZIP でまとめてダウンロード ----------
+// 1 枚ずつ書き出して ZIP に順に追加する（全写真の画像を一度に抱え込まない）。
+// JPEG / PNG / WebP は再圧縮しても縮まないため、無圧縮（STORE）で格納する。
+let zipUrl = null;
+function clearZip() {
+  if (zipUrl) { URL.revokeObjectURL(zipUrl); zipUrl = null; }
+  if (el.zipResult) { el.zipResult.hidden = true; el.zipResult.replaceChildren(); }
+}
+
+function zipFileName(d = new Date()) {
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `face-mosaic-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.zip`;
+}
+
+// 同じ名前が重なったときだけ「-2」「-3」…を付ける
+function uniqueName(name, used) {
+  if (!used.has(name)) { used.add(name); return name; }
+  const dot = name.lastIndexOf('.');
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : '';
+  for (let k = 2; ; k++) {
+    const n = `${stem}-${k}${ext}`;
+    if (!used.has(n)) { used.add(n); return n; }
+  }
+}
+
+async function runZip(list) {
+  if (state.busy || !list.length) return;
+  clearZip();
+  state.busy = true;
+  renderSide();
+  const progress = notify(`ZIP を作成しています…（0/${list.length}）`, 'info');
+  const setProgress = (t) => { const n = progress.querySelector('p'); if (n) n.textContent = t; };
+  const parts = [];
+  const failed = [];
+  const used = new Set();
+  let ok = 0;
+  try {
+    let zipError = null;
+    let resolveDone;
+    const done = new Promise((r) => { resolveDone = r; });
+    const zip = new Zip((err, chunk, final) => {
+      if (err) { zipError = err; resolveDone(); return; }
+      if (chunk && chunk.length) parts.push(new Blob([chunk]));
+      if (final) resolveDone();
+    });
+    for (const [k, p] of list.entries()) {
+      setProgress(`ZIP を作成しています…（${k}/${list.length}）${p.name}`);
+      try {
+        // 作成済みの画像があればそれを使う（設定・範囲を変えると作成済みの画像は消えるので、常に現在の設定と同じ内容）
+        const r = p.result || await buildExport(p);
+        const bytes = new Uint8Array(await r.blob.arrayBuffer());
+        const entry = new ZipPassThrough(uniqueName(r.filename, used));
+        entry.mtime = Date.now();
+        zip.add(entry);
+        entry.push(bytes, true);
+        ok++;
+      } catch (e) {
+        console.error(e);
+        failed.push({ name: p.name, message: exportErrorMessage(e) });
+      }
+      if (zipError) throw zipError;
+    }
+    setProgress(`ZIP を作成しています…（${list.length}/${list.length}）`);
+    zip.end();
+    await done;
+    if (zipError) throw zipError;
+    if (!ok) throw new Error('ZIP に入れられる画像を作成できませんでした');
+
+    const name = zipFileName();
+    const blob = new Blob(parts, { type: 'application/zip' });
+    parts.length = 0;
+    zipUrl = URL.createObjectURL(blob);
+    const link = h('a', { class: 'btn btn-primary', href: zipUrl, download: name, text: 'ZIP をダウンロード' });
+    el.zipResult.replaceChildren(h('div', { class: 'zip-body' },
+      h('p', { class: 'zip-name', text: name }),
+      h('p', { class: 'note', text: `${ok} 枚・${fmtBytes(blob.size)}` + (failed.length ? `（${failed.length} 枚は作成できませんでした）` : '') }),
+      failed.length ? h('ul', { class: 'zip-failed' }, failed.map((f) => h('li', { text: `${f.name}：${f.message}` }))) : null,
+      link));
+    el.zipResult.hidden = false;
+    link.click(); // 自動でダウンロードを始める（始まらない環境ではボタンから保存できる）
+    notify(`${ok} 枚の画像を ZIP にまとめました。`, 'info', { timeout: 6000 });
+  } catch (e) {
+    console.error(e);
+    parts.length = 0;
+    clearZip();
+    el.zipResult.replaceChildren(h('div', { class: 'zip-body' },
+      h('p', { class: 'note warn', text: `ZIP を作成できませんでした（${errText(e)}）` }),
+      failed.length ? h('ul', { class: 'zip-failed' }, failed.map((f) => h('li', { text: `${f.name}：${f.message}` }))) : null));
+    el.zipResult.hidden = false;
+  } finally {
+    state.busy = false;
+    progress.remove();
+    renderAll();
+  }
+  if (failed.length) notify(`ZIP に入れられなかった写真があります：${failed.map((f) => f.name).join('、')}`, 'error');
+}
 
 // ---------- ドラッグ＆ドロップ・貼り付け ----------
 let dragDepth = 0;

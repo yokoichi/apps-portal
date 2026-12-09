@@ -10,6 +10,7 @@
     "vite": "^6.4.6"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "libheif-js": "^1.23.7",
     "onnxruntime-web": "^1.31.1"
   }
