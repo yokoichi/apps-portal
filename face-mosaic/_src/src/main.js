@@ -63,7 +63,7 @@ const el = {
   formatSeg: $('format-seg'), webpNote: $('webp-note'), qualityField: $('quality-field'),
   quality: $('quality'), qualityOut: $('quality-out'),
   exportOne: $('export-one'), exportAll: $('export-all'), exportZip: $('export-zip'), exportHint: $('export-hint'),
-  zipResult: $('zip-result'),
+  bulkDownload: $('bulk-download'), zipResult: $('zip-result'),
   resultsSection: $('results-section'), results: $('results'), dropOverlay: $('drop-overlay'),
 };
 
@@ -443,10 +443,11 @@ function clearPhotos() {
 }
 
 // ---------- 書き出し画像の無効化 ----------
-function invalidate(photo, { keepZip = false } = {}) {
+// 作成済みの画像が変わると、それをまとめた ZIP も古くなるので消す
+function invalidate(photo) {
   if (photo.result) { URL.revokeObjectURL(photo.result.url); photo.result = null; }
   photo.exportError = '';
-  if (!keepZip) clearZip();
+  clearZip();
 }
 function invalidateAll() { for (const p of state.photos) invalidate(p); }
 
@@ -656,15 +657,17 @@ function renderSide() {
   el.exportAll.hidden = state.photos.length < 2;
   el.exportAll.textContent = `すべての写真をまとめて作成（範囲のある ${targets} 枚）`;
   el.exportAll.disabled = targets === 0 || state.busy;
-  el.exportZip.hidden = state.photos.length < 2;
-  el.exportZip.textContent = `ZIPでまとめてダウンロード（範囲のある ${targets} 枚）`;
-  el.exportZip.disabled = targets === 0 || state.busy;
   el.exportHint.textContent = state.busy ? '作成しています…' : can ? '' : 'モザイク範囲が1件以上ある写真だけ作成できます。';
 }
 
 function renderResults() {
   const done = state.photos.filter((p) => p.result || p.exportError);
   el.resultsSection.hidden = done.length === 0;
+  // 一括ダウンロード：作成済みの画像が 2 枚以上あるときだけ出す
+  const made = done.filter((p) => p.result).length;
+  el.bulkDownload.hidden = made < 2;
+  el.exportZip.textContent = `一括ダウンロード（ZIP・作成した画像 ${made} 枚）`;
+  el.exportZip.disabled = state.busy;
   el.results.replaceChildren(...done.map((p) => {
     if (!p.result) {
       return h('li', { class: 'result result-error' }, h('p', { text: `${p.name}：作成に失敗しました（${p.exportError}）` }));
@@ -963,7 +966,7 @@ async function exportPhoto(photo) {
   const file = new File([r.blob], r.filename, { type: r.type });
   let shareable = false;
   try { shareable = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] })); } catch {}
-  invalidate(photo, { keepZip: true });
+  invalidate(photo);
   photo.result = { ...r, file, url: URL.createObjectURL(r.blob), shareable };
 }
 
@@ -985,7 +988,7 @@ async function runExport(list) {
       ok++;
     } catch (e) {
       console.error(e);
-      invalidate(p, { keepZip: true });
+      invalidate(p);
       p.exportError = exportErrorMessage(e);
     }
     if (progress) progress.querySelector('p').textContent = `作成しています…（${k + 1}/${list.length}）`;
@@ -1004,10 +1007,10 @@ async function runExport(list) {
 
 el.exportOne.addEventListener('click', () => { const p = current(); if (p && p.regions.length) runExport([p]); });
 el.exportAll.addEventListener('click', () => runExport(state.photos.filter((p) => p.regions.length > 0)));
-el.exportZip.addEventListener('click', () => runZip(state.photos.filter((p) => p.regions.length > 0)));
+el.exportZip.addEventListener('click', () => runZip(state.photos.filter((p) => p.result)));
 
-// ---------- ZIP でまとめてダウンロード ----------
-// 1 枚ずつ書き出して ZIP に順に追加する（全写真の画像を一度に抱え込まない）。
+// ---------- 作成した画像の一括ダウンロード（ZIP） ----------
+// 「作成した画像」に並んでいる書き出し結果を 1 枚ずつ ZIP に順に追加する。
 // JPEG / PNG / WebP は再圧縮しても縮まないため、無圧縮（STORE）で格納する。
 let zipUrl = null;
 function clearZip() {
@@ -1037,6 +1040,7 @@ async function runZip(list) {
   clearZip();
   state.busy = true;
   renderSide();
+  el.exportZip.disabled = true;
   const progress = notify(`ZIP を作成しています…（0/${list.length}）`, 'info');
   const setProgress = (t) => { const n = progress.querySelector('p'); if (n) n.textContent = t; };
   const parts = [];
@@ -1055,8 +1059,8 @@ async function runZip(list) {
     for (const [k, p] of list.entries()) {
       setProgress(`ZIP を作成しています…（${k}/${list.length}）${p.name}`);
       try {
-        // 作成済みの画像があればそれを使う（設定・範囲を変えると作成済みの画像は消えるので、常に現在の設定と同じ内容）
-        const r = p.result || await buildExport(p);
+        const r = p.result;
+        if (!r) throw new Error('作成した画像がありません');
         const bytes = new Uint8Array(await r.blob.arrayBuffer());
         const entry = new ZipPassThrough(uniqueName(r.filename, used));
         entry.mtime = Date.now();

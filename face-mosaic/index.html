@@ -23,8 +23,8 @@
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="ja_JP">
   <meta name="twitter:card" content="summary_large_image">
-  <script type="module" crossorigin src="/face-mosaic/assets/index-DqUFTKGu.js"></script>
-  <link rel="stylesheet" crossorigin href="/face-mosaic/assets/index-64d7MUvg.css">
+  <script type="module" crossorigin src="/face-mosaic/assets/index-CSIBVP53.js"></script>
+  <link rel="stylesheet" crossorigin href="/face-mosaic/assets/index-DMhRkUft.css">
 </head>
 <body>
   <a class="skip" href="#main">本文へ</a>
@@ -169,9 +169,7 @@
             <div class="export-actions">
               <button type="button" class="btn btn-primary" id="export-one" disabled>この写真のモザイク画像を作成</button>
               <button type="button" class="btn" id="export-all" hidden disabled>すべての写真をまとめて作成</button>
-              <button type="button" class="btn" id="export-zip" hidden disabled>ZIPでまとめてダウンロード</button>
               <p class="note" id="export-hint"></p>
-              <div class="zip-result" id="zip-result" hidden aria-live="polite"></div>
             </div>
           </section>
         </div>
@@ -180,6 +178,10 @@
       <section class="results" id="results-section" hidden aria-labelledby="results-title">
         <h2 id="results-title">作成した画像</h2>
         <p class="note">ダウンロードできない場合は、画像を長押し（パソコンでは右クリック）して保存してください。</p>
+        <div class="bulk-download" id="bulk-download" hidden>
+          <button type="button" class="btn btn-primary" id="export-zip">一括ダウンロード（ZIP）</button>
+          <div class="zip-result" id="zip-result" hidden aria-live="polite"></div>
+        </div>
         <ul class="results-list" id="results"></ul>
       </section>
     </section>
