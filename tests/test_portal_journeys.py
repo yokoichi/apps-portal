@@ -47,8 +47,8 @@ class PortalJourneyTests(unittest.TestCase):
         d = Document(ROOT / 'index.html')
         rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
         self.assertEqual([urlsplit(urljoin(ORIGIN + '/', a['href'])).path for a in rows],
-                         ['/yorishiro/', '/tozankinen/', '/ichikeshi/', '/kokomemo/', '/realtime-search-shortcut/', '/x-bookmark-exporter/', '/matomete-hihyoji/', '/video-fixer/', '/ai-label-remover/', '/face-mosaic/'])
-        for a, name in zip(rows, ['Yorishiro', '登山記念', '位置消し', 'kokomemo', 'リアルタイム検索', 'Xブックマークエクスポーター', 'まとめて非表示 for メルカリ', 'Google Pixel to mac Video Fixer', 'AI Label Remover', '顔モザイク加工']):
+                         ['/yorishiro/', '/tozankinen/', '/ichikeshi/', '/kokomemo/', '/realtime-search-shortcut/', '/x-bookmark-exporter/', '/matomete-hihyoji/', '/video-fixer/', '/ai-label-remover/', '/face-mosaic/', '/photo-collage/'])
+        for a, name in zip(rows, ['Yorishiro', '登山記念', '位置消し', 'kokomemo', 'リアルタイム検索', 'Xブックマークエクスポーター', 'まとめて非表示 for メルカリ', 'Google Pixel to mac Video Fixer', 'AI Label Remover', '顔モザイク加工', 'フォトコラージュ作成']):
             self.assertIn(name, a.get('aria-label', ''))
         self.assertEqual(d.nested_controls, [])
 
@@ -76,7 +76,7 @@ class PortalJourneyTests(unittest.TestCase):
                     self.assertIn(target, hrefs)
 
     def test_web_tools_link_back_to_the_home_page(self):
-        for page in ['video-fixer/index.html', 'face-mosaic/index.html']:
+        for page in ['video-fixer/index.html', 'face-mosaic/index.html', 'photo-collage/index.html']:
             with self.subTest(page=page):
                 self.assertIn('../', [a.get('href') for a in Document(ROOT / page).by_tag('a')])
 
@@ -176,7 +176,7 @@ class PortalJourneyTests(unittest.TestCase):
         for filename in ['index.html', 'en/index.html']:
             d = Document(ROOT / filename)
             rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
-            self.assertEqual(len(rows), 10)
+            self.assertEqual(len(rows), 11)
             self.assertTrue(rows[9]['href'].endswith('face-mosaic/en/' if filename.startswith('en/') else 'face-mosaic/'))
             self.assertTrue(rows[7]['href'].endswith('video-fixer/'))
             self.assertTrue(rows[8]['href'].endswith('ai-label-remover/en/' if filename.startswith('en/') else 'ai-label-remover/'))

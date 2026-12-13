@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>フォトコラージュ作成(データ送信無し) — 写真を並べて1枚の画像に｜端末内で処理</title>
+  <meta name="description" content="複数の写真を1枚のコラージュ画像にまとめる無料のWebアプリ。枚数に合ったレイアウトを選んで、間隔・余白・角丸・写真の位置を調整できます。写真はあなたの端末の中だけで処理され、どこにも送信されません。">
+  <meta name="theme-color" content="#17233a">
+  <link rel="canonical" href="https://apps.yokoichi.jp/photo-collage/">
+  <link rel="icon" href="./favicon.ico" sizes="32x32">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="yokoichi / apps &amp; tools">
+  <meta property="og:title" content="フォトコラージュ作成(データ送信無し)">
+  <meta property="og:description" content="複数の写真を1枚のコラージュ画像に。写真はあなたの端末の中だけで処理され、どこにも送信されません。">
+  <meta property="og:url" content="https://apps.yokoichi.jp/photo-collage/">
+  <meta property="og:image" content="https://apps.yokoichi.jp/photo-collage/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="module" crossorigin src="/photo-collage/assets/index-SVaUwJKW.js"></script>
+  <link rel="stylesheet" crossorigin href="/photo-collage/assets/index-DZFfQbn2.css">
+</head>
+<body>
+  <a class="skip" href="#main">本文へ</a>
+  <header class="site-header shell">
+    <a class="brand" href="../">yokoichi / apps &amp; tools</a>
+  </header>
+
+  <main id="main" class="shell">
+    <section class="intro" aria-labelledby="app-title">
+      <div class="intro-head">
+        <img class="app-icon" src="./icons/icon.svg" alt="" width="56" height="56">
+        <h1 id="app-title">フォトコラージュ作成(データ送信無し)</h1>
+      </div>
+      <p class="privacy"><span class="privacy-mark" aria-hidden="true"></span>写真はあなたの端末の中だけで処理され、どこにも送信されません</p>
+      <div id="intro-body">
+        <p class="lead">写真を選ぶと、枚数に合ったレイアウトの候補が並びます。好きなレイアウトを選んで間隔や写真の位置を調整し、1枚の画像として保存できます。</p>
+        <div class="picker">
+          <p class="drop-hint">写真をドラッグ＆ドロップ（ページ内のどこでもOK）、またはボタンから選択</p>
+          <button type="button" class="btn btn-primary btn-large" id="pick-photos">写真を選ぶ</button>
+          <p class="note">JPEG・PNG・WebP・HEIC に対応。1〜16枚まで使えます。ドラッグ＆ドロップや、コピーした画像の貼り付け（Ctrl+V／⌘V）でも追加できます。</p>
+        </div>
+      </div>
+      <input id="file-input" class="visually-hidden" type="file" accept="image/*,.heic,.heif" multiple tabindex="-1" aria-hidden="true">
+      <noscript><p class="alert">このアプリを使うには JavaScript を有効にしてください。</p></noscript>
+    </section>
+
+    <div id="messages" class="messages" role="status" aria-live="polite"></div>
+    <div id="alerts" class="messages" role="alert"></div>
+
+    <section id="workspace" class="workspace" hidden aria-label="編集">
+      <div class="strip-bar">
+        <h2 class="strip-count" id="strip-count">写真 0 枚</h2>
+        <div class="strip-actions">
+          <button type="button" class="btn" id="add-photos">写真を追加</button>
+          <button type="button" class="btn btn-quiet" id="clear-photos">すべての写真を外す</button>
+        </div>
+      </div>
+      <ul class="strip" id="strip" aria-label="読み込んだ写真"></ul>
+
+      <div class="layout">
+        <div class="col-stage">
+          <section aria-labelledby="layouts-title">
+            <h2 class="sub-title" id="layouts-title">レイアウトを選ぶ</h2>
+            <p class="note" id="layouts-note"></p>
+            <ul class="layouts" id="layouts" aria-label="レイアウトの候補"></ul>
+          </section>
+
+          <p class="status-line" id="status-line" aria-live="polite"></p>
+          <div class="stage-wrap">
+            <div class="stage" id="stage">
+              <canvas id="preview" class="preview" role="img" aria-label="コラージュのプレビュー"></canvas>
+              <div class="overlay" id="overlay"></div>
+            </div>
+          </div>
+
+          <div class="edit-dock" role="group" aria-label="写真の調整">
+            <div class="toolbar" role="toolbar" aria-label="選択中の写真の操作">
+              <button type="button" class="btn" id="toggle-swap" aria-pressed="false" disabled>ほかの写真と入れ替える</button>
+              <button type="button" class="btn" id="reset-photo" disabled>位置と拡大を元に戻す</button>
+              <button type="button" class="btn" id="remove-photo" disabled>この写真を外す</button>
+            </div>
+            <div class="field" id="zoom-field">
+              <label for="zoom">選択中の写真の拡大<output id="zoom-out" for="zoom">100%</output></label>
+              <input type="range" id="zoom" min="100" max="400" step="5" value="100" disabled>
+            </div>
+            <ul class="howto" id="howto" aria-live="polite"></ul>
+          </div>
+        </div>
+
+        <div class="col-panel">
+          <section class="panel" aria-labelledby="settings-title">
+            <h2 id="settings-title">全体の調整</h2>
+            <fieldset class="field">
+              <legend>画像の縦横比</legend>
+              <div class="seg seg-4" id="aspect-seg">
+                <button type="button" class="seg-btn" data-aspect="1:1" aria-pressed="true">1:1<span>正方形</span></button>
+                <button type="button" class="seg-btn" data-aspect="4:3" aria-pressed="false">4:3<span>横長</span></button>
+                <button type="button" class="seg-btn" data-aspect="3:2" aria-pressed="false">3:2<span>横長</span></button>
+                <button type="button" class="seg-btn" data-aspect="16:9" aria-pressed="false">16:9<span>横長</span></button>
+                <button type="button" class="seg-btn" data-aspect="9:16" aria-pressed="false">9:16<span>縦長</span></button>
+                <button type="button" class="seg-btn" data-aspect="3:4" aria-pressed="false">3:4<span>縦長</span></button>
+                <button type="button" class="seg-btn" data-aspect="2:3" aria-pressed="false">2:3<span>縦長</span></button>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label for="gap">写真どうしの間隔<output id="gap-out" for="gap">2%</output></label>
+              <input type="range" id="gap" min="0" max="8" step="0.5" value="2">
+            </div>
+            <div class="field">
+              <label for="margin">外側の余白<output id="margin-out" for="margin">2%</output></label>
+              <input type="range" id="margin" min="0" max="10" step="0.5" value="2">
+            </div>
+            <div class="field">
+              <label for="radius">写真の角の丸み<output id="radius-out" for="radius">0%</output></label>
+              <input type="range" id="radius" min="0" max="20" step="1" value="0">
+              <p class="note">間隔・余白・丸みは、画像の短い辺に対する割合です。</p>
+            </div>
+            <fieldset class="field">
+              <legend>背景の色<span class="legend-value" id="bg-out">白</span></legend>
+              <div class="swatches" id="bg-swatches"></div>
+              <p class="note">間隔と余白の部分に使われます。</p>
+            </fieldset>
+          </section>
+
+          <section class="panel" aria-labelledby="export-title">
+            <h2 id="export-title">書き出し</h2>
+            <fieldset class="field">
+              <legend>サイズ</legend>
+              <div class="seg" id="size-seg">
+                <button type="button" class="seg-btn" data-size="3840" aria-pressed="false">4K<span>長辺 3840px</span></button>
+                <button type="button" class="seg-btn" data-size="1920" aria-pressed="true">2K<span>長辺 1920px</span></button>
+                <button type="button" class="seg-btn" data-size="1024" aria-pressed="false">1K<span>長辺 1024px</span></button>
+              </div>
+              <p class="out-size" id="out-size"></p>
+              <p class="note" id="no-upscale" hidden></p>
+            </fieldset>
+            <fieldset class="field">
+              <legend>形式</legend>
+              <div class="seg" id="format-seg">
+                <button type="button" class="seg-btn" data-format="image/jpeg" aria-pressed="true">JPEG</button>
+                <button type="button" class="seg-btn" data-format="image/png" aria-pressed="false">PNG</button>
+                <button type="button" class="seg-btn" data-format="image/webp" aria-pressed="false">WebP</button>
+              </div>
+              <p class="note" id="webp-note" hidden>このブラウザは WebP の書き出しに対応していません。</p>
+              <div class="field-sub" id="quality-field">
+                <label for="quality">JPEG の画質<output id="quality-out" for="quality">7</output></label>
+                <input type="range" id="quality" min="1" max="9" step="1" value="7">
+                <div class="range-ticks" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                <p class="note">数字が大きいほど高画質・大きいファイルになります（1〜9）。</p>
+              </div>
+            </fieldset>
+            <p class="note exif-note">書き出した画像に、撮影情報（EXIF）や位置情報（GPS）は入りません。ブラウザの中で描き直した画像を保存するため、元の写真の情報は引き継がれません。</p>
+
+            <div class="export-actions">
+              <button type="button" class="btn btn-primary" id="export" disabled>コラージュ画像を作成</button>
+              <p class="note" id="export-hint"></p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section class="results" id="results-section" hidden aria-labelledby="results-title">
+        <h2 id="results-title">作成した画像</h2>
+        <p class="note">ダウンロードできない場合は、画像を長押し（パソコンでは右クリック）して保存してください。</p>
+        <div class="results-list" id="results"></div>
+      </section>
+    </section>
+
+    <section class="about" aria-labelledby="about-title">
+      <h2 id="about-title">このアプリについて</h2>
+      <ul>
+        <li>写真の読み込みからレイアウト・書き出しまで、すべてこのブラウザの中で行います。写真をサーバーへ送る仕組みはありません（ページの設定で外部への通信を禁止しています）。</li>
+        <li>読み込んだ写真・レイアウト・設定はこのページを開いている間だけ保持し、どこにも保存しません。ページを離れると作業内容は残りません。</li>
+        <li>書き出した画像に、元の写真の撮影情報（EXIF）や位置情報（GPS）は入りません。</li>
+        <li>一度開くと、オフラインでも使えます。ログインやインストールは不要です。</li>
+      </ul>
+    </section>
+  </main>
+
+  <div class="drop-overlay" id="drop-overlay" hidden><p>ここにドロップして写真を追加</p></div>
+
+  <footer class="site-footer shell">
+    <span>作者：<a href="https://www.yokoichi.jp/" rel="author">Yuichi Yokota</a></span>
+    <a href="../">yokoichi / apps &amp; tools</a>
+  </footer>
+</body>
+</html>
