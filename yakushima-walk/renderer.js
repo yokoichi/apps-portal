@@ -1,0 +1,267 @@
+import {path,floor,heading,mix,band,smooth} from './trail.js'
+import {random,chunk,SPAN,STRIDE,landscape} from './world.js'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,finishFragment} from './shaders.js'
+
+function program(gl,vert,frag) {
+  const p=gl.createProgram()
+  for(const [type,source] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]){
+    const shader=gl.createShader(type)
+    gl.shaderSource(shader,source)
+    gl.compileShader(shader)
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))
+      throw new Error(gl.getShaderInfoLog(shader))
+    gl.attachShader(p,shader);gl.deleteShader(shader)
+  }
+  gl.linkProgram(p)
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p))
+  const u={}
+  for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){
+    const name=gl.getActiveUniform(p,i).name
+    u[name]=gl.getUniformLocation(p,name)
+  }
+  return {p,u}
+}
+
+function texels(n) {
+  // Seamless, octave-blended noise. All channels share a 1x1 tile.
+  const rgba=new Uint8Array(n*n*4),R=random(93931)
+  const sum=new Float32Array(n*n)
+  for(let cells=8;cells<=n;cells*=2){
+    const LUT=Float32Array.from({length:cells*cells},()=>R()-.5)
+    const mask=cells-1,weight=.96/(cells/8)**.53
+    for(let j=0;j<n;j++){
+      const y=j*cells/n,i=Math.floor(y),a=i*cells,b=((i+1)&mask)*cells
+      const t=smooth(0,1,y-i)
+      for(let x=0;x<n;x++){
+        const q=x*cells/n,l=Math.floor(q),r=(l+1)&mask
+        const k=j*n+x,f=smooth(0,1,q-l)
+        const value=mix(mix(LUT[a+l],LUT[a+r],f),mix(LUT[b+l],LUT[b+r],f),t)
+        sum[k]+=value*weight
+        if(cells===128)rgba[k*4+2]=(value+.5)*255
+      }
+    }
+  }
+  for(let i=0;i<n*n;i++){
+    rgba[i*4]=Math.min(255,Math.max(0,127+sum[i]*133))
+    rgba[i*4+1]=255*R();rgba[i*4+3]=255
+  }
+  return rgba
+}
+function plants() {
+  const c=document.createElement('canvas')
+  c.width=1024;c.height=512
+  const ctx=c.getContext('2d'),R=random(304)
+  ctx.fillStyle=ctx.strokeStyle='white'
+  ctx.lineCap='round'
+  function stroke(x,y,a,b,w) {
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(a,b);ctx.lineWidth=w;ctx.stroke()
+  }
+  function petal(x,y,a,b,w) {
+    const dx=a-x,dy=b-y
+    ctx.beginPath();ctx.moveTo(x,y)
+    ctx.quadraticCurveTo(x+dx*.54-w*dy,y+dy*.54+w*dx,a,b)
+    ctx.quadraticCurveTo(x+dx*.38+w*dy,y+dy*.38-w*dx,x,y)
+    ctx.fill()
+  }
+  stroke(256,0,256,497,4)
+  for(let j=0;j<25;j++){
+    for(let s of [-1,1]){
+      const y=33+j*17.8+(s+1)*3,k=(1-(j/27)**2)*(.8+.2*R())
+      const x=256+s*245*k
+      stroke(256,y,x,y+57*k,2)
+      for(let i=0;i<18;i++){
+        const t=i/18
+        petal(256+t*(x-256),y+t*57*k,256+(t+.10)*(x-256),
+          y+t*57*k+(i%2?11:-11)*(.55+k*.45),.33)
+      }
+      petal(256,y,256+s*73*k,y+11,.09)
+    }
+  }
+  petal(256,460,256,509,.19)
+  stroke(768,0,768,462,7)
+  for(let j=0;j<12;j++){
+    const y=18+33*j,s=j%2?1:-1,len=212*(1-.43*(j/12)**2)*(.7+R()*.3)
+    const x=768+len*s,b=y+105
+    stroke(768,y,x,b,3)
+    for(let i=0;i<14;i++){
+      const k=i/15,dx=768+len*k*s,dy=y+105*k,t=i%2?1:-1
+      const size=21+43*R()
+      petal(dx,dy,dx+s*size*(.58+t*.36),dy+size*(.48-t*.94),.27+.18*R())
+    }
+  }
+  petal(768,417,763,507,.25)
+  return c
+}
+
+export function createRenderer(canvas) {
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
+  if(!gl)throw Error('WebGL 2')
+  const sky=program(gl,skyVertex,skyFragment)
+  const terrain=program(gl,vertex(),fragment)
+  const depth=program(gl,vertex(true),depthFragment)
+  const finish=program(gl,skyVertex,finishFragment)
+  const phone=matchMedia('(pointer: coarse)').matches||innerWidth<700
+  const edge=phone?1024:2048
+  const maxArea=phone?960000:1980000
+  const T=gl.TEXTURE_2D
+  const texture=unit=>{
+    gl.activeTexture(gl.TEXTURE0+unit)
+    const t=gl.createTexture()
+    gl.bindTexture(T,t)
+    return t
+  }
+  texture(0)
+  gl.texImage2D(T,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,texels(512))
+  gl.generateMipmap(T)
+  texture(1)
+  gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,plants())
+  gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.generateMipmap(T)
+  texture(3)
+  const sign=document.createElement('canvas');sign.width=512;sign.height=256
+  const s=sign.getContext('2d')
+  s.fillStyle='white';s.textAlign='center';s.textBaseline='middle'
+  s.font='600 76px serif'
+  s.fillText('太 鼓 岩 →',256,66);s.fillText('← 白谷小屋',256,194)
+  gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sign)
+  gl.generateMipmap(T)
+  const shadow=texture(2)
+  gl.texImage2D(T,0,gl.DEPTH_COMPONENT24,edge,edge,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
+  gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(T,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
+  gl.texParameteri(T,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)
+  const target=gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER,target)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,T,shadow,0)
+  gl.drawBuffers([gl.NONE])
+  gl.readBuffer(gl.NONE)
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Depth texture')
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+
+  const scene=gl.createFramebuffer()
+  const colors=texture(4),distances=texture(5)
+  let prevW=0,prevH=0
+  function frame(w,h){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,scene)
+    if(prevW===w&&prevH===h)return
+    prevW=w;prevH=h
+    for(let n=0;n<2;n++){
+      const id=n?distances:colors
+      gl.activeTexture(gl.TEXTURE4+n);gl.bindTexture(T,id)
+      if(n)gl.texImage2D(T,0,gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
+      else gl.texImage2D(T,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+      gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,n?gl.NEAREST:gl.LINEAR)
+      gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,n?gl.NEAREST:gl.LINEAR)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,n?gl.DEPTH_ATTACHMENT:gl.COLOR_ATTACHMENT0,T,id,0)
+    }
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Scene buffer')
+  }
+
+  function upload({vertices,indices}) {
+    const vao=gl.createVertexArray(),v=gl.createBuffer(),e=gl.createBuffer()
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER,v)
+    gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
+    for(let i=0;i<3;i++){
+      gl.enableVertexAttribArray(i)
+      gl.vertexAttribPointer(i,i===2?4:3,gl.FLOAT,false,STRIDE*4,i*12)
+    }
+    return {vao,v,e,count:indices.length}
+  }
+  function paint(mesh) {
+    gl.bindVertexArray(mesh.vao)
+    gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0)
+  }
+  const cache=new Map()
+  let mountains=null,anchor=null,scale=1
+  function prepare(z){
+    const center=Math.floor(z/SPAN)
+    for(const [i,mesh] of cache)if(Math.abs(i-center)>2){
+      gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.e);cache.delete(i)
+    }
+    for(let i=center-2;i<=Math.min(23,center+2);i++)
+      if(!cache.has(i))cache.set(i,upload(chunk(i)))
+    if(z>504&&!mountains)mountains=upload(landscape())
+  }
+  function use({p,u},time) {
+    gl.useProgram(p)
+    if(u.grain)gl.uniform1i(u.grain,0)
+    if(u.foliage)gl.uniform1i(u.foliage,1)
+    if(u.shade)gl.uniform1i(u.shade,2)
+    if(u.time)gl.uniform1f(u.time,time)
+    if(u.lettering)gl.uniform1i(u.lettering,3)
+    if(u.anchor)gl.uniform3fv(u.anchor,anchor)
+  }
+  function shadows(z,time) {
+    const local=Math.round(z/6)*6
+    if(anchor&&anchor[2]===local)return
+    anchor=[path(local),floor(local)+3,local]
+    gl.bindFramebuffer(gl.FRAMEBUFFER,target)
+    gl.viewport(0,0,edge,edge)
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    use(depth,time)
+    gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.1,2)
+    for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paint(mesh)
+    gl.disable(gl.POLYGON_OFFSET_FILL)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+  }
+  function draw(view,time) {
+    const {z,offset,step,yaw,pitch}=view
+    prepare(z)
+    const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight)
+    const d=Math.min(devicePixelRatio,Math.sqrt(maxArea/(w*h)))*scale
+    const width=Math.max(1,Math.round(w*d)),height=Math.max(1,Math.round(h*d))
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+    gl.enable(gl.DEPTH_TEST)
+    shadows(z,time)
+    frame(width,height)
+    gl.viewport(0,0,width,height)
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    const opened=smooth(534,550,z),moss=band(246,282,365,405,z)
+    const a=heading(z)+yaw, incline=Math.atan2(floor(z+4)-floor(z),4)
+    const tilt=Math.max(-1.42,Math.min(1.42,pitch+mix(incline*.72-.107,-.178,opened)))
+    const [sa,ca,st,ct]=[Math.sin(a),Math.cos(a),Math.sin(tilt),Math.cos(tilt)]
+    const F=[sa*ct,st,ca*ct],R=[ca,0,-sa],U=[-sa*st,ct,-ca*st]
+    const eye=[path(z)+offset,floor(z)+1.56+step,z]
+    const focal=h>w?1.08:1.54
+    function viewUniforms(shader){
+      use(shader,time)
+      const u=shader.u
+      gl.uniform3fv(u.forward,F);gl.uniform3fv(u.rightDir,R);gl.uniform3fv(u.upDir,U)
+      gl.uniform2f(u.lens,focal*h/w,focal)
+      gl.uniform1f(u.openness,opened)
+    }
+    gl.bindVertexArray(null)
+    gl.disable(gl.DEPTH_TEST)
+    viewUniforms(sky)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    gl.enable(gl.DEPTH_TEST)
+    viewUniforms(terrain)
+    gl.uniform3fv(terrain.u.eye,eye)
+    gl.uniform1f(terrain.u.shadowStep,1/edge);gl.uniform1f(terrain.u.garden,moss)
+    const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
+    for(const i of sorted) {
+      const dz=i*SPAN+SPAN*.5-z
+      if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
+      paint(cache.get(i))
+    }
+    if(mountains&&z>523)paint(mountains)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.bindVertexArray(null)
+    gl.disable(gl.DEPTH_TEST)
+    viewUniforms(finish)
+    gl.uniform3fv(finish.u.eye,eye)
+    gl.uniform1i(finish.u.colorBuffer,4);gl.uniform1i(finish.u.zBuffer,5)
+    gl.uniform2f(finish.u.texel,1/width,1/height)
+    gl.uniform1f(finish.u.garden,moss)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+  }
+  return {draw,quality(factor){scale=factor}}
+}

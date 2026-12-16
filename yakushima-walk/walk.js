@@ -1,0 +1,261 @@
+import {STOPS, END, advance, clamp} from './trail.js'
+import {createRenderer} from './renderer.js'
+import {soundscape} from './sound.js'
+
+const $=selector=>document.querySelector(selector)
+const canvas=$('#scene'),pad=$('#pad'),body=document.body
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+const view={z:0,offset:0,yaw:0,pitch:0,step:0}
+const keys=new Set()
+const moves=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+let renderer,started=false,slides=false,automatic=false,stage=-1,look=null,stick=null
+let along=0,side=0,clock=0,last=0,prevDraw=-1,phase=0,activeUntil=0
+let sound=null,audible=false,photoUrl='',timer,quality=1,slowFrames=0,samples=0
+
+function announce(name,note=''){
+  clearTimeout(timer)
+  const message=$('#notice')
+  message.textContent=name
+  if(note){
+    const small=document.createElement('small')
+    small.textContent=note;message.append(small)
+  }
+  message.classList.add('active')
+  timer=setTimeout(()=>message.classList.remove('active'),3800)
+}
+function auto(on){
+  automatic=on&&!slides&&view.z<END
+  $('#auto').setAttribute('aria-pressed',String(automatic))
+  $('#auto span').textContent=view.z>=END?'最初へ':automatic?'止まる':'自動歩行'
+  $('#auto use').setAttribute('href',automatic?'#ic-pause':view.z>=END?'#ic-map':'#ic-play')
+}
+function stopStick() {
+  along=side=0;stick=null
+  $('#pad i').style.transform=''
+}
+function halt(){
+  stopStick();keys.clear();look=null;auto(false);view.step=0
+}
+function face(){
+  view.yaw=view.pitch=0
+  $('#compassNeedle').style.transform='rotate(0rad)'
+  activeUntil=performance.now()+320
+}
+function aim(x,y){
+  view.yaw=(view.yaw+x)%(2*Math.PI)
+  view.pitch=clamp(view.pitch+y,-1.36,1.36)
+  $('#compassNeedle').style.transform='rotate('+(-view.yaw)+'rad)'
+  activeUntil=performance.now()+350
+}
+function updateStage(force=false){
+  const i=STOPS.reduce((a,s,k)=>s.z<=view.z?k:a,0)
+  $('#travel').value=view.z
+  if(stage===i&&!force)return
+  stage=i
+  const stop=STOPS[i]
+  $('#route').dataset.stage=i
+  $('#route').setAttribute('aria-label',stop.name+'・ルートを開く')
+  $('#place').textContent=stop.name
+  Array.from($('#stops').children).forEach((b,j)=>b.setAttribute('aria-current',String(i===j)))
+  if(slides){
+    $('#still').alt=stop.name+'の3D風景'
+    $('#still').src='./views/'+i+'.jpg'
+    $('#previous').disabled=i===0
+    $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
+  }
+  if(view.z===END)auto(false)
+  else if($('#auto span').textContent==='最初へ')auto(false)
+  if(started&&(stage>0||force))announce(stop.name,stop.note)
+}
+function jump(i){
+  halt();face()
+  view.z=STOPS[i].z;view.offset=0
+  updateStage(true);prevDraw=-1
+}
+function showSlides() {
+  if(slides)return
+  slides=true;halt()
+  renderer=null
+  body.classList.add('slides')
+  canvas.hidden=true;$('#still').hidden=false;$('#fallback').hidden=false
+  $('#start span').textContent='静止画で巡る';$('#start').disabled=false
+  $('#helpTitle').textContent='静止画での散策'
+  $('#helpDialog p').textContent='「次へ」「前へ」で7地点を巡れます。地図から好きな地点へ移動できます。3Dで歩くにはWebGL 2対応のブラウザで開いてください。'
+  if(sound)sound.toggle(false)
+  updateStage(true)
+}
+function switchAuto(){
+  if(!started||slides)return
+  if(view.z===END){jump(0);return}
+  keys.clear();stopStick();auto(!automatic)
+}
+function openModal(id) {
+  halt()
+  $(id).showModal()
+}
+for(const [i,stop] of STOPS.entries()){
+  const b=document.createElement('button'),label=document.createElement('span')
+  const name=document.createElement('b'),note=document.createElement('small')
+  name.textContent=stop.name;note.textContent=stop.note
+  label.append(name,note);b.append(label)
+  b.addEventListener('click',()=>{
+    $('#routeDialog').close();jump(i)
+  })
+  $('#stops').append(b)
+}
+for(const dialog of document.querySelectorAll('dialog')){
+  dialog.querySelector('[data-close]').addEventListener('click',()=>dialog.close())
+  dialog.addEventListener('click',e=>{
+    const r=dialog.getBoundingClientRect()
+    if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close()
+  })
+  dialog.addEventListener('close',()=>{
+    last=0;prevDraw=-1
+    if(started&&!slides)canvas.focus({preventScroll:true})
+  })
+}
+$('#start').addEventListener('click',()=>{
+  started=true;body.classList.remove('cover')
+  if(!slides)canvas.focus({preventScroll:true})
+  setTimeout(()=>$('#hint').classList.add('faded'),6700)
+  last=0;prevDraw=-1
+})
+$('#previous').addEventListener('click',()=>jump(Math.max(0,stage-1)))
+$('#next').addEventListener('click',()=>jump((stage+1)%STOPS.length))
+$('#help').addEventListener('click',()=>openModal('#helpDialog'))
+$('#route').addEventListener('click',()=>openModal('#routeDialog'))
+$('#auto').addEventListener('click',switchAuto)
+$('#center').addEventListener('click',face)
+$('#audio').addEventListener('click',async()=>{
+  try {
+    sound??=soundscape()
+    const next=!audible
+    await sound.toggle(next);audible=next
+    $('#audio').setAttribute('aria-pressed',String(audible))
+    $('#audio use').setAttribute('href',audible?'#ic-volume':'#ic-muted')
+  }catch{
+    $('#audio').disabled=true;announce('自然音を再生できません')
+  }
+})
+$('#photo').addEventListener('click',()=>{
+  if(!renderer)return
+  halt()
+  renderer.quality(1);renderer.draw(view,clock)
+  renderer.quality(quality)
+  canvas.toBlob(blob=>{
+    if(!blob){announce('撮影できませんでした');return}
+    if(photoUrl)URL.revokeObjectURL(photoUrl)
+    photoUrl=URL.createObjectURL(blob)
+    $('#snapshot').src=photoUrl
+    $('#save').href=photoUrl
+    $('#save').download='屋久島-'+STOPS[stage].name+'-'+Date.now()+'.jpg'
+    openModal('#photoDialog')
+  },'image/jpeg',.95)
+})
+
+function canWalk(){return started&&!slides&&!document.querySelector('dialog[open]')}
+window.addEventListener('keydown',e=>{
+  if(!canWalk()||e.metaKey||e.altKey||e.ctrlKey)return
+  if(e.code==='Space'&&!e.target.closest('button')){
+    e.preventDefault();if(!e.repeat)switchAuto()
+  }else if(moves.includes(e.code)){
+    e.preventDefault()
+    if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)&&automatic)auto(false)
+    keys.add(e.code)
+  }else if(e.code==='Escape')halt()
+  else if(e.code==='KeyR')face()
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('blur',halt)
+document.addEventListener('visibilitychange',()=>{
+  halt();last=0
+  if(audible)sound.toggle(!document.hidden)
+})
+canvas.addEventListener('pointerdown',e=>{
+  if(!canWalk()||look||e.button!==0)return
+  canvas.setPointerCapture(e.pointerId)
+  canvas.focus({preventScroll:true})
+  look={id:e.pointerId,x:e.clientX,y:e.clientY}
+})
+canvas.addEventListener('pointermove',e=>{
+  if(!look||e.pointerId!==look.id)return
+  const scale=Math.min(.008,3.28/Math.min(innerWidth,innerHeight))
+  aim((look.x-e.clientX)*scale,(e.clientY-look.y)*scale)
+  look.x=e.clientX;look.y=e.clientY
+})
+pad.addEventListener('pointerdown',e=>{
+  if(!canWalk()||stick!==null)return
+  auto(false)
+  pad.setPointerCapture(e.pointerId)
+  stick=e.pointerId
+  steer(e)
+})
+function steer(e){
+  if(stick!==e.pointerId)return
+  const b=pad.getBoundingClientRect(),r=b.width*.32
+  const dx=(e.clientX-b.left-b.width*.5)/r,dy=(e.clientY-b.top-b.height*.5)/r
+  const f=Math.max(1,Math.hypot(dx,dy))
+  side=Math.abs(dx/f)<.14?0:dx/f
+  along=Math.abs(dy/f)<.1?0:-dy/f
+  $('#pad i').style.transform='translate('+side*r+'px,'+(-along*r)+'px)'
+}
+pad.addEventListener('pointermove',steer)
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  pad.addEventListener(type,e=>{if(stick===e.pointerId)stopStick()})
+  canvas.addEventListener(type,e=>{if(e.pointerId===look?.id)look=null})
+}
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showSlides()})
+window.addEventListener('resize',()=>{prevDraw=-1;activeUntil=performance.now()+400})
+
+function frame(now) {
+  if(slides)return
+  if(document.hidden||document.querySelector('dialog[open]')){
+    last=0;requestAnimationFrame(frame);return
+  }
+  const dt=last?Math.min((now-last)/1000,.25):0
+  last=now;clock+=dt
+  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
+  const direction=automatic?1:clamp(along+axis('KeyW','KeyS')+axis('ArrowUp','ArrowDown'),-1,1)
+  const across=clamp(side+axis('KeyD','KeyA'),-1,1)
+  const turn=axis('ArrowRight','ArrowLeft')
+  if(turn)aim(dt*turn*1.64,0)
+  const walking=started&&!!(direction||across)
+  const moving=walking||turn||look||now<activeUntil
+  if(walking){
+    const z=view.z,offset=view.offset
+    advance(view,dt,direction,across)
+    const distance=Math.hypot(view.z-z,view.offset-offset)
+    phase+=distance*3.86
+    if(!reduced)view.step=Math.sin(phase*2)*.024
+    if(audible)sound.update(view.z,view.yaw,distance)
+    updateStage()
+  }else{
+    view.step*=.76
+    if(audible)sound.update(view.z,view.yaw,0)
+  }
+  if(moving&&dt>0&&dt<.245){
+    samples++
+    if(dt>.043)slowFrames++
+    if(samples>=55){
+      if(slowFrames>18&&quality>.59)quality=Math.max(.58,quality*.81)
+      else if(slowFrames<2&&quality<1)quality=Math.min(1,quality+.06)
+      renderer.quality(quality);samples=slowFrames=0
+    }
+  }
+  const interval=moving?0:reduced?1000:view.z<132?58:121
+  if(prevDraw<0||now-prevDraw>=interval){
+    try { renderer.draw(view,clock);prevDraw=now }
+    catch(error){console.warn(error);showSlides();return}
+  }
+  requestAnimationFrame(frame)
+}
+
+try{
+  renderer=createRenderer(canvas)
+  updateStage();face()
+  renderer.draw(view,0)
+  $('#start span').textContent='歩きはじめる';$('#start').disabled=false
+  requestAnimationFrame(frame)
+}catch(error){
+  console.warn(error);showSlides()
+}
