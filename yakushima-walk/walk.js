@@ -1,5 +1,5 @@
 import {STOPS, END, advance, clamp, floor} from './trail.js?v=5'
-import {createRenderer} from './renderer.js?v=4'
+import {createRenderer} from './renderer.js?v=6'
 import {soundscape} from './sound.js?v=5'
 
 const $=selector=>document.querySelector(selector)
@@ -62,7 +62,7 @@ function updateStage(force=false){
   profileStops.forEach((dot,j)=>dot.classList.toggle('current',i===j))
   if(slides){
     $('#still').alt=stop.name+'の3D風景'
-    $('#still').src='./views/'+i+'.jpg?v=4'
+    $('#still').src='./views/'+i+'.jpg?v=6'
     $('#previous').disabled=i===0
     $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
   }

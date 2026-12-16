@@ -1,0 +1,17 @@
+白谷雲水峡 3D FIELD WALK — マテリアルの出典
+
+岩・土・樹皮・木材の一部に、以下のPoly HavenのCC0素材を色調整・縮小して使用しています。現地で撮影・測量したデータではありません。水・苔・枝葉・道・地形などの3D形状は本作独自の再構成です。
+
+Rock Pitted Mossy — https://polyhaven.com/a/rock_pitted_mossy
+Mossy Rock — https://polyhaven.com/a/mossy_rock
+Chinese Cedar Bark — https://polyhaven.com/a/chinese_cedar_bark
+Forest Floor — https://polyhaven.com/a/forest_floor
+Forest Ground 01 — https://polyhaven.com/a/forrest_ground_01
+Moss Wood — https://polyhaven.com/a/moss_wood
+
+CC0の詳細: https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+
+環境光・水面の反射に使った素材（画面背景には使用していません）
+Greg Zaal, Mossy Forest HDRI — https://polyhaven.com/a/mossy_forest （CC0）

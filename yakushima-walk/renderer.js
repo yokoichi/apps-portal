@@ -1,6 +1,7 @@
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=4'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN} from './world.js?v=4'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,finishFragment} from './shaders.js?v=4'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=6'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,finishFragment} from './shaders.js?v=6'
+import {loadMaterials} from './materials.js?v=6'
 
 function program(gl,vert,frag) {
   const p=gl.createProgram()
@@ -139,6 +140,17 @@ export function createRenderer(canvas) {
   const phone=matchMedia('(pointer: coarse)').matches||innerWidth<700
   const edge=phone?1024:2048
   const maxArea=phone?960000:1980000
+  let developed=Infinity,lit=Infinity
+  const loaded=loadMaterials(gl,phone)
+  const surfaces=loaded.surfaces.then(ok=>{
+    if(ok)developed=performance.now()
+    return ok
+  })
+  const env=loaded.probe.then(ok=>{
+    if(ok)lit=performance.now()
+    return ok
+  })
+  const ready=Promise.all([surfaces,env]).then(args=>args.every(Boolean))
   const T=gl.TEXTURE_2D
   const texture=unit=>{
     gl.activeTexture(gl.TEXTURE0+unit)
@@ -199,27 +211,43 @@ export function createRenderer(canvas) {
   }
 
   function upload({vertices,indices}) {
+    const {ordered,opaque}=packLayers(vertices,indices)
     const vao=gl.createVertexArray(),v=gl.createBuffer(),e=gl.createBuffer()
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER,v)
     gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e)
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW)
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ordered,gl.STATIC_DRAW)
     for(let i=0;i<3;i++){
       gl.enableVertexAttribArray(i)
       gl.vertexAttribPointer(i,i===2?4:3,gl.FLOAT,false,STRIDE*4,i*12)
     }
-    return {vao,v,e,count:indices.length}
+    return {vao,v,e,opaque,water:indices.length-opaque}
   }
-  function paint(mesh) {
+  function paint(mesh,water=false) {
+    const length=water?mesh.water:mesh.opaque
+    if(!length)return
     gl.bindVertexArray(mesh.vao)
-    gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0)
+    gl.drawElements(gl.TRIANGLES,length,gl.UNSIGNED_INT,water?mesh.opaque*4:0)
   }
   const cache=new Map(),detail=new Map()
   let mountains=null,anchor=null,scale=1,lowest=null
+  let horizonWorker=null,horizonData=null,requestedHorizon=false
   function dispose(mesh){
     if(!mesh)return
     gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.e)
+  }
+  function prefetchHorizon(){
+    if(requestedHorizon||typeof Worker!=='function')return
+    requestedHorizon=true
+    try{
+      const worker=new Worker(new URL('./horizon-worker.js?v=6',import.meta.url),{type:'module'})
+      horizonWorker=worker
+      const finish=()=>{worker.terminate();if(horizonWorker===worker)horizonWorker=null}
+      worker.onmessage=e=>{if(!mountains)horizonData=e.data;finish()}
+      worker.onerror=finish
+      worker.onmessageerror=finish
+    }catch{/* Older browsers can still build it directly when required. */}
   }
   function prepare(z,low){
     const center=Math.floor(z/SPAN)
@@ -228,7 +256,12 @@ export function createRenderer(canvas) {
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)
       if(!cache.has(i))cache.set(i,upload(chunk(i)))
-    if(z>504&&!mountains)mountains=upload(landscape())
+    if(z>465&&z<=523&&!mountains)prefetchHorizon()
+    if(z>523&&!mountains){
+      if(horizonWorker){horizonWorker.terminate();horizonWorker=null}
+      mountains=upload(horizonData||landscape())
+      horizonData=null
+    }
     if(low!==lowest){
       for(const mesh of detail.values())dispose(mesh)
       detail.clear();lowest=low
@@ -249,6 +282,9 @@ export function createRenderer(canvas) {
     if(u.shade)gl.uniform1i(u.shade,2)
     if(u.time)gl.uniform1f(u.time,time)
     if(u.lettering)gl.uniform1i(u.lettering,3)
+    if(u.surfaceColor)gl.uniform1i(u.surfaceColor,6)
+    if(u.surfaceRelief)gl.uniform1i(u.surfaceRelief,7)
+    if(u.probeMap)gl.uniform1i(u.probeMap,8)
     if(u.anchor)gl.uniform3fv(u.anchor,anchor)
   }
   function shadows(z,time) {
@@ -261,6 +297,7 @@ export function createRenderer(canvas) {
     use(depth,time)
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.1,2)
     for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paint(mesh)
+    for(const [i,mesh] of detail)if(mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17))paint(mesh)
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
@@ -300,11 +337,17 @@ export function createRenderer(canvas) {
     gl.uniform3fv(terrain.u.eye,eye)
     gl.uniform1f(terrain.u.shadowStep,1/edge);gl.uniform1f(terrain.u.garden,moss)
     gl.uniform2f(terrain.u.detailFade,low?7:11,low?10:20)
+    gl.uniform1f(terrain.u.materialMix,smooth(0,410,performance.now()-developed))
+    gl.uniform1f(terrain.u.fineTier,low?0:1)
+    gl.uniform1f(terrain.u.probeMix,smooth(0,410,performance.now()-lit))
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
+    const water=[]
     for(const i of sorted) {
       const dz=i*SPAN+SPAN*.5-z
       if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
-      paint(cache.get(i))
+      const m=cache.get(i)
+      paint(m)
+      if(m.water)water.push(m)
     }
     const nearest=[...detail.keys()].sort((x,y)=>Math.abs(DETAIL_SPAN*(x+.5)-z)-Math.abs(DETAIL_SPAN*(y+.5)-z))
     for(const i of nearest){
@@ -314,6 +357,14 @@ export function createRenderer(canvas) {
       if(near)paint(near)
     }
     if(mountains&&z>523)paint(mountains)
+    if(water.length){
+      gl.enable(gl.BLEND)
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+      gl.depthMask(false)
+      for(let i=water.length-1;i>=0;i--)paint(water[i],true)
+      gl.depthMask(true)
+      gl.disable(gl.BLEND)
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     gl.bindVertexArray(null)
     gl.disable(gl.DEPTH_TEST)
@@ -325,5 +376,5 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,quality(factor){scale=factor}}
+  return {draw,ready,quality(factor){scale=factor}}
 }
