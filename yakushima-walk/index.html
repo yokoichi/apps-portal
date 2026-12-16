@@ -17,7 +17,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./walk.css?v=5">
-  <script type="module" src="./walk.js?v=6"></script>
+  <script type="module" src="./walk.js?v=7"></script>
 </head>
 <body class="cover">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -66,8 +66,8 @@
     <div id="notice" role="status"></div>
     <div id="hud">
       <div id="hint">
-        <span class="desktop"><kbd>W A S D</kbd> 移動　 ドラッグで見回す　 <kbd>空白</kbd> 自動歩行</span>
-        <span class="touch">左のスティックで移動　画面をなぞって見回す</span>
+        <span class="desktop"><kbd>W A S D</kbd>／矢印キーで移動　 ドラッグで見回す　 <kbd>空白</kbd> 自動歩行</span>
+        <span class="touch">左のスティックで見ている方向に移動　画面をなぞって見回す</span>
       </div>
       <div id="pad" role="group" aria-label="移動スティック"><i></i></div>
       <div id="walkControls" role="group" aria-label="自動歩行">
@@ -97,8 +97,8 @@
   <dialog id="helpDialog" aria-labelledby="helpTitle">
     <div class="dialogTop"><h2 id="helpTitle">歩き方</h2><button class="circle" aria-label="閉じる" data-close><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
     <dl>
-      <dt>スマートフォン</dt><dd>左下のスティックで道に沿って移動。もう片方の指で画面をなぞると、歩きながら見回せます。</dd>
-      <dt>パソコン</dt><dd>W・S で前後、A・D で左右に移動。ドラッグで視線を動かします。矢印の上下で前後、左右で見回せます。</dd>
+      <dt>スマートフォン</dt><dd>左下のスティックで、画面に向かって前後左右に移動します。もう片方の指で画面をなぞると、歩きながら見回せます。</dd>
+      <dt>パソコン</dt><dd>W・A・S・D または矢印キーで、見ている向きに合わせて前後左右に移動します。ドラッグ、または Q・E で見回せます。</dd>
       <dt>自動歩行</dt><dd>「自動歩行」かスペースキーで開始・停止。「1×」を押すと2倍、4倍、等速の順で切り替わります。太鼓岩で自動的に止まります。矢印のボタンで正面を向けます。</dd>
       <dt>自然音</dt><dd>スピーカーで再生・停止。その隣の調整ボタンで音量を変えられます。音量を変えるだけでは再生しません。</dd>
       <dt>立ち止まって撮影</dt><dd>カメラボタンで、操作表示を含まない景色を保存できます。左上の地図から好きな地点へ移動できます。</dd>
@@ -110,6 +110,7 @@
       <a href="https://y-rekumori.com/shiratani/" target="_blank" rel="noopener noreferrer">最新の通行情報 ↗</a>
       <a href="https://yamap.com/model-courses/26038" target="_blank" rel="noopener noreferrer">YAMAP モデルコース ↗</a>
       <a href="https://yamap.com/activities/32404559" target="_blank" rel="noopener noreferrer">YAMAP 登山記録 ↗</a>
+      <a href="https://www.boredpanda.com/forest-photography-shiratani-unsuikyo-yuichi-yokota/" target="_blank" rel="noopener noreferrer">横田裕市の白谷雲水峡の写真 ↗</a>
       <a href="./sound/sources.txt" target="_blank" rel="noopener">環境音の出典</a>
       <a href="./materials/credits.txt" target="_blank" rel="noopener">質感素材の出典</a>
       <a href="../">アプリ一覧</a>

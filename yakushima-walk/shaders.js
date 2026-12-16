@@ -1,5 +1,6 @@
 // Sky, opaque surfaces and a cached directional depth map. Render in
 // scene-linear light, then compress highlights for ordinary sRGB screens.
+import {SCRAMBLE_START,SCRAMBLE_END} from './trail.js?v=7'
 const camera = `
 uniform vec3 eye, forward, rightDir, upDir;
 uniform vec2 lens;
@@ -238,12 +239,14 @@ void main(){
   vec3 dpdx=dFdx(p),dpdy=dFdy(p);
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec3 original=N;
-  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31){
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35){
     bool trunk=kind==2||kind==14||kind==31;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
     bool summit=kind==10||kind==23||trail&&p.z>545.&&shoulder<.47;
-    float wear=trail?1.-smoothstep(.72,1.53,abs(uv.x)+.51*(tile.r-.5)+.86*(coarse-.5)):0.;
+    float rise=trail?smoothstep(${SCRAMBLE_START}.0,443.,p.z)*(1.-smoothstep(538.,${SCRAMBLE_END}.0,p.z)):0.;
+    float wear=trail?1.-smoothstep(mix(.72,.40,rise),mix(1.53,.94,rise),
+      abs(uv.x)+(.51-.10*rise)*(tile.r-.5)+.86*(coarse-.5)):0.;
     if(trail&&p.z>212.&&p.z<225.&&uv.x>0.){
       float spur=smoothstep(212.,215.,p.z)*(1.-smoothstep(222.,225.,p.z));
       wear=max(wear,spur*(1.-smoothstep(.24,.69,abs(uv.x-(p.z-213.)*.78))));
@@ -263,7 +266,7 @@ void main(){
       moss=smoothstep(.621,.76,.71*coarse+.29*tile.r+.30*N.y+root+.10*garden);
       if(kind==31)moss*=.48+.29*smoothstep(.43,.68,tile.r);
       gloss=.15-.09*moss;
-      wetness=.19*(1.-moss);
+      wetness=(kind==31?.31:.19)*(1.-moss);
       N=normalize(N+vec3((split-.5)*.43,(coarse-.5)*.08,(ageRidges-.5)*.46));
     }else if(summit){
       layer=0.;scan=.72;scale=.84;
@@ -282,13 +285,20 @@ void main(){
       gloss=.14+.21*mica;
     }else{
       vec3 granite=mix(vec3(.095,.106,.11),vec3(.5,.498,.463),smoothstep(.14,.88,breakup));
-      layer=(kind==26||kind==20||kind==8||kind==30)?0.:1.;
+      layer=(kind==26||kind==20||kind==8||kind==30||kind==35)?0.:1.;
       scan=kind==26?.82:kind==8?.67:.79;scale=kind==8?.99:kind==30?1.87:.56;
       if(kind==26||kind==30)granite=mix(vec3(.131,.171,.175),vec3(.71,.675,.594),smoothstep(.09,.83,breakup));
+      if(kind==35)granite=mix(vec3(.171,.153,.125),vec3(.62,.551,.447),smoothstep(.16,.87,breakup));
       if(trail){
         vec3 soil=mix(vec3(.128,.084,.06),vec3(.57,.405,.265),smoothstep(.18,.83,breakup));
         base=mix(granite*.84,soil,.72);
         layer=(wear>.3)?3.:4.;scan=wear>.3?.85:.76;scale=wear>.3?.83:.68;
+        if(rise>.0){
+          float erosion=.48*n(vec2(p.x*.42,p.z*.16)+fine.g*.059)+.35*fine.r+.17*coarse;
+          float rut=(.73+.46*smoothstep(.24,.75,erosion))*rise*wear;
+          base=mix(base,vec3(.39,.29,.183)*(.63+.69*erosion),rut*.79);
+          scan*=1.-.24*rise*wear;
+        }
       }else base=granite;
       float cover=.39*tile.r+.37*coarse+.24*fine.r+.17*N.y+.055*garden;
       if(kind==8)cover-=.22;
@@ -452,7 +462,7 @@ void main(){
       vec3 x=(dpdx*dy.y-dpdy*dx.y)*handed,y=(dpdy*dx.x-dpdx*dy.x)*handed;
       x*=inversesqrt(max(1e-12,dot(x,x)));
       y*=inversesqrt(max(1e-12,dot(y,y)));
-      mat=Surface(tint*(kind==31?.88:1.),x*(.5-relief.r)+y*(relief.g-.5),relief.b);
+      mat=Surface(tint*(kind==31?.79:1.),x*(.5-relief.r)+y*(relief.g-.5),relief.b);
     }else mat=sampledSurface(p*scale,weights,dpdx*scale,dpdy*scale,layer);
     vec3 tint=mat.tint;
     if(kind==10||kind==23||(kind==0&&p.z>545.&&layer<.5)){
@@ -460,6 +470,7 @@ void main(){
       tint=mix(tint*.84,vec3(value*.76+.16)*vec3(1.04,1.011,.965),.86);
     }else if(layer<1.5){
       tint*=1.-wetness*.34;
+      if(kind==35)tint=mix(tint,vec3(.343,.283,.202),.31);
       if(kind==8)tint*=.72+.21*coarse+.04*step(p.z,149.);
     }else if(layer>2.5&&layer<4.5){
       tint*=1.-wetness*.22;

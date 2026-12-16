@@ -1,5 +1,5 @@
-import {STOPS, END, advance, clamp, floor} from './trail.js?v=5'
-import {createRenderer} from './renderer.js?v=6'
+import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
+import {createRenderer} from './renderer.js?v=7'
 import {soundscape} from './sound.js?v=5'
 
 const $=selector=>document.querySelector(selector)
@@ -62,7 +62,7 @@ function updateStage(force=false){
   profileStops.forEach((dot,j)=>dot.classList.toggle('current',i===j))
   if(slides){
     $('#still').alt=stop.name+'の3D風景'
-    $('#still').src='./views/'+i+'.jpg?v=6'
+    $('#still').src='./views/'+i+'.jpg?v='+([1,8,9].includes(i)?7:6)
     $('#previous').disabled=i===0
     $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
   }
@@ -239,8 +239,10 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();if(!e.repeat)switchAuto()
   }else if(moves.includes(e.code)){
     e.preventDefault()
-    if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)&&automatic)auto(false)
+    if(automatic)auto(false)
     keys.add(e.code)
+  }else if(e.code==='KeyQ'||e.code==='KeyE'){
+    e.preventDefault();keys.add(e.code)
   }else if(e.code==='Escape')halt()
   else if(e.code==='KeyR')face()
 })
@@ -296,16 +298,18 @@ function frame(now) {
   last=now;clock+=dt
   const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
   const direction=automatic?1:clamp(along+axis('KeyW','KeyS')+axis('ArrowUp','ArrowDown'),-1,1)
-  const across=clamp(side+axis('KeyD','KeyA'),-1,1)
-  const turn=axis('ArrowRight','ArrowLeft')
+  const across=automatic?0:clamp(side+axis('KeyD','KeyA')+axis('ArrowRight','ArrowLeft'),-1,1)
+  const turn=axis('KeyE','KeyQ')
   if(turn)aim(dt*turn*1.64,0)
   const walking=started&&!!(direction||across)
   const moving=walking||turn||look||now<activeUntil
   if(walking){
     const z=view.z,offset=view.offset
     const rate=automatic?paces[pace]:1
-    advance(view,dt,direction,across,rate)
-    const distance=Math.hypot((view.z-z)/rate,view.offset-offset)
+    if(automatic)advance(view,dt,1,0,rate)
+    else advanceManual(view,dt,direction,across)
+    const lateral=automatic?view.offset-offset:path(view.z)+view.offset-path(z)-offset
+    const distance=Math.hypot((view.z-z)/rate,lateral)
     phase+=distance*3.86
     if(!reduced)view.step=Math.sin(phase*2)*.024
     if(audible)sound.update(view.z,view.yaw,distance)

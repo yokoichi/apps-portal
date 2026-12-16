@@ -1,6 +1,6 @@
 // A seeded strip of forest at a time. Each mesh stores P.xyz, N.xyz,
 // material, baked light, u, v; the GPU shades them in a single draw.
-import {END, path, floor, limit, clamp, mix, band, smooth} from './trail.js?v=4'
+import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, mix, band, smooth} from './trail.js?v=7'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27
 // Submission order matters only for the partially transparent water layer.
@@ -21,7 +21,7 @@ const {sin, cos, abs, pow, max, min, hypot, PI} = Math
 const TAU = 2*PI
 const SOIL=0, ROCK=1, BARK=2, WOOD=3, WATER=4, FERN=5, LEAF=6, CABLE=7,
   STEP=8, RIDGE=9, GRANITE=10, ROOF=11, WALL=12, BUSH=13, LOG=14, WINDOW=15, SIGN=16, LITTER=17,
-  MOSS=18, FROND=19, PEBBLE=20, DRY_LEAF=21, FIXING=22, TALUS=23, FALL=24, NEEDLE=25, WET_STONE=26, FOAM=27, FIBRE=28, BOARD=29, BED=30, ROOT=31, SPLINTER=32, CROWN=33, ANBO=34
+  MOSS=18, FROND=19, PEBBLE=20, DRY_LEAF=21, FIXING=22, TALUS=23, FALL=24, NEEDLE=25, WET_STONE=26, FOAM=27, FIBRE=28, BOARD=29, BED=30, ROOT=31, SPLINTER=32, CROWN=33, ANBO=34, SCREE=35
 const up=[0,1,0], across=[1,0,0]
 export function random(seed) {
   return () => {
@@ -237,6 +237,13 @@ function surface(d,z) {
   const flat=band(208,215,234,241,z)*smooth(0,1,d)+band(396,410,424,432,z)
   const trail=.048*sin(d*4.9+z*2.71)+.033*cos(d*11-z*3.9)-.02
   let y=h+trail+bank*(1-clamp(flat,0,1))
+  if(z>SCRAMBLE_START&&z<SCRAMBLE_END){
+    const edge=smooth(.39,1.79,D),climb=scramble(z)
+    const hollow=.12*sin(d*4.4+.27*z)*sin(z*.97-.61*d)
+    const rill=(.047*sin(z*3.3+d*4.8)+.032*cos(z*1.73-d*9.4))*(1-edge)
+    const bankRise=(d>0?.47:-.29)*edge*min(D,4.22)
+    y+=climb*(hollow*edge+rill+bankRise*(.54+.46*sin(z*.172+d*.36)))
+  }
   if(z<135){
     const r=stream(z)
     const gorge=1-smooth(r.width-.3,r.width+2.2,abs(d-r.x))
@@ -346,6 +353,24 @@ function waterways(m,base){
         a,a*.73,1.14*a,WET_STONE,.86+.27*R(),9)
     }
   }
+  if(here(32)){
+    // Moss cushions on emerged rocks divide the current into shorter,
+    // quieter streaks. This is a landscape motif, not a mapped outcrop.
+    const mossR=random(182793)
+    for(const [z,d,size] of [[29.8,.75,1.04],[31.83,-.86,.83],[32.9,1.33,.62],[34.42,.34,.98],[36.4,-.56,1.18]]){
+      const r=stream(z),x=path(z)+r.x+d,p=[x,r.h-size*.28,z]
+      m.rock(p,size,size*.65,size*.87,ROCK,.70+.14*mossR(),11,1.25)
+      for(let n=0;n<5;n++){
+        const a=mossR()*TAU,q=.23+.30*mossR(),w=.19+.19*mossR()
+        const f=[x+size*q*cos(a),r.h+size*(.19+.04*mossR()),z+size*q*sin(a)]
+        m.rock(f,size*w,size*w*.55,size*w*.9,MOSS,.70+.24*mossR(),8,.66)
+      }
+      wake(m,p,size,1379+Math.round(z*646),[.034,-.999],(u,k)=>{
+        const s=stream(k),e=u-path(k)-s.x
+        return s.h+.034*sin(e*3.1+k*4.35)+.03*cos(k*3-e*6)
+      })
+    }
+  }
   if(base<110){
     // Soft arch-shaped turbulence wraps around stones, not across the whole river.
     for(let i=0;i<9;i++){
@@ -421,6 +446,17 @@ function fern(m,p,size,kind=FERN) {
     m.spray(p,a,k,k*(kind===FERN?.64:.96),k*(.07+.87*r()),kind,shade*(.78+.4*r()),k*(.2+r()*.19))
   }
 }
+function branchCrossesClimb(a,b,r){
+  if(max(a[2],b[2])<SCRAMBLE_START||min(a[2],b[2])>SCRAMBLE_END)return false
+  const n=max(2,Math.ceil(hypot(...sub(b,a))/.21))
+  for(let j=0;j<=n;j++){
+    const t=j/n,z=mix(a[2],b[2],t)
+    if(z<SCRAMBLE_START||z>SCRAMBLE_END)continue
+    const d=abs(mix(a[0],b[0],t)-path(z)),h=mix(a[1],b[1],t)-floor(z)
+    if(d<limit(z)+r+.18&&h>.76-r&&h<2.10+r)return true
+  }
+  return false
+}
 function cedar(m,p,radius,height,near) {
   const R=m.R
   const twist=TAU*R(),lean=(R()-.5)*height*.15,extra=(R()-.5)*height*.1
@@ -460,15 +496,24 @@ function cedar(m,p,radius,height,near) {
     const elbow=ring(start,a+.2,len*.39,len*(R()-.25)*.65)
     const tip=ring(elbow,a,len*.61,len*(R()-.46)*.56)
     const thick=radius*(.16+.26*R())
+    const routeClear=()=>!branchCrossesClimb(start,elbow,thick)&&!branchCrossesClimb(elbow,tip,thick*.64)
+    // Keep mossy lateral branches, but arch any low bough that would put
+    // the walker inside solid wood now that the terrain climbs more steeply.
+    if(!routeClear()){
+      elbow[1]+=1.26;tip[1]+=1.63
+      if(!routeClear())continue
+    }
     if(near||i<2)m.tube([start,elbow,tip],[thick,thick*.6,.027],LOG,5,bright*.88)
     for(let j=0;j<(near?6:4);j++){
       const v=a+(j%2?1:-1)*(.6+R()*.9)
       const from=j<2?elbow:tip
-      const k=.91+R()*2.18
-      m.spray(from,v,k,k*1.12,(R()-.43)*k*1.24,j%3===0?NEEDLE:LEAF,(.76+.72*R())*(i<2?.9:1))
+      const k=.91+R()*2.18,rise=(R()-.43)*k*1.24,tint=(.76+.72*R())*(i<2?.9:1)
+      if(branchCrossesClimb(from,ring(from,v,k,rise),k*.19))continue
+      m.spray(from,v,k,k*1.12,rise,j%3===0?NEEDLE:LEAF,tint)
       if(near&&j<4){
         const q=ring(from,v,k*.65,-.15)
-        m.spray(q,v-.88,k*.56,k*.63,.3*k,NEEDLE,1.18)
+        if(!branchCrossesClimb(q,ring(q,v-.88,k*.56,.3*k),k*.16))
+          m.spray(q,v-.88,k*.56,k*.63,.3*k,NEEDLE,1.18)
       }
     }
   }
@@ -518,7 +563,7 @@ function forest(m,base) {
     if(i<106 && room(d,z,-.36))fern(m,point,(.29+R()*.68)*(z>280&&z<384?1.3:1),R()>.68?BUSH:FERN)
     if(i<62&&z<540&&!wetBank(d,z,.06)){
       const q=sign*(.75+.55*R())
-      if(z>18&&(z<56||z>89))m.rock([path(z)+q,surface(q,z)-.02,z],.08+.1*R(),.055+.09*R(),.16,STEP,.83+R()*.25,5)
+      if(z>18&&(z<56||z>89))m.rock([path(z)+q,surface(q,z)-.02,z],.08+.1*R(),.055+.09*R(),.16,z<SCRAMBLE_START?STEP:SCREE,.83+R()*.25,5)
     }
   }
   for(let i=0;i<97;i++){
@@ -602,12 +647,12 @@ function footway(m,base) {
           }
         }
       }
-    } else if(s%2===0&&z>17&&z<546){
+    } else if(s%2===0&&z>17&&z<SCRAMBLE_START){
       const rise=floor(z+.3)-floor(z-.3)
       if((z<130||z>137.2)&&(rise>.082||R()<.23)){
         const d=R()*.84-.42
         const k=.26+R()*.15
-        if((z>143&&z<409||z>430)&&R()<.13){
+        if(z>143&&z<409&&R()<.13){
           const s=R()<.5?1:-1
           const fork=(d,lift,dz)=>[path(z+dz)+d,surface(d,z+dz)+lift,z+dz]
           const start=fork(s*1.59,-.113,-.46),curve=fork(s*.73,-.065,-.09)
@@ -626,6 +671,55 @@ function footway(m,base) {
         }
       }
     }
+  }
+}
+
+// Exposures occur in pockets where rain has washed out the soil. Avoid
+// evenly spaced crosswise slabs, and bury any obstacle across the tread.
+function roughClimb(m,base){
+  if(base+SPAN<=SCRAMBLE_START||base>=SCRAMBLE_END)return
+  const R=random(249013+base*5561),z0=max(base,SCRAMBLE_START),zn=min(base+SPAN,SCRAMBLE_END)
+  const at=(d,z,y=0)=>[path(z)+d,surface(d,z)+y,z]
+  for(let z=z0+.32+R()*.43;z<zn;z+=.29+R()**.78*.91){
+    const fade=scramble(z),s=R()>.5?1:-1
+    const eroded=.56+.28*sin(z*.625+s*.7)+.16*cos(z*1.848)
+    const d=s*(.21+.95*R()**.83)
+    if(R()>.16||eroded>.59){
+      const cluster=1+Math.floor(R()*4*(.53+eroded))
+      for(let j=0;j<cluster;j++){
+        const zz=z+(R()-.5)*.42,dd=d+(R()-.5)*.69
+        const size=.059+.32*R()**1.78,h=size*(.29+.47*R())
+        m.rock(at(dd,zz,-h*(.56+.13*R())),size,h,size*(.48+.82*R()),SCREE,
+          .62+.34*R(),size>.18?9:6)
+      }
+    }
+    if(fade>.2&&eroded>.57&&R()<.34&&abs(d)>.54){
+      const slab=.30+R()*.38,h=slab*(.43+.57*R())
+      const dz=z+(R()-.5)*.44,side=s*(.72+R()*.7)
+      m.rock(at(side,dz,-h*.72),slab,h,slab*(.76+R()*.72),SCREE,.82+.18*R(),11,R()*.49)
+    }
+    if(fade>.08&&R()<.28){
+      const lead=at(s*(1.21+R()*.52),z+.29,-.16)
+      const curve=at(s*(.50+R()*.25),z,-.075)
+      const elbow=at((R()-.5)*.37,z-.23,-.058)
+      const tail=at(-s*(.61+R()*.54),z-(.46+R()*.41),-.12)
+      m.tube([lead,curve,elbow,tail],[.147,.112,.064,.021],ROOT,8,.71+.29*R())
+      if(R()<.7)m.tube([curve,at(s*.29,z+.19,-.039),at(s*.52,z+.66,-.083)],[.060,.044,.013],
+        ROOT,6,.79+.23*R())
+    }
+    if(R()<.24&&fade>.2){
+      const d0=s*(.56+R()*.23)
+      litterPile(m,at(d0,z),.15+.16*R(),5+Math.round(R()*4))
+    }
+  }
+  for(const [z,d,size] of [[454.5,-.54,.49],[474.1,.62,.47],[491.7,-.46,.57],[501.3,.62,.58],
+    [506.8,-.43,.44],[514.27,-.63,.52],[523.13,.66,.63],[533.6,-.55,.40]]){
+    if(z<z0||z>=zn)continue
+    const h=size*(.52+.11*R()),point=at(d,z,-h*.58)
+    m.rock(point,size,h,size*(.95+R()*.37),SCREE,.76+.17*R(),12,.85)
+    m.rock(at(d*1.47,z-.24,-h*.68),size*.65,h*.89,size*.54,ROCK,.73,10,.74)
+    const root=at(d*1.89,z+.71,-.080),bridge=at(d*.79,z+.22,-.079),tip=at(-d*.36,z-.18,-.074)
+    m.tube([root,bridge,tip],[size*.24,size*.105,.022],ROOT,9,.78+.06*R())
   }
 }
 
@@ -767,6 +861,13 @@ function sights(m,base) {
       if(i%4!==0)m.rect(l,r,curl,mid,SPLINTER,.70+.20*R())
       if(sin(a)>.19&&i%2===0)m.tuft(l,unit(...sub(l,center)),.115,.83+i/70,435+i*743)
     }
+    // Small leaflets sometimes take hold in the moist wooden cavity.
+    // Keep the charcoal split visible through the unequal clumps.
+    for(let j=0;j<12;j++){
+      const a=.27+j*2.39,pos=around(a,cut*(.27+.22*R()),-.023-R()*.032)
+      const t=.033+.09*R()
+      leafBlade(m,pos,a*.67,t,t*(.23+.17*R()),t*.33,FROND,.65+.43*R(),-.3)
+    }
     // Broken branch, a narrow dark hollow beneath, and epiphytes on the
     // protected log seam, with space between the fern silhouettes.
     const stump=axis[2],branch=shift(stump,-.73,.35,.2)
@@ -875,6 +976,7 @@ export function chunk(i) {
   terrain(m,base)
   if(base<END){
     footway(m,base)
+    roughClimb(m,base)
     forest(m,base)
     litter(m,base)
     waterways(m,base)
