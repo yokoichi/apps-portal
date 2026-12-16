@@ -1,6 +1,6 @@
 import {STOPS, END, advance, clamp} from './trail.js'
 import {createRenderer} from './renderer.js'
-import {soundscape} from './sound.js'
+import {soundscape} from './sound.js?v=2'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('#scene'),pad=$('#pad'),body=document.body
@@ -10,7 +10,7 @@ const keys=new Set()
 const moves=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 let renderer,started=false,slides=false,automatic=false,stage=-1,look=null,stick=null
 let along=0,side=0,clock=0,last=0,prevDraw=-1,phase=0,activeUntil=0
-let sound=null,audible=false,photoUrl='',timer,quality=1,slowFrames=0,samples=0
+let sound=null,audible=false,requested=false,audioAttempt=0,photoUrl='',timer,quality=1,slowFrames=0,samples=0
 
 function announce(name,note=''){
   clearTimeout(timer)
@@ -81,7 +81,7 @@ function showSlides() {
   $('#start span').textContent='静止画で巡る';$('#start').disabled=false
   $('#helpTitle').textContent='静止画での散策'
   $('#helpDialog p').textContent='「次へ」「前へ」で7地点を巡れます。地図から好きな地点へ移動できます。3Dで歩くにはWebGL 2対応のブラウザで開いてください。'
-  if(sound)sound.toggle(false)
+  muteSound(true)
   updateStage(true)
 }
 function switchAuto(){
@@ -126,15 +126,36 @@ $('#help').addEventListener('click',()=>openModal('#helpDialog'))
 $('#route').addEventListener('click',()=>openModal('#routeDialog'))
 $('#auto').addEventListener('click',switchAuto)
 $('#center').addEventListener('click',face)
-$('#audio').addEventListener('click',async()=>{
+const audioButton=$('#audio')
+function showAudio(on){
+  audible=on
+  audioButton.setAttribute('aria-pressed',String(on))
+  audioButton.removeAttribute('aria-busy')
+  $('#audio use').setAttribute('href',on?'#ic-volume':'#ic-muted')
+}
+function muteSound(immediately=false){
+  audioAttempt++;requested=false
+  sound?.stop(immediately)
+  showAudio(false)
+}
+function interrupted(){
+  audioAttempt++;requested=false
+  showAudio(false)
+  announce('自然音が止まりました','音のボタンを押すと、もう一度再生できます。')
+}
+audioButton.addEventListener('click',async()=>{
+  if(requested){muteSound();return}
+  requested=true
+  const attempt=++audioAttempt
+  audioButton.setAttribute('aria-busy','true')
   try {
-    sound??=soundscape()
-    const next=!audible
-    await sound.toggle(next);audible=next
-    $('#audio').setAttribute('aria-pressed',String(audible))
-    $('#audio use').setAttribute('href',audible?'#ic-volume':'#ic-muted')
+    sound??=soundscape(interrupted)
+    await sound.play(view.z,view.yaw)
+    if(attempt===audioAttempt)showAudio(true)
   }catch{
-    $('#audio').disabled=true;announce('自然音を再生できません')
+    if(attempt!==audioAttempt)return
+    muteSound(true)
+    announce('自然音を再生できません','もう一度タップしてみてください。')
   }
 })
 $('#photo').addEventListener('click',()=>{
@@ -169,8 +190,9 @@ window.addEventListener('keyup',e=>keys.delete(e.code))
 window.addEventListener('blur',halt)
 document.addEventListener('visibilitychange',()=>{
   halt();last=0
-  if(audible)sound.toggle(!document.hidden)
+  if(document.hidden&&sound)muteSound(true)
 })
+window.addEventListener('pagehide',()=>{if(sound)muteSound(true)})
 canvas.addEventListener('pointerdown',e=>{
   if(!canWalk()||look||e.button!==0)return
   canvas.setPointerCapture(e.pointerId)

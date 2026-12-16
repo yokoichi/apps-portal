@@ -30,7 +30,7 @@ button:disabled { opacity: .57; cursor: default; }
 button:active:not(:disabled),.primary:active { transform: scale(.96); }
 :focus-visible { outline: solid 3px #e7ce89; outline-offset: 4px; }
 [hidden],.symbols,.touch,body:not(.cover) #intro,body:not(.cover) .wordmark,
-.cover #route,.cover #hud,.cover #notice,#pad,#previous,#next { display: none; }
+.cover #route,.cover #hud,.cover #notice:not(.active),#pad,#previous,#next { display: none; }
 svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 #scene,#still,.shade { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:cover; }
 #still[hidden],#scene[hidden] { display:none; }
