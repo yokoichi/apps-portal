@@ -1,6 +1,6 @@
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=10'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=9'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=11'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=11'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
@@ -317,6 +317,32 @@ export function createRenderer(canvas) {
   }
   const cache=new Map(),detail=new Map()
   let mountains=null,anchor=null,scale=1,lowest=null
+  let summitTask=null,summitData=null,summitIsTerrain=false,canopyTexture=null
+  let summitCrownData=null,summitTrees=null
+  function summitReady(){
+    if(!summitTask)summitTask=import('./real-summit.js?v=1')
+      .then(api=>api.loadRealSummit())
+      .then(async data=>{
+        if(data){
+          await Promise.all([
+            import('./canopy-field.js?v=1').then(api=>{
+              const pixels=api.canopyTile(256)
+              canopyTexture=texture(13)
+              gl.texImage2D(T,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+              gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+              gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+              gl.generateMipmap(T)
+            }).catch(()=>{}),
+            import('./summit-canopy.js?v=1').then(api=>{
+              summitCrownData=api.summitCanopy(data)
+            }).catch(()=>{})
+          ])
+        }
+        summitData=data
+        return !!data
+      },()=>false)
+    return summitTask
+  }
   let horizonWorker=null,horizonData=null,requestedHorizon=false
   let hero=null,heroData=null,wantHero=null
   function heroReady(){
@@ -331,7 +357,7 @@ export function createRenderer(canvas) {
     if(requestedHorizon||typeof Worker!=='function')return
     requestedHorizon=true
     try{
-      const worker=new Worker(new URL('./horizon-worker.js?v=10',import.meta.url),{type:'module'})
+      const worker=new Worker(new URL('./horizon-worker.js?v=11',import.meta.url),{type:'module'})
       horizonWorker=worker
       const finish=()=>{worker.terminate();if(horizonWorker===worker)horizonWorker=null}
       worker.onmessage=e=>{if(!mountains)horizonData=e.data;finish()}
@@ -352,11 +378,21 @@ export function createRenderer(canvas) {
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)
       if(!cache.has(i))cache.set(i,upload(chunk(i)))
-    if(z>465&&z<=523&&!mountains)prefetchHorizon()
-    if(z>523&&!mountains){
+    // No summit network or terrain allocation during the forest walk.
+    // Preload after the saddle; retain the former vista for offline visits.
+    if(z>450&&!summitIsTerrain)summitReady()
+    if(z>500&&z<=523&&!mountains&&!summitData)prefetchHorizon()
+    if(z>523&&(!mountains||summitData&&!summitIsTerrain)){
       if(horizonWorker){horizonWorker.terminate();horizonWorker=null}
-      mountains=upload(horizonData||landscape())
-      horizonData=null
+      const detail=summitData
+      dispose(mountains)
+      mountains=upload(detail||horizonData||landscape())
+      summitIsTerrain=!!detail
+      if(detail&&summitCrownData){
+        summitTrees=upload(summitCrownData)
+        summitCrownData=null
+      }
+      horizonData=null;summitData=null
     }
     if(low!==lowest){
       for(const mesh of detail.values())dispose(mesh)
@@ -385,6 +421,8 @@ export function createRenderer(canvas) {
     if(u.beforeDepth)gl.uniform1i(u.beforeDepth,10)
     if(u.mossMicro)gl.uniform1i(u.mossMicro,11)
     if(u.crownAlpha)gl.uniform1i(u.crownAlpha,12)
+    if(u.canopyMap)gl.uniform1i(u.canopyMap,13)
+    if(u.canopyAvailable)gl.uniform1f(u.canopyAvailable,canopyTexture?1:0)
     if(u.anchor)gl.uniform3fv(u.anchor,anchor)
   }
   function shadows(z,time) {
@@ -428,6 +466,8 @@ export function createRenderer(canvas) {
       gl.uniform3fv(u.forward,F);gl.uniform3fv(u.rightDir,R);gl.uniform3fv(u.upDir,U)
       gl.uniform2f(u.lens,focal*h/w,focal)
       gl.uniform1f(u.openness,opened)
+      if(u.forestMood)gl.uniform1f(u.forestMood,band(239,269,326,391,z))
+      if(u.riverAir)gl.uniform1f(u.riverAir,band(14,29,77,114,z))
     }
     gl.bindVertexArray(null)
     viewUniforms(terrain)
@@ -454,7 +494,10 @@ export function createRenderer(canvas) {
       if(near)paint(near)
     }
     if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
-    if(mountains&&z>523)paint(mountains)
+    if(mountains&&z>523){
+      paint(mountains)
+      if(summitTrees)paint(summitTrees)
+    }
     // Late sky means the volume shader shades only background pixels.
     // Run it before copying the opaque buffers for the stream optics.
     gl.bindVertexArray(null)
@@ -489,5 +532,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,heroReady,quality(factor){scale=factor}}
+  return {draw,ready,heroReady,summitReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+    quality(factor){scale=factor}}
 }

@@ -13,11 +13,11 @@
   <meta property="og:description" content="渓流と苔むす森を抜けて、太鼓岩へ。ブラウザで楽しむ約6分の散策。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://apps.yokoichi.jp/yakushima-walk/">
-  <meta property="og:image" content="https://apps.yokoichi.jp/yakushima-walk/views/2.jpg?v=10">
+  <meta property="og:image" content="https://apps.yokoichi.jp/yakushima-walk/views/2.jpg?v=11">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./walk.css?v=5">
-  <script type="module" src="./walk.js?v=10"></script>
+  <script type="module" src="./walk.js?v=11"></script>
 </head>
 <body class="cover">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -83,7 +83,7 @@
       <button id="previous" class="glass">前へ</button><button id="next" class="glass">次へ</button>
     </div>
     <p id="fallback" hidden>この環境では3Dを表示できないため、11地点の静止画でご案内します。<a href="./">再試行</a></p>
-    <noscript>3D散策にはJavaScriptが必要です。<a href="./views/10.jpg?v=10">太鼓岩の静止画を見る</a></noscript>
+    <noscript>3D散策にはJavaScriptが必要です。<a href="./views/10.jpg?v=11">太鼓岩の静止画を見る</a> <a href="./terrain/credits.txt">標高データの出典</a></noscript>
   </main>
   <dialog id="routeDialog" aria-labelledby="routeTitle">
     <div class="dialogTop"><h2 id="routeTitle">散策ルート</h2><button class="circle" aria-label="閉じる" data-close><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
@@ -103,7 +103,8 @@
       <dt>自然音</dt><dd>スピーカーで再生・停止。その隣の調整ボタンで音量を変えられます。音量を変えるだけでは再生しません。</dd>
       <dt>立ち止まって撮影</dt><dd>カメラボタンで、操作表示を含まない景色を保存できます。左上の地図から好きな地点へ移動できます。</dd>
     </dl>
-    <p>地図と登山記録をもとに、道順を約6分に短縮・再構成しました。地形、距離、方位は実際と異なり、登山案内や通行情報ではありません。</p>
+    <p>地図と登山記録をもとに、道順を約6分に短縮・再構成しました。太鼓岩の遠景は屋久島の公開標高データを加工しています。登山案内や現在の通行情報ではありません。</p>
+    <p><small lang="en" data-terrain-credit>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</small> <small>法令または委任によりコペルニクス計画を担う機関は、Copernicus WorldDEM-30の利用について一切の責任を負いません。</small></p>
     <footer class="sources">
       <a href="https://www.env.go.jp/park/yakushima/ywhcc/route/2-2.html" target="_blank" rel="noopener noreferrer">環境省 コース資料 ↗</a>
       <a href="https://y-rekumori.com/pdf/shiratani_pamphlet2026.pdf#page=2" target="_blank" rel="noopener noreferrer">白谷雲水峡の地図 ↗</a>
@@ -113,6 +114,7 @@
       <a href="https://www.boredpanda.com/forest-photography-shiratani-unsuikyo-yuichi-yokota/" target="_blank" rel="noopener noreferrer">横田裕市の白谷雲水峡の写真 ↗</a>
       <a href="./sound/sources.txt" target="_blank" rel="noopener">環境音の出典</a>
       <a href="./materials/credits.txt" target="_blank" rel="noopener">質感素材の出典</a>
+      <a href="./terrain/credits.txt" target="_blank" rel="noopener">太鼓岩遠景の標高データの出典</a>
       <a href="../">アプリ一覧</a>
     </footer>
   </dialog>
@@ -120,6 +122,7 @@
     <div class="dialogTop"><h2 id="photoTitle">風景を保存</h2><button class="circle" aria-label="閉じる" data-close><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
     <img id="snapshot" alt="撮影した風景">
     <p class="touch">画像を長押しして保存することもできます。</p>
+    <p id="photoTerrainCredit" hidden><small lang="en" data-terrain-credit></small></p>
     <a class="primary" id="save" download>写真を保存</a>
   </dialog>
 </body>

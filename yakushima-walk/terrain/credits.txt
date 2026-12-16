@@ -1,0 +1,24 @@
+太鼓岩からの遠景について / Taikoiwa panorama
+
+屋久島の数値表層モデル（Copernicus DEM GLO-30 Public）を加工し、安房川流域と奥岳の稜線を立体化しています。
+太鼓岩付近の仮想視点から南西を正面とし、周囲約12kmを方位・距離ごとに
+再標本化しました。見通しを整えるため、遠景の高低差をわずかに強調し、
+足元の花崗岩と短縮した登山道に接続する部分を調整しています。
+谷あいの水の光は、標高から読み取った大まかな谷筋に沿わせた演出です。
+測量した流路ではありません。植生・天候・色調も演出で、実際の見え方や
+現在の登山道を示すものではありません。測量・登山ナビには使用できません。
+
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+法律または委任により Copernicus 計画を担当する組織は、Copernicus
+WorldDEM-30 のいかなる利用についても一切責任を負いません。
+この作品は提供元や関係機関の公認を受けたものではありません。
+この地形の再配布・公衆への提供には、下記ライセンスの出典表記、免責表記、
+非公認の明示および以後の利用者への同じ義務の適用を含む条件が適用されます。
+
+Source: Copernicus DEM GLO-30 Public, N30E130, 1 arc second, sampled offline.
+Catalog: https://registry.opendata.aws/copernicus-dem/
+DOI: https://doi.org/10.5270/ESA-c5d3d65
+Data: https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N30_00_E130_00_DEM/Copernicus_DSM_COG_10_N30_00_E130_00_DEM.tif
+Licence (WorldDEM-30, Articles 3–6): https://s3.waw3-1.cloudferro.com/swift/v1/portal_uploads_prod/CSCDA_ESA_Mission-specific_Annex_31_Oct_22_latest.pdf#page=22
+Rebuild: ../source/build_yakushima_terrain.py

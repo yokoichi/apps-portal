@@ -1,6 +1,6 @@
 白谷雲水峡 3D FIELD WALK — マテリアルの出典
 
-岩・土・樹皮・木材の一部に、以下のPoly HavenのCC0素材を色調整・縮小して使用しています。現地で撮影・測量したデータではありません。水・苔・枝葉・道・地形などの3D形状は本作独自の再構成です。
+岩・土・樹皮・木材の一部に、以下のPoly HavenのCC0素材を色調整・縮小して使用しています。現地で撮影・測量した素材ではありません。道沿いの水・苔・枝葉・地形は本作独自の再構成です。太鼓岩の遠景だけは公開標高データを加工しています（../terrain/credits.txt）。
 
 Rock Pitted Mossy — https://polyhaven.com/a/rock_pitted_mossy
 Mossy Rock — https://polyhaven.com/a/mossy_rock

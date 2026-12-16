@@ -124,8 +124,14 @@ void main(){
   float sweep=.68*n(flow*vec2(1.61,.85))+.32*n(crossflow*vec2(2.47,1.17));
   float scatteredFroth=smoothstep(.603,.742,sweep)*smoothstep(.036,.143,thickness)
     *(1.-smoothstep(.33,.73,thickness));
-  float foam=bit*(cascade?.76:.019)+seam*smoothstep(.48,.69,banding)*.61+
-    scatteredFroth*(cascade?.38:.20);
+  // The steeper sheets entrain air, but glassy pauses between the
+  // drops still show submerged granite. Thin, irregular streams spend
+  // less light on foam than a uniform white strip would.
+  float drop=smoothstep(.155,.66,1.-normal0.y);
+  float spark=smoothstep(.38,.81,.63*n(flow*vec2(2.6,1.41))+.37*n(crossflow*vec2(3.1,.93)));
+  float turbulent=mix(.31,.91,drop)*(.59+.41*spark);
+  float foam=bit*(cascade?turbulent:.019)+seam*smoothstep(.48,.69,banding)*.59+
+    scatteredFroth*(cascade?.21+.23*drop:.20);
   float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.);
   c+=solar*vec3(.79,.68,.54)*shadeValue*(.22+.88*n(crossflow));
   c+=vec3(.14,.214,.262)*smoothstep(.615,.78,sweep)*fresnel*(.38+.62*shadeValue);

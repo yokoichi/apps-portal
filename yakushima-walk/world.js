@@ -1,6 +1,8 @@
 // A seeded strip of forest at a time. Each mesh stores P.xyz, N.xyz,
 // material, baked light, u, v; the GPU shades them in a single draw.
 import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, mix, band, smooth} from './trail.js?v=7'
+import {paintAncientGrove} from './ancient-grove.js?v=1'
+import {buildHiryu} from './cascade-sculpt.js?v=1'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27
 // Submission order matters only for the partially transparent water layer.
@@ -78,7 +80,7 @@ class Mesh {
   tube(points,radii,kind,sides=6,shade=1,colony=0,phase) {
     let axis,run=0
     const offset=phase??this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG
-    const aged=kind===OLD_CEDAR||kind===SNAG
+    const aged=kind===OLD_CEDAR||kind===SNAG||kind===47
     const fluted=kind===BARK||kind===LOG||kind===ROOT||aged
     const period=max(1,Math.round(TAU*radii[0]*1.25)),ringSize=sides+(wrap?1:0)
     const samples=[]
@@ -414,69 +416,7 @@ function rockTopAt(m,first,last,x,z){
 function waterways(m,base){
   const here=z=>z>=base&&z<base+SPAN
   const R=m.R
-  if(here(37)){
-    // Hiryu Otoshi is a sloping granite cascade, not a second bridge.
-    const bedRim=[[],[],[],[]]
-    for(let k=0;k<=42;k++){
-      const t=k/42,crest=floor(36)-.98+4.83*t**1.76
-      const z=37.4+t*9.8,center=path(z)+stream(z).x-1.15-3.78*t
-      const size=.71+.35*(1-t)+.18*sin(t*12.8)
-      for(let j=0;j<=15;j++){
-        const d=(j/15-.5)*4.8
-        const bank=smooth(.82,1.65,abs(d))*(.31+.61*sin(t*5.1+d*.7))
-        const y=crest+.09*cos(t*23)-.115+.013*sin(d*18.4+t*43)+bank
-        const p=[center+d*size,y,z],q=m.point(p,unit(.11,1.,-.23-.49*t),WET_STONE,.85,0,0)
-        if(k&&j)m.cell(q-17,q-16,q,q-1)
-        if(j===0)bedRim[0].push(p)
-        if(j===15)bedRim[1].push(p)
-        if(k===0)bedRim[2].push(p)
-        if(k===42)bedRim[3].push(p)
-      }
-    }
-    // Give the narrow water-covered ledge a broken, tapered side all
-    // the way into the hillside. The waterfall surface itself stays put.
-    const rimBottom=(p,axis,k,t)=>{
-      const q=shift(p,axis[0]*(.2+.13*sin(k*.89))*t,0,axis[1]*(.2+.13*sin(k*.89))*t)
-      return [q[0],min(p[1]-.10,groundY(q[0],q[2])-.23),q[2]]
-    }
-    for(const [i,axis] of [[0,[-1,0]],[1,[1,0]],[2,[0,-1]],[3,[0,1]]]){
-      const r=bedRim[i]
-      const mid=r.map((p,k)=>{
-        const q=rimBottom(p,axis,k,1)
-        return shift(q,0,(p[1]-q[1])*(.69+.13*sin(k*.81+i)),0)
-      })
-      const low=r.map((p,k)=>rimBottom(p,axis,k,2.6))
-      for(let k=1;k<r.length;k++){
-        if(r[k][1]<groundY(r[k][0],r[k][2])&&r[k-1][1]<groundY(r[k-1][0],r[k-1][2]))continue
-        const side=(a,b,c,d,light)=>{
-          if(i===0||i===3)m.rect(b,a,d,c,WET_STONE,light,.68,.57)
-          else m.rect(a,b,c,d,WET_STONE,light,.68,.57)
-        }
-        side(r[k-1],r[k],mid[k],mid[k-1],.72+.08*sin(k*1.93))
-        side(mid[k-1],mid[k],low[k],low[k-1],.57+.08*sin(k*1.93))
-      }
-    }
-    for(let k=0;k<=48;k++){
-      const t=k/48,crest=floor(36)-.98+4.83*t**1.76
-      const z=37.4+t*9.8
-      const center=path(z)+stream(z).x-1.15-3.78*t
-      const size=.71+.35*(1-t)+.18*sin(t*12.8)
-      for(let j=0;j<=12;j++){
-        const u=j/6-1
-        const x=center+size*u
-        const y=crest+.09*cos(t*23)+.022*sin(u*39+t*78)+.084*u
-        const q=m.point([x,y,z],unit(.11,1.,-.23-.49*t),FALL,.98,u,t*8.5)
-        if(k&&j)m.cell(q-14,q-13,q,q-1)
-      }
-    }
-    for(let i=0;i<9;i++){
-      const t=.13+.73*R(),z=37.4+t*9.8
-      const x=path(z)+stream(z).x-1.15-3.78*t
-      const a=.30+R()*.48,d=(i%2?1:-1)*(1.32+a+R()*.81)
-      m.rock([x+d,floor(36)-.98+4.83*t**1.76-.3+R()*.22,z],
-        a,a*.73,1.14*a,WET_STONE,.86+.27*R(),9)
-    }
-  }
+  if(here(37))buildHiryu(m,{path,floor,stream,groundY,random})
   if(here(32)){
     // Moss cushions on emerged rocks divide the current into shorter,
     // quieter streaks. This is a landscape motif, not a mapped outcrop.
@@ -615,8 +555,9 @@ function cedar(m,p,radius,height,near) {
   m.tube(axis,w,BARK,near?16:7,bright)
   if(near)for(let i=0;i<7;i++){
     const a=twist+TAU*i/7,k=radius*(1.8+R()*1.85)
-    let root=[ring(p,a,radius*.54,radius*1.86),
-      ring(p,a+.09,radius*1.13,radius*.63),ring(p,a-.19,k*.7,.23),
+    const nearGrove=p[2]>271&&p[2]<317
+    let root=[ring(p,a,radius*.54,radius*(nearGrove?1.05:1.86)),
+      ring(p,a+.09,radius*1.13,radius*(nearGrove?.44:.63)),ring(p,a-.19,k*.7,nearGrove?.135:.23),
       ring(p,a,k,-.11),ring(p,a+.13,k*1.38,-.45)]
     root=root.map((q,j)=>{
       if(j===0)return q
@@ -625,7 +566,7 @@ function cedar(m,p,radius,height,near) {
       if(edge<1.55)q[1]=min(q[1],floor(q[2])-.12+(j>=3?.08:0))
       return q
     })
-    m.tube(root,[.44,.35,.25,.12,.029].map(k=>k*radius),ROOT,near?8:6,bright)
+    m.tube(root,(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k=>k*radius),ROOT,near?8:6,bright)
     if(i%3===0&&k>.85){
       const fork=root[2],q=ring(fork,a+.78,k*.43,-.038),r=ring(q,a+.53,k*.36,-.087)
       for(const t of [q,r]){
@@ -727,6 +668,10 @@ function forest(m,base) {
     const z=base+SPAN*R(),D=1.8+pow(R(),1.5)*34,d=(i%2?1:-1)*D
     const width=.18+pow(R(),2.4)*(D>15?.65:.86)
     if(!room(d,z,width))continue
+    // Keep an unbroken understory shape but clear the sight lines between
+    // the old canted trees. Far trunks mix with new broadleaf forms.
+    if(abs(d)<7.6&&((z>280.5&&z<295.7)||(z>298.25&&z<308.3)||(z>320.3&&z<332.2))&&
+       (sin(z*.91+d*.56)>.11||d>1.61&&z>289&&z<304))continue
     const pos=onGround([path(z)+d,0,z])
     cedar(m,pos,width,10+6*width+8*R(),D<9)
   }
@@ -808,6 +753,23 @@ function footway(m,base) {
         }
       }
     } else if(s%2===0&&z>17&&z<SCRAMBLE_START){
+      if(z>260&&z<329){
+        const Q=random(824733+Math.round(z*132))
+        const exposure=.53+.32*sin(z*.762)+.15*sin(z*1.81)
+        const side=Q()<.5?-1:1,d=side*(.51+Q()*.63)
+        if(Q()>.29-exposure*.22){
+          const r=.15+Q()**1.62*.42,h=r*(.44+.23*Q())
+          m.rock(onGround([centre+d,0,z],-h*(.51+Q()*.31)),r,h,r*(.66+.65*Q()),
+            ROCK,.66+.22*Q(),8,.27)
+        }
+        if(Q()>.73&&exposure>.43){
+          const trace=(q,t,lift)=>onGround([path(z+t)+q,0,z+t],lift)
+          m.tube([trace(d*2.03,-.36,-.185),trace(d*1.06,-.13,-.071),
+            trace(d*.65,.18,-.036),trace(d*.22,.38,-.096)],
+            [.163,.093,.049,.012],ROOT,8,.83,0,Q()*11)
+        }
+        continue
+      }
       const rise=floor(z+.3)-floor(z-.3)
       if((z<130||z>137.2)&&(rise>.082||R()<.23)){
         const d=R()*.84-.42
@@ -1198,8 +1160,8 @@ function sights(m,base) {
       const size=(.53+R()**1.3*1.32)*(1+.037*max(0,z-END))
       summitCrown(m,root,size,i%4===0||z<END+8&&i%2===0)
     }
-    for(const [d,z,long,tilt,spread] of [[-7.6,561.4,5.3,-.62,1.19],[-12.4,566.3,7.1,.39,.77]]){
-      const p=[path(z)+d,surface(d,z)-.10,z]
+    for(const [d,z,long,tilt,spread] of [[-8.66,561.7,4.40,-.69,1.11],[-12.4,566.3,7.1,.39,.77]]){
+      const p=onGround([path(z)+d,0,z],-.25)
       const a=shift(p,-.11,long*.42,.36),b=shift(a,tilt,long*.44,-.31),c=shift(b,tilt*.33,long*.14,.09)
       m.tube([p,a,b,c],[.32,.24,.134,.066],SNAG,13,.83)
       for(let j=0;j<4;j++){
@@ -1236,6 +1198,7 @@ export function chunk(i) {
     waterways(m,base)
   }
   sights(m,base)
+  paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern})
   return m.pack()
 }
 

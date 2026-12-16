@@ -1,8 +1,10 @@
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
-import {createRenderer} from './renderer.js?v=10'
+import {createRenderer} from './renderer.js?v=11'
 import {soundscape} from './sound.js?v=5'
+import {terrainAttribution,withTerrainAttribution} from './terrain-credit.js?v=1'
 
 const $=selector=>document.querySelector(selector)
+for(const label of document.querySelectorAll('[data-terrain-credit]'))label.textContent=terrainAttribution
 const canvas=$('#scene'),pad=$('#pad'),body=document.body
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const view={z:0,offset:0,yaw:0,pitch:0,step:0}
@@ -62,7 +64,7 @@ function updateStage(force=false){
   profileStops.forEach((dot,j)=>dot.classList.toggle('current',i===j))
   if(slides){
     $('#still').alt=stop.name+'の3D風景'
-    $('#still').src='./views/'+i+'.jpg?v=10'
+    $('#still').src='./views/'+i+'.jpg?v=11'
     $('#previous').disabled=i===0
     $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
   }
@@ -218,10 +220,12 @@ $('#photo').addEventListener('click',()=>{
   halt()
   renderer.quality(1);renderer.draw(view,clock)
   renderer.quality(quality)
+  const fromTerrain=renderer.showsRealSummit(view.z)
   canvas.toBlob(blob=>{
     if(!blob){announce('撮影できませんでした');return}
     if(photoUrl)URL.revokeObjectURL(photoUrl)
-    photoUrl=URL.createObjectURL(blob)
+    $('#photoTerrainCredit').hidden=!fromTerrain
+    photoUrl=URL.createObjectURL(fromTerrain?withTerrainAttribution(blob):blob)
     $('#snapshot').src=photoUrl
     $('#save').href=photoUrl
     $('#save').download='屋久島-'+STOPS[stage].name+'-'+Date.now()+'.jpg'

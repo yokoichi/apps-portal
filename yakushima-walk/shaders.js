@@ -1,13 +1,13 @@
 // Sky, opaque surfaces and a cached directional depth map. Render in
 // scene-linear light, then compress highlights for ordinary sRGB screens.
 import {SCRAMBLE_START,SCRAMBLE_END} from './trail.js?v=7'
-import {waterOptics} from './optics.js?v=8'
+import {waterOptics} from './optics.js?v=11'
 import {materialLight,contactLight} from './lighting.js?v=8'
 import {cloudVolume,cloudFormation} from './atmosphere.js?v=8'
 const camera = `
 uniform vec3 eye, forward, rightDir, upDir;
 uniform vec2 lens;
-uniform float openness, time;
+uniform float openness, time, forestMood, riverAir;
 const vec3 sun=vec3(.433,.797,.421);
 `
 const light = `
@@ -50,7 +50,9 @@ vec3 skyColor(vec3 dir){
     sky=mix(sky,cloudLight,bank*.68);
   }
   sky+=vec3(1.,.80,.48)*(.16*pow(facing,11.)+1.15*pow(facing,480.));
-  return mix(vec3(.66,.8,.8)+vec3(.87,.72,.43)*pow(facing,9.),sky,openness);
+  vec3 canopy=mix(vec3(.66,.8,.8),vec3(.466,.589,.499),max(forestMood,riverAir*.49));
+  canopy+=mix(vec3(.87,.72,.43),vec3(.93,.81,.45),forestMood)*pow(facing,9.);
+  return mix(canopy,sky,openness);
 }
 `
 export const skyVertex = `#version 300 es
@@ -86,8 +88,8 @@ void main(){
   uv=props.zw;kind=int(props.x+.5);
   normal=norm;lightness=props.y;
   vec3 p=position;
-  if(kind==6||kind==5||kind==13||kind==19||kind==25||kind==40)
-    p.xz+=vec2(.023,.012)*sin(time*1.12+p.z*.92+p.x*.54)*uv.y*(kind==40?.52:1.);
+  if(kind==6||kind==5||kind==13||kind==19||kind==25||kind==40||kind==49)
+    p.xz+=vec2(.023,.012)*sin(time*1.12+p.z*.92+p.x*.54)*uv.y*(kind==40?.52:kind==49?.20:1.);
   world=p;
   ${depth?'gl_Position=vec4(lightSpace(p),1.);':`
   vec3 rel=p-eye;
@@ -118,8 +120,8 @@ uniform sampler2D lettering;
 uniform float shadowStep, garden;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
-uniform sampler2D probeMap,mossMicro;
-uniform float materialMix, fineTier, probeMix;
+uniform sampler2D probeMap,mossMicro,canopyMap;
+uniform float materialMix, fineTier, probeMix,canopyAvailable;
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}
 
 float visibleSun(vec3 p,vec3 normal){
@@ -220,11 +222,81 @@ vec3 mountains(vec3 p,vec3 N,vec3 dir,float dist){
   vec3 blue=vec3(.534,.689,.872);
   return mix(val,blue,min(.92,aerial*(.94+.14*smoothstep(-.26,.09,dir.y))));
 }
+// Regional relief from resampled elevation points. Triplanar shading
+// leaves the lower, green Anbo valley distinct from the blue high crests.
+vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
+  vec3 w=pow(abs(N),vec3(2.2));w/=max(dot(w,vec3(1.)),.001);
+  float hill=dot(w,vec3(n(p.zy*.018+.21),n(p.xz*.017+.11),n(p.xy*.025+.38)));
+  float forestPatch=dot(w,vec3(n(p.zy*.067+.512),n(p.xz*.071+.124),n(p.xy*.068+.666)));
+  float crown=dot(w,vec3(n(p.zy*.321+.36),n(p.xz*.375+.57),n(p.xy*.331+.18)));
+  float textureFade=1.-smoothstep(128.,920.,dist);
+  float micro=dot(w,vec3(n(p.zy*.71),n(p.xz*.77),n(p.xy*.75)));
+  float vegetation=smoothstep(.13,.83,hill*.43+forestPatch*.57);
+  float contour=smoothstep(.40,.90,(1.-N.y)+.16*forestPatch);
+  float altitude=kind==46?uv.x:(1050.+(p.y-69.6)/.19075)*.0005;
+  float aboveTree=smoothstep(.741,.963,altitude+.061*(forestPatch-.5));
+  if(canopyAvailable>.5&&dist<1000.&&aboveTree<.91){
+    // On steep faces use two additional, rotated projections. A
+    // top-only texture pulls the treetops into long horizontal smears.
+    vec2 warp=vec2(hill+forestPatch*.25,forestPatch-hill*.31)*.19;
+    vec4 upper=texture(canopyMap,mat2(.83,.55,-.55,.83)*(p.xz*.041)+warp);
+    vec4 crowns=upper;
+    if(w.y<.84){
+      vec4 a=texture(canopyMap,mat2(.59,.81,-.81,.59)*(p.zy*.047)+warp.yx+vec2(.37,.12));
+      vec4 b=texture(canopyMap,mat2(.72,-.69,.69,.72)*(p.xy*.047)-warp+vec2(.18,.67));
+      crowns=upper*w.y+a*w.x+b*w.z;
+    }
+    vec3 surface=normalize(N+vec3(-upper.g+.5,.08,-upper.b+.5)*textureFade*.71);
+    N=normalize(mix(N,surface,textureFade*(1.-aboveTree)*smoothstep(.24,.72,N.y)));
+    crown=mix(crown, crowns.a*.68+crowns.r*.32,textureFade);
+    micro=mix(micro,crowns.r,textureFade*.91);
+  }
+  float canopy=vegetation*.60+.18+(crown-.49)*textureFade*.66;
+  vec3 forest=mix(vec3(.052,.141,.102),vec3(.233,.373,.190),canopy);
+  vec3 trees=mix(forest,vec3(.071,.177,.146),.196*(1.-vegetation));
+  float scrub=clamp(.40*contour+.67*aboveTree*vegetation,0.,.84);
+  trees=mix(trees,vec3(.339,.414,.273)*(.82+.26*forestPatch),scrub*.68);
+  float mantle=smoothstep(.73,.98,(1.-N.y))*smoothstep(.63,.82,forestPatch);
+  trees=mix(trees,vec3(.410,.425,.380),mantle*.66);
+  trees*=1.+(micro-.49)*textureFade*.53;
+  float slopeTint=smoothstep(.36,.89,1.-N.y)*smoothstep(.24,.71,hill);
+  trees=mix(trees,trees*vec3(.89,.92,.92)+vec3(.018,.018,.018),slopeTint*.39);
+  if(kind==48)trees*=.91+.11*uv.x+.045*(lightness-.82);
+  float strike=max(0.,dot(N,normalize(vec3(.69,.46,.56))));
+  vec3 layer=mix(vec3(.48,.62,.723),vec3(1.43,1.40,1.133),pow(strike,.73));
+  float cloud=cloudFormationAt(p+sun*max(0.,(225.-p.y)/sun.y));
+  trees*=layer*(.69+.34*(1.-smoothstep(.17,.59,cloud)));
+  float humidity=(1.-exp(-dist*.00151))*exp(-abs(p.y+39.-23.*hill)*.015);
+  float steam=smoothstep(.42,.69,n(p.xz*.0045+vec2(.118+time*.00013,.26)));
+  trees=mix(trees,vec3(.596,.695,.694),humidity*(.19+.31*steam));
+  float aerial=1.-exp(-dist*.00127);
+  float below=smoothstep(125.,530.,dist)*(1.-smoothstep(-40.,65.,p.y));
+  float ridgeFog=clamp(aerial + below*.12,0.,.91);
+  vec3 blue=mix(vec3(.520,.667,.733),vec3(.430,.563,.693),smoothstep(-.28,.23,dir.y));
+  if(kind==46&&lightness>0.&&abs(uv.y)<21.){
+    float wet=lightness*(1.-smoothstep(2.3,9.4,abs(uv.y)));
+    float shimmer=smoothstep(.34,.71,.58*forestPatch+.42*n(p.xz*.39+vec2(time*.016,-time*.006)));
+    vec3 river=mix(vec3(.119,.250,.264),vec3(.532,.684,.708),shimmer);
+    trees=mix(trees,river,wet*(.33+.52*shimmer)*(1.-ridgeFog*.38));
+  }
+  if(altitude<.0025)trees=mix(vec3(.081,.196,.251),trees,smoothstep(.0002,.0025,altitude));
+  return mix(trees,blue,ridgeFog);
+}
+
 void main(){
   vec3 p=world,N=normalize(normal);
   vec3 ray=p-eye;
   float dist=length(ray);
   vec3 dir=ray/max(dist,.001);
+  if(kind==46){
+    pixel=vec4(taikoiwaTerrain(p,N,dir,dist),1.);
+    return;
+  }
+  if(kind==48){
+    vec3 canopyNormal=normalize(mix(vec3(0.,1.,0.),N,.34));
+    pixel=vec4(taikoiwaTerrain(p,canopyNormal,dir,dist),1.);
+    return;
+  }
   if(kind==9){
     pixel=vec4(mountains(p,N,dir,dist),1.);
     return;
@@ -237,7 +309,7 @@ void main(){
     return;
   }
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
-  bool leaf=cutout||kind==19||kind==28;
+  bool leaf=cutout||kind==19||kind==28||kind==49;
   if(cutout&&leafMask(uv,kind)<.375)discard;
   if((kind>=18&&kind<=23)||kind==28){
     float grainFade=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
@@ -250,6 +322,8 @@ void main(){
   vec4 tile=texture(grain,p.zy*.116)*axes.x+texture(grain,p.xz*.116)*axes.y+texture(grain,p.xy*.116)*axes.z;
   vec4 fine=texture(grain,p.zy*.63)*axes.x+texture(grain,p.xz*.63)*axes.y+texture(grain,p.xy*.63)*axes.z;
   float coarse=dot(axes,vec3(n(p.zy*.026),n(p.xz*.026),n(p.xy*.026)));
+  float grove=smoothstep(244.,271.,p.z)*(1.-smoothstep(324.,391.,p.z));
+  float rockGrove=max(grove,.56*forestMood);
   float breakup=.53*tile.r+.29*fine.r+.18*fine.g;
   float facing=max(.0,dot(dir,sun));
   float gloss=.0;
@@ -262,8 +336,8 @@ void main(){
   vec3 warpX=dFdx(warp),warpY=dFdy(warp);
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec3 original=N;
-  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42){
-    bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42;
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47){
+    bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
     bool summit=kind==10||kind==23||trail&&p.z>545.&&shoulder<.47;
@@ -276,7 +350,7 @@ void main(){
     }
     if(trunk){
       layer=2.;scan=.89;scale=.79;
-      bool alongWood=kind==14||kind==31||kind==37||kind==42;
+      bool alongWood=kind==14||kind==31||kind==37||kind==42||kind==44;
       vec2 trunkUV=alongWood?vec2(uv.x*.53,uv.y*.079):vec2((p.x+p.z*.65)*.43,p.y*.043);
       float fibre=alongWood?n(vec2(uv.x*1.93,uv.y*.055)+.034*tile.r)
         :mix(n(p.zy*vec2(.88,.059)+.028*tile.r),n(p.xy*vec2(.88,.059)+.031*tile.r),N.z*N.z);
@@ -309,8 +383,23 @@ void main(){
         moss*=.40+.29*smoothstep(.30,.82,N.y);
         scan=.83;
       }
+      if(kind==44){
+        float slit=n(vec2((p.x*.81+p.z*.57)*2.04,p.y*.091)+.058*tile.r);
+        float oldWood=smoothstep(.32,.72,.54*slit+.35*fibre+.11*breakup);
+        base=mix(vec3(.061,.045,.036),vec3(.332,.245,.171),oldWood);
+        moss*=smoothstep(.21,.68,N.y+.28*coarse)*.61;
+        scan=.62;scale=1.36;
+      }
+      if(kind==47){
+        float darkFibre=n(vec2((p.x-p.z*.447)*1.9,p.y*.064)+.042*sin(p.y*.82)+.051*tile.r);
+        float checks=smoothstep(.41,.68,.51*darkFibre+.32*fibre+.17*split);
+        base=mix(vec3(.061,.046,.029),vec3(.326,.247,.177),checks);
+        moss*=.66+.31*smoothstep(.23,.76,N.y+.38*coarse);
+        scale=1.48;scan=.62;
+      }
+      moss*=1.-rockGrove*.22;
       gloss=.15-.09*moss;
-      wetness=(kind==31?.31:kind==38?.27:kind==42?.29:.19)*(1.-moss);
+      wetness=(kind==31?.39:kind==38?.43:kind==42?.42:kind==44?.61:.23)*(1.-moss);
       N=normalize(N+vec3((split-.5)*.43,(coarse-.5)*.08,(ageRidges-.5)*.46));
     }else if(summit){
       layer=0.;scan=.72;scale=.84;
@@ -375,6 +464,7 @@ void main(){
         wetness*=.68;
       }
       if(kind==26||kind==30)wetness=max(wetness,(kind==30?.94:.57)*(1.-moss));
+      wetness=max(wetness,rockGrove*(trail?.36:.29)*smoothstep(.23,.74,tile.b+.17*(1.-original.y))*(1.-moss));
       if(kind==36)wetness=max(wetness,(.24+.68*(1.-uv.y))*(1.-moss));
       if(kind==41)wetness=max(wetness,(.20+.61*uv.y)*(1.-moss*.82));
       gloss=(trail?.11:(kind==20||kind==26)?.42:.37)*(1.-moss);
@@ -383,6 +473,9 @@ void main(){
     }
     vec3 green=mix(vec3(.025,.091,.044),vec3(.51,.578,.201),
       smoothstep(.28,.88,.45*tile.r+.32*fine.r+.23*fine.g));
+    vec3 wetMoss=mix(vec3(.023,.099,.063),vec3(.243,.493,.191),
+      smoothstep(.24,.77,.44*tile.r+.43*fine.r+.13*fine.g));
+    green=mix(green,wetMoss,rockGrove*.86);
     base=mix(base,green,moss)*(.82+.36*fine.b);
     if(dist<13.&&materialMix<.9){
       float pores=smoothstep(.42,.74,fine.b*.8+.2*fine.g);
@@ -400,10 +493,12 @@ void main(){
     base*=mix(.63,1.06,smoothstep(-.50,.83,N.y))*(.79+.35*smoothstep(.33,.71,foliageTrace));
     N=normalize(N+vec3(fine.r-.5,leaves-.48,fine.g-.5)*.48);
     gloss=.035+.056*cavity;
-  } else if(kind==18||kind==28||kind==43){
+  } else if(kind==18||kind==28||kind==43||kind==45){
     float tiny=smoothstep(.18,.82,.45*tile.r+.33*fine.b+.22*fine.g);
     base=mix(vec3(.063,.132,.044),vec3(.41,.548,.152),tiny);
     base=mix(base,vec3(.296,.37,.087),.18*smoothstep(.39,.73,coarse));
+    vec3 damp=mix(vec3(.036,.153,.088),vec3(.302,.517,.212),tiny);
+    base=mix(base,damp,max(rockGrove*.78,kind==45?.88:0.));
     base*=.93+.14*fine.g;
     if(N.y<.28)base*=.72+.2*tile.r;
     gloss=.038+.065*tiny;
@@ -421,8 +516,14 @@ void main(){
       float rib=(1.-smoothstep(.0,.096,abs(uv.x-.48)))*(1.-smoothstep(.15,1.,uv.y));
       base*=vec3(.83,.92,.78)*(.76+.24*tile.r+.23*fine.r+.19*rib);
     }
-    else base*=.88+.24*cos(uv.y*53.+sin(uv.x*11.));
-    gloss=.085;
+    else if(kind==49){
+      float rib=(1.-smoothstep(.0,.063,abs(uv.x-.5)))*(1.-smoothstep(.37,1.,uv.y));
+      float side=smoothstep(.05,.52,abs(uv.x-.5));
+      base=mix(vec3(.041,.151,.063),vec3(.199,.513,.181),variation*.94)*(.99-.22*side);
+      base=mix(base,vec3(.255,.401,.184),rib*.37);
+    }else base*=.88+.24*cos(uv.y*53.+sin(uv.x*11.));
+    base=mix(base,base*vec3(.78,.95,.93),rockGrove*.66);
+    gloss=.085+rockGrove*.066*smoothstep(.48,.73,fine.b);
   } else if(kind==27){
     float fray=texture(grain,vec2(uv.x*1.3+uv.y*.27,uv.y*1.4-time*.38)).r;
     opacity=(1.-smoothstep(.31,1.,abs(uv.x)))*smoothstep(.28,.58,fray)*uv.y*(1.-uv.y)*1.76;
@@ -516,7 +617,7 @@ void main(){
       float gray=dot(mat.tint,vec3(.3,.59,.11));
       mat.tint=mix(vec3(gray)*vec3(1.09,1.034,.937),mat.tint,.16+.43*wetness);
       mat.tint*=.81+.24*season;
-    }else if(kind==14||kind==31||kind==37||kind==42){
+    }else if(kind==14||kind==31||kind==37||kind==42||kind==44){
       // Along-axis UVs are transported by the rings of limbs and logs.
       // Derivatives keep the photographed relief in that same tangent frame.
       vec2 grainUV=vec2(uv.x,uv.y*.81);
@@ -550,13 +651,18 @@ void main(){
       if(kind==36)tint*=.77+.24*smoothstep(.15,.75,uv.y);
       if(kind==41)tint*=.662+.23*smoothstep(.31,.70,coarse);
       if(kind==8)tint*=.72+.21*coarse+.04*step(p.z,149.);
+      if(kind==26)tint*=mix(vec3(1.),vec3(.76,.86,.89),rockGrove*.63);
     }else if(layer>2.5&&layer<4.5){
       tint*=1.-wetness*.22;
     }
     base=mix(base,tint,scan*alive);
+    if(kind==44||kind==47)base*=.49+.34*smoothstep(.24,.83,breakup);
+    if(kind==31||kind==38)base*=mix(1.,.81+.13*smoothstep(.28,.73,tile.r),rockGrove);
     if(kind==0){
       vec3 sediment=vec3(.282,.337,.319)*(1.+.42*(fine.b-.54));
       base=mix(base,sediment,channel*.38);
+      vec3 rainClay=base*vec3(.84,.79,.71)+vec3(.022,.009,.008);
+      base=mix(base,rainClay,grove*.51);
     }
     vec3 tangent=mat.slope-N*dot(N,mat.slope);
     N=normalize(N+tangent*((kind==3||kind==29)?.68:kind==2?.89:kind==14?.69:1.02)*alive);
@@ -568,8 +674,15 @@ void main(){
     float quartz=smoothstep(.64,.89,n(p.xz*2.40+.037*tile.r));
     base=mix(base,base*.49,split*.54);
     base=mix(base,vec3(.848,.817,.734),quartz*.084);
+    float stratum=n(vec2(p.x*.21+p.z*.34,p.y*.39-p.z*.102)+vec2(.049*tile.r,.018*fine.g));
+    float rusty=n(p.xz*.33+.032*tile.b);
+    float iron=smoothstep(.43,.77,rusty)*smoothstep(.11,.64,1.-N.y);
+    base=mix(base,base*vec3(1.01,.81,.65),iron*.27);
+    float darkBand=smoothstep(.58,.77,stratum)*smoothstep(.29,.60,coarse);
+    base*=1.-.17*darkBand;
+    gloss+=.10*quartz*(1.-darkBand);
   }
-  float mossResponse=kind==18||kind==28||kind==43?1.:moss;
+  float mossResponse=kind==18||kind==28||kind==43||kind==45?1.:moss;
   float dew=.0;
   if(mossResponse>.075&&dist<20.&&kind!=9){
     vec2 uv,dx,dy;
@@ -582,6 +695,7 @@ void main(){
     float rim=(1.-smoothstep(8.,20.,dist))*smoothstep(.075,.91,mossResponse);
     float tint=smoothstep(.14,.79,micro.b);
     vec3 tip=mix(vec3(.58,.708,.54),vec3(1.26,1.19,.92),tint);
+    tip=mix(tip,mix(vec3(.61,.755,.69),vec3(1.15,1.20,1.04),tint),rockGrove);
     base*=mix(vec3(1.),tip,.84*rim);
     vec2 flex=(micro.rg-.5)*1.12*rim;
     vec3 slope=tangent==0?vec3(0.,flex.y,flex.x):
@@ -596,13 +710,24 @@ void main(){
   if(probeMix>.01)sky=mix(sky,forestFill(N),probeMix*(1.-openness)*.71);
   vec3 bounce=vec3(.157,.198,.064)*(1.-top*.62)*(.51+garden*.43);
   vec3 fill=(sky+bounce)*(.77+.29*coarse)*(.75+.25*canopy);
-  vec3 direct=vec3(2.94,2.417,1.64)*face*beam;
-  vec3 c=base*base*(fill+direct)*lightness*lightness;
-  bool porous=kind==18||kind==28||kind==43;
+  // Shaded wood has green-blue diffuse fill only; sunlight through the
+  // broken upper canopy brings back the crisp chartreuse at leaf edges.
+  fill*=mix(vec3(1.),vec3(.72,.90,.868)+vec3(.16,.12,.032)*beam,rockGrove*.83);
+  vec3 direct=mix(vec3(2.94,2.417,1.64),vec3(2.84,2.58,1.70),rockGrove*.64)*face*beam;
+  vec2 nearWindow=(p.xz-vec2(1.12,296.4))*vec2(.245,.16);
+  vec2 farWindow=(p.xz-vec2(-3.23,312.5))*vec2(.185,.115);
+  float windows=max(exp(-dot(nearWindow,nearWindow)),.76*exp(-dot(farWindow,farWindow)));
+  float falling=smoothstep(22.,31.,p.y)*(1.-smoothstep(35.,43.,p.y));
+  vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
+  vec3 c=base*base*(fill+direct+reflectedLeaves)*lightness*lightness;
+  bool porous=kind==18||kind==28||kind==43||kind==45;
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
-  if(leaf)r=.37+.30*fine.r;
+  if(leaf)r=kind==49?.296+.30*fine.r:.37+.30*fine.r;
+  bool mature=kind==44||kind==47;
+  float barkWet=smoothstep(.52,.77,coarse*.57+.43*tile.b);
+  if(mature)r=max(r,.77-.22*barkWet);
   if(porous)r=.82+.13*fine.r;
   vec3 f0=mix(vec3(.033,.036,.032),vec3(.022,.025,.025),coat);
   if(leaf)f0=vec3(.025,.031,.018);
@@ -615,6 +740,7 @@ void main(){
     incoming=mix(incoming,capture/(1.+.55*capture),probeMix*.71*(1.-openness));
   }
   float exposed=clamp((.17+.83*gloss)*(1.-moss*.71)+coat*.61+(leaf?.21:0.),.02,1.);
+  if(mature)exposed*=.26+.22*barkWet;
   c+=exposed*beam*min(vec3(1.29),spec*vec3(2.91,2.37,1.69));
   if(dew>.01){
     float glisten=pow(max(0.,dot(reflected,sun)),42.);
@@ -634,10 +760,13 @@ void main(){
   vec3 col=tone(c);
   float humid=1.-smoothstep(1.75,12.2,p.y-eye.y);
   float fogScale=(.017+.0085*garden)*(.69+.42*humid)*(1.-.92*openness);
+  fogScale*=mix(1.,.88,forestMood);
   float mist=1.-exp(-pow(dist*fogScale,1.47));
   mist=mix(mist,1.,smoothstep(37.5,52.,dist)*(1.-openness));
   vec3 fog=mix(mix(vec3(.477,.564,.574),vec3(.427,.561,.581),humid),vec3(.70,.819,.905),openness);
-  fog+=pow(facing,6.)*vec3(.38,.335,.173);
+  vec3 groveAir=mix(vec3(.313,.438,.368),vec3(.414,.526,.426),1.-humid);
+  fog=mix(fog,groveAir,max(forestMood*.86,riverAir*.29)*(1.-openness));
+  fog+=pow(facing,6.)*mix(vec3(.38,.335,.173),vec3(.46,.425,.232),forestMood);
   col=mix(col,fog,mist);
   col+=vec3(.46,.365,.22)*pow(facing,18.)*(.046+.157*mist);
   pixel=vec4(col,opacity);
@@ -689,8 +818,11 @@ void main(){
     }
     float where=max(0.,dot(ray,sun));
     float volume=(1.-exp(-d*.071))*(.058+.42*pow(where,4.1));
-    c+=vec3(1.,.874,.65)*scatter/float(probes)*volume*(1.-openness);
-    c+=vec3(.010,.016,.020)*garden*smoothstep(5.,32.,z);
+    vec3 shaft=mix(vec3(1.,.874,.65),vec3(1.,.94,.658),forestMood);
+    c+=shaft*scatter/float(probes)*volume*(1.-openness)*(1.+forestMood*.44);
+    c+=vec3(.007,.012,.009)*garden*smoothstep(5.,32.,z);
+    float air=riverAir*smoothstep(8.,32.,z)*(1.-smoothstep(.025,.235,ray.y));
+    c+=vec3(.019,.029,.023)*air;
   }
   vec3 close=(texture(colorBuffer,p+vec2(texel.x,0.)).rgb+texture(colorBuffer,p-vec2(texel.x,0.)).rgb
         +texture(colorBuffer,p+vec2(0.,texel.y)).rgb+texture(colorBuffer,p-vec2(0.,texel.y)).rgb)*.25;
