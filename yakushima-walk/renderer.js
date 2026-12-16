@@ -1,7 +1,8 @@
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=7'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,finishFragment} from './shaders.js?v=7'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=8'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=8'
 import {loadMaterials} from './materials.js?v=6'
+import {mossMicroTile} from './micro-material.js?v=8'
 
 function program(gl,vert,frag) {
   const p=gl.createProgram()
@@ -130,6 +131,35 @@ function plants() {
   return c
 }
 
+function crownPattern(){
+  const c=document.createElement('canvas')
+  c.width=c.height=256
+  const g=c.getContext('2d'),R=random(798152)
+  g.fillStyle=g.strokeStyle='#fff'
+  function leaf(x,y,p,l,w){
+    const dx=Math.cos(p)*l,dy=Math.sin(p)*l
+    g.beginPath();g.moveTo(x,y)
+    g.quadraticCurveTo(x+dx*.32-dy*w,y+dy*.32+dx*w,x+dx,y+dy)
+    g.quadraticCurveTo(x+dx*.67+dy*w,y+dy*.67-dx*w,x,y);g.fill()
+  }
+  const tangents=[-.92,-.79,-.55,-.18,.23,.47,.72,.92]
+  for(let k=0;k<31;k++){
+    const f=(k+.5)/31,side=k%2?1:-1
+    const width=(.47+.53*Math.sin(Math.PI*f))*(.60+.40*R())
+    const x=127+side*(14+98*width*R()),y=18+217*f
+    const a=(side===-1?Math.PI:0)+tangents[k%tangents.length]*.74
+    const length=21+R()*38
+    g.beginPath();g.moveTo(129,248-218*f);g.lineTo(x,y);g.lineWidth=1.2+R()*1.9;g.stroke()
+    for(let j=0;j<6;j++){
+      const t=(j+.31)/6,angle=a+(j%2===0?-1:1)*(.81+R()*.72)
+      const atX=x+t*length*Math.cos(a),atY=y+t*length*Math.sin(a)
+      const len=(.47+.57*R())*(14+13*(1-t))
+      leaf(atX,atY,angle,len,.17+.18*R())
+    }
+  }
+  return c
+}
+
 export function createRenderer(canvas) {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'})
   if(!gl)throw Error('WebGL 2')
@@ -137,6 +167,8 @@ export function createRenderer(canvas) {
   const terrain=program(gl,vertex(),fragment)
   const depth=program(gl,vertex(true),depthFragment)
   const finish=program(gl,skyVertex,finishFragment)
+  let optics=null
+  try{optics=program(gl,vertex(),waterFragment)}catch{/* Keep the original transparent-water pass. */}
   const phone=matchMedia('(pointer: coarse)').matches||innerWidth<700
   const edge=phone?1024:2048
   const maxArea=phone?960000:1980000
@@ -161,9 +193,18 @@ export function createRenderer(canvas) {
   texture(0)
   gl.texImage2D(T,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,texels(512))
   gl.generateMipmap(T)
+  texture(11)
+  const mossSize=128
+  gl.texImage2D(T,0,gl.RGBA,mossSize,mossSize,0,gl.RGBA,gl.UNSIGNED_BYTE,mossMicroTile(mossSize))
+  gl.generateMipmap(T)
   texture(1)
   gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,plants())
   gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.generateMipmap(T)
+  texture(12)
+  gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,crownPattern())
+  gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   gl.generateMipmap(T)
   texture(3)
   const sign=document.createElement('canvas');sign.width=512;sign.height=256
@@ -210,6 +251,49 @@ export function createRenderer(canvas) {
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Scene buffer')
   }
 
+  // This pair only exists while the player can see water. Using a separate
+  // framebuffer avoids a texture/render-target feedback loop.
+  let backdrop=null
+  function releaseBackdrop(){
+    if(!backdrop)return
+    gl.deleteFramebuffer(backdrop.buffer)
+    gl.deleteTexture(backdrop.base)
+    gl.deleteTexture(backdrop.depth)
+    backdrop=null
+  }
+  function captureWater(w,h){
+    if(!optics)return false
+    try{
+      const resize=!backdrop||backdrop.w!==w||backdrop.h!==h
+      if(resize){
+        releaseBackdrop()
+        const buffer=gl.createFramebuffer(),base=texture(9),depth=texture(10)
+        backdrop={buffer,base,depth,w,h}
+        gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
+        for(const [unit,id,format,storage,kind,filter] of [
+          [9,base,gl.RGBA,gl.RGBA8,gl.UNSIGNED_BYTE,gl.LINEAR],
+          [10,depth,gl.DEPTH_COMPONENT,gl.DEPTH_COMPONENT24,gl.UNSIGNED_INT,gl.NEAREST]
+        ]){
+          gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(T,id)
+          gl.texImage2D(T,0,storage,w,h,0,format,kind,null)
+          gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,filter)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+          gl.framebufferTexture2D(gl.FRAMEBUFFER,unit===9?gl.COLOR_ATTACHMENT0:gl.DEPTH_ATTACHMENT,T,id,0)
+        }
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Water capture unavailable')
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,scene)
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,backdrop.buffer)
+      gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+      if(resize&&gl.getError()!==gl.NO_ERROR)throw Error('Water capture unsupported')
+      return true
+    }catch{
+      releaseBackdrop()
+      optics=null
+      return false
+    }finally{gl.bindFramebuffer(gl.FRAMEBUFFER,scene)}
+  }
+
   function upload({vertices,indices}) {
     const {ordered,opaque}=packLayers(vertices,indices)
     const vao=gl.createVertexArray(),v=gl.createBuffer(),e=gl.createBuffer()
@@ -241,7 +325,7 @@ export function createRenderer(canvas) {
     if(requestedHorizon||typeof Worker!=='function')return
     requestedHorizon=true
     try{
-      const worker=new Worker(new URL('./horizon-worker.js?v=7',import.meta.url),{type:'module'})
+      const worker=new Worker(new URL('./horizon-worker.js?v=8',import.meta.url),{type:'module'})
       horizonWorker=worker
       const finish=()=>{worker.terminate();if(horizonWorker===worker)horizonWorker=null}
       worker.onmessage=e=>{if(!mountains)horizonData=e.data;finish()}
@@ -285,6 +369,10 @@ export function createRenderer(canvas) {
     if(u.surfaceColor)gl.uniform1i(u.surfaceColor,6)
     if(u.surfaceRelief)gl.uniform1i(u.surfaceRelief,7)
     if(u.probeMap)gl.uniform1i(u.probeMap,8)
+    if(u.beforeColor)gl.uniform1i(u.beforeColor,9)
+    if(u.beforeDepth)gl.uniform1i(u.beforeDepth,10)
+    if(u.mossMicro)gl.uniform1i(u.mossMicro,11)
+    if(u.crownAlpha)gl.uniform1i(u.crownAlpha,12)
     if(u.anchor)gl.uniform3fv(u.anchor,anchor)
   }
   function shadows(z,time) {
@@ -329,10 +417,6 @@ export function createRenderer(canvas) {
       gl.uniform1f(u.openness,opened)
     }
     gl.bindVertexArray(null)
-    gl.disable(gl.DEPTH_TEST)
-    viewUniforms(sky)
-    gl.drawArrays(gl.TRIANGLES,0,3)
-    gl.enable(gl.DEPTH_TEST)
     viewUniforms(terrain)
     gl.uniform3fv(terrain.u.eye,eye)
     gl.uniform1f(terrain.u.shadowStep,1/edge);gl.uniform1f(terrain.u.garden,moss)
@@ -357,14 +441,29 @@ export function createRenderer(canvas) {
       if(near)paint(near)
     }
     if(mountains&&z>523)paint(mountains)
+    // Late sky means the volume shader shades only background pixels.
+    // Run it before copying the opaque buffers for the stream optics.
+    gl.bindVertexArray(null)
+    gl.depthFunc(gl.LEQUAL);gl.depthMask(false)
+    viewUniforms(sky)
+    gl.uniform3fv(sky.u.eye,eye)
+    gl.uniform1f(sky.u.lowSky,low?1:0)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    gl.depthMask(true);gl.depthFunc(gl.LESS)
     if(water.length){
+      if(captureWater(width,height)){
+        viewUniforms(optics)
+        gl.uniform3fv(optics.u.eye,eye)
+        gl.uniform1f(optics.u.reflectionTier,low?0:1)
+        gl.uniform1f(optics.u.probeMix,smooth(0,410,performance.now()-lit))
+      }else gl.useProgram(terrain.p)
       gl.enable(gl.BLEND)
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
       gl.depthMask(false)
       for(let i=water.length-1;i>=0;i--)paint(water[i],true)
       gl.depthMask(true)
       gl.disable(gl.BLEND)
-    }
+    }else if(z>182&&backdrop)releaseBackdrop()
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     gl.bindVertexArray(null)
     gl.disable(gl.DEPTH_TEST)

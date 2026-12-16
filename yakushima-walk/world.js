@@ -21,7 +21,7 @@ const {sin, cos, abs, pow, max, min, hypot, PI} = Math
 const TAU = 2*PI
 const SOIL=0, ROCK=1, BARK=2, WOOD=3, WATER=4, FERN=5, LEAF=6, CABLE=7,
   STEP=8, RIDGE=9, GRANITE=10, ROOF=11, WALL=12, BUSH=13, LOG=14, WINDOW=15, SIGN=16, LITTER=17,
-  MOSS=18, FROND=19, PEBBLE=20, DRY_LEAF=21, FIXING=22, TALUS=23, FALL=24, NEEDLE=25, WET_STONE=26, FOAM=27, FIBRE=28, BOARD=29, BED=30, ROOT=31, SPLINTER=32, CROWN=33, ANBO=34, SCREE=35
+  MOSS=18, FROND=19, PEBBLE=20, DRY_LEAF=21, FIXING=22, TALUS=23, FALL=24, NEEDLE=25, WET_STONE=26, FOAM=27, FIBRE=28, BOARD=29, BED=30, ROOT=31, SPLINTER=32, CROWN=33, ANBO=34, SCREE=35, LEDGE=36, SNAG=37, OLD_CEDAR=38, BROADLEAF=40
 const up=[0,1,0], across=[1,0,0]
 export function random(seed) {
   return () => {
@@ -77,7 +77,9 @@ class Mesh {
   // Rings transported along a centreline, with a fluted base for old cedars.
   tube(points,radii,kind,sides=6,shade=1,colony=0) {
     let axis,run=0
-    const offset=this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE,fluted=kind===BARK||kind===LOG||kind===ROOT
+    const offset=this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG
+    const aged=kind===OLD_CEDAR||kind===SNAG
+    const fluted=kind===BARK||kind===LOG||kind===ROOT||aged
     const period=max(1,Math.round(TAU*radii[0]*1.25)),ringSize=sides+(wrap?1:0)
     const samples=[]
     for(let k=0;k<points.length;k++){
@@ -93,7 +95,7 @@ class Mesh {
         const n=[0,1,2].map(j=>axis[j]*ca+B[j]*sa)
         const grad=(radii[max(0,k-1)]-radii[min(radii.length-1,k+1)])/Math.max(.24,hypot(...sub(end,start)))
         const surfaceNormal=unit(...n.map((v,j)=>v+tangent[j]*grad*.7))
-        const groove=fluted?1+.11*sin(j*12.2+offset)*cos(j*5.3)+.14*cos(j*3.14)/(k+1):1
+        const groove=fluted?1+(aged?.19:.11)*sin(j*12.2+offset)*cos(j*5.3)+(aged?.22:.14)*cos(j*3.14)/(k+1):1
         const r=radii[k]*groove
         const p=shift(points[k],n[0]*r,n[1]*r,n[2]*r)
         this.point(p,surfaceNormal,kind,shade*groove*(k||!fluted||colony?1:.57),
@@ -253,8 +255,14 @@ function surface(d,z) {
   }
   if(z>117&&z<151){
     const cut=ford(d)
-    const inWater=1-smooth(cut.width*.68,cut.width+1.32,abs(z-cut.z))
-    const riverbed=cut.h-.47+.12*sin(d*2.1+z*.92)+.1*hill
+    const distance=abs(z-cut.z)
+    const ledge=band(2.15,4.15,15.2,19.6,d)
+    const shelf=.37*sin(d*.81)+.18*cos(d*2.12)
+    const shore=cut.width+1.32+ledge*(.58+shelf)
+    const inWater=1-smooth(cut.width*.68,shore,distance)
+    let riverbed=cut.h-.47+.12*sin(d*2.1+z*.92)+.1*hill
+    riverbed+=ledge*(.35*smooth(cut.width*.71,cut.width+.43,distance)
+      +.40*smooth(cut.width+.34,shore,distance)+.1*shelf)
     y=mix(y,min(y,riverbed),inWater)
   }
   const clearing=band(271,288,311,325,z)*band(1.28,2.4,7.2,10.1,-d)
@@ -273,8 +281,9 @@ function surface(d,z) {
 function terrain(m,base) {
   const pos=[0,.48,.95,1.32,1.7,2.1,2.6,3.2,3.8,4.4,5.1,5.8,6.6,7.4,8.3,9.4,10.7,12.4,14.4,17,20,24,29,36,45]
   const x=pos.slice(1).reverse().map(d=>-d).concat(pos)
-  for(let row=0;row<=48;row++){
-    const z=base+.5*row,center=path(z),slope=(path(z+.1)-path(z-.1))*5
+  const rows=base===120?72:48
+  for(let row=0;row<=rows;row++){
+    const z=base+(SPAN/rows)*row,center=path(z),slope=(path(z+.1)-path(z-.1))*5
     for(let col=0;col<x.length;col++){
       const d=x[col],y=surface(d,z)
       const nx=surface(d-.12,z)-surface(d+.12,z)
@@ -312,6 +321,56 @@ function wake(m,point,stone,phase,direction,sample){
         m.point([x,y,z],up,FOAM,.71+t*.28,u,t)
       }
       if(i)m.cell(head-2,head-1,head+1,head)
+    }
+  }
+}
+// A handful of irregular overlapping shelves replace the huge single face
+// formed by the ford cut. Every bottom ring is below the actual soil.
+function bankLedge(m,d,z,rx,rz,h,seed){
+  const randomShape=random(seed),turn=.34+(randomShape()-.5)*.58,sides=17
+  const y=surface(d,z),p=[path(z)+d,y,z],f=ford(d)
+  const profile=[[.91,-.75],[1.09,-.44],[1.015,-.14],[.88,.073],[.66,.255],[.33,.304],[.01,.326]]
+  const angles=Array.from({length:sides},(_,i)=>i*TAU/sides+(randomShape()-.5)*.096)
+  const lobes=angles.map(a=>.88+.17*randomShape()+.12*sin(a*3.0+turn)+.057*cos(5*a))
+  const points=[]
+  for(let k=0;k<profile.length;k++){
+    const [w,base]=profile[k],row=[]
+    for(let j=0;j<sides;j++){
+      const a=angles[j],c=cos(a),s=sin(a),scale=lobes[j]*w
+      const x=p[0]+(rx*c-rz*s*turn)*scale,zz=z+(rz*s+rx*c*turn*.63)*scale
+      const dd=x-path(zz),ground=surface(dd,zz)
+      const fracture=cos(a*4.0+k*.66+turn)*.061+sin(a*7.2-k*.42)*.056
+      const fall=.24*s+.13*c
+      const yy=k===0?min(ground-.42,y-.69*h):
+        mix(y,ground,.60+max(0,.26-.075*k))+h*(base-.13*fall+fracture)
+      row.push([x,yy,zz])
+    }
+    points.push(row)
+  }
+  for(let k=0;k<profile.length;k++){
+    const row=points[k],start=m.n
+    for(let j=0;j<sides;j++){
+      const next=(j+1)%sides,before=(j+sides-1)%sides
+      const axis=sub(points[min(profile.length-1,k+1)][j],points[max(0,k-1)][j])
+      const n=cross(axis,sub(row[next],row[before]))
+      const q=row[j],a=angles[j]
+      m.point(q,[n[0],max(-.37,n[1]),n[2]],LEDGE,.79+.13*sin(a*3.81+turn)+.021*k,
+        a/TAU,clamp((q[1]-f.h)*.32,0,1))
+      if(k)m.cell(start+j-sides,start+next-sides,start+next,start+j)
+    }
+  }
+  // Any raised moss starts directly on an exposed vertex. Sampling a
+  // separate ground height here would leave disks floating above steep faces.
+  for(let k=3;k<profile.length-1;k++){
+    for(let j=0;j<sides;j++){
+      const at=points[k][j]
+      if(randomShape()>.37||sin(j*.9+k*.49)<-.16||
+         at[1]<surface(at[0]-path(at[2]),at[2])-.045)continue
+      const axis=sub(points[k+1][j],points[k-1][j])
+      const edge=sub(points[k][(j+1)%sides],points[k][(j+sides-1)%sides])
+      const n=cross(axis,edge)
+      if(n[1]>.42)m.tuft(shift(at,n[0]*.013,n[1]*.013,n[2]*.013),n,
+        .11+.14*randomShape(),.63+.36*randomShape(),Math.floor(randomShape()*98742))
     }
   }
 }
@@ -427,6 +486,22 @@ function waterways(m,base){
       j%4===0?WET_STONE:ROCK,.76+.26*bankSeed(),10,j%3===0?1.07:.39)
     if(j%5===1&&abs(d)<6.16&&grade<.45)fernShape(m,shift(p,.57*a,a*.48,.36*a),.37+.22*bankSeed(),false,.86)
   }
+  for(const [d,z,rx,rz,h] of [[4.31,137.98,1.41,.97,.84],[5.84,138.53,1.87,1.08,.96],
+    [7.52,138.18,1.64,.75,.77],[8.76,139.10,2.44,1.28,1.11],
+    [11.41,138.91,2.01,1.31,.97],[13.02,139.61,2.62,1.51,1.23],[15.4,140.31,2.31,1.37,1.15]]){
+    bankLedge(m,d,z,rx,rz,h,3861+Math.round(d*268))
+  }
+  // Exposed cushions interrupt the moving reflections into separate runs.
+  const eddies=random(209451)
+  for(const [d,v,a] of [[2.5,.04,.44],[3.78,-.39,.61],[5.1,.35,.68],[6.33,-.52,.53],[8.21,.29,.80],
+    [9.66,-.34,.67],[12.22,.38,.53]]){
+    const r=ford(d),z=r.z+v*r.width,x=path(z)+d,p=[x,r.h-a*.28,z]
+    m.rock(p,a,a*(.58+eddies()*.40),a*(.72+.31*eddies()),WET_STONE,.73+.23*eddies(),12,1.11)
+    wake(m,p,a*.81,1979+Math.floor(d*915),[.995,.101],(x,z)=>{
+      const q=x-path(z),f=ford(q),u=(z-f.z)/(f.width+.27)
+      return f.h+.025*sin(q*8.41+u*4.1)+.025*cos(q*11.4-u*8)
+    })
+  }
   for(let k=0;k<10;k++){
     const z=130.5+k*.71+(R()-.5)*.17,d=(R()-.5)*.53
     const height=.34+R()*.18
@@ -459,7 +534,8 @@ function branchCrossesClimb(a,b,r){
 }
 function cedar(m,p,radius,height,near) {
   const R=m.R
-  const twist=TAU*R(),lean=(R()-.5)*height*.15,extra=(R()-.5)*height*.1
+  const twist=TAU*R(),contrasting=near&&p[2]>273&&p[2]<342&&sin(p[0]*2.19+p[2]*.61)>.39
+  const lean=(R()-.5)*height*(contrasting?.245:.15),extra=(R()-.5)*height*(contrasting?.192:.1)
   const levels=[-.1,.026,.09,.33,.64,.86,1]
   const axis=levels.map((k,i)=>shift(p,lean*k+sin(k*8+twist)*k,
     i===0?-1:k*height,extra*k+.4*k*cos(k*8)))
@@ -723,23 +799,56 @@ function roughClimb(m,base){
   }
 }
 
+function oldGrowth(m,d,z,height,lean){
+  const R=m.R,p=[path(z)+d,surface(d,z)-.24,z]
+  const w=(.87+height*.025),s=Math.sign(d)
+  const axis=[p,shift(p,s*.14,height*.065,-.04),
+    shift(p,s*.36,height*.163,-.03),shift(p,s*.4+lean*.11,height*.34,.15),
+    shift(p,lean*.57,height*.53,.29),shift(p,lean*.71,height*.73,.52),
+    shift(p,lean,height*.90,.81),shift(p,lean*1.10,height,1.0)]
+  m.tube(axis,[1.37,1.06,.87,.68,.56,.41,.27,.06].map(t=>w*t),
+    OLD_CEDAR,16,.71+.12*R(),1.09)
+  const start=axis[2],b=shift(start,-s*1.09,height*.084,.64)
+  const fork=shift(b,-s*.58,height*.16,1.03),u=shift(fork,s*.36,height*.15,.57)
+  const v=shift(fork,-s*.52,height*.11,1.13)
+  m.tube([start,b,fork,u],[w*.48,.43,.20,.086],OLD_CEDAR,12,.81)
+  m.tube([b,fork,v],[w*.32,.26,.07],OLD_CEDAR,10,.83)
+  for(let i=0;i<8;i++){
+    const a=i*2.4+.24*R(),r=(1.15+R())*w
+    const from=ring(axis[1],a,w*.56,-.14),hinge=ring(p,a,r*.77,.09)
+    const d0=hinge[0]-path(hinge[2]);hinge[1]=surface(d0,hinge[2])+.20
+    const tail=ring(p,a+.11,r*1.40,0)
+    tail[1]=surface(tail[0]-path(tail[2]),tail[2])-.20
+    if(abs(tail[0]-path(tail[2]))>1.53)
+      m.tube([from,hinge,tail],[w*.25,w*.14,.023],ROOT,8,.73+.18*R(),.91)
+  }
+  // Open intervals in the canopy, plus drooping groups at the forks.
+  for(let j=0;j<26;j++){
+    const a=j*2.393+R()*.74,point=j%6<2?shift(fork,0,.30+1.24*R(),0):axis[4+j%3]
+    const l=1.17+R()*2.74
+    m.spray(ring(point,a,.39+R()*1.38,.56*R()),a,l,l*(.84+.22*R()),
+      (R()-.42)*1.77,j%3===1?BROADLEAF:j%3===2?LEAF:NEEDLE,.77+.326*R(),.17+.32*R())
+  }
+}
+
 function summitCrown(m,p,size,stem){
   const R=m.R
   const base=shift(p,(R()-.5)*size*.71,size*(.58+R()*.27),(R()-.5)*size)
   if(stem)m.tube([p,shift(p,.06,.44*size,0),base],[.13*size,.081*size,.032*size],ROOT,7,.70)
-  const t=TAU*R(),n=stem?6:5,phase=.75+R()*.32
+  const t=TAU*R(),n=stem?8:6,phase=.72+R()*.37
   for(let i=0;i<n;i++){
-    const a=t+i*2.4+R()*.27,w=size*(.39+.29*R())
-    const q=ring(base,a,i===0?0:size*(.26+.42*R()),i===0?size*.22:(R()-.59)*size*.44)
-    m.rock(q,w*.86,w*(.29+.32*R()),w*(.44+.42*R()),CROWN,phase*(.79+R()*.30),9)
-    for(let k=0;k<(stem?5:3);k++){
-      const t=a+k*2.39+.82*R(),l=w*(.47+.55*R())
-      const h=ring(q,t,w*(.21+R()*.37),w*(.22+.29*R()))
-      m.spray(h,t-.32,l,l*(.72+R()*.46),(R()-.54)*l*.65,k%3?BUSH:LEAF,
-        phase*(.81+.37*R()),l*(.13+R()*.27))
-      if(stem&&p[2]<568){
-        const point=ring(h,t,l*.37,l*.12),blade=l*(.17+.13*R())
-        leafBlade(m,point,t+.72,blade,blade*.31,blade*.14,FROND,phase*(.9+.28*R()))
+    const a=t+i*2.41+R()*.55,w=size*(.28+.34*R()**1.25)
+    const q=ring(base,a,i===0?0:size*(.17+.51*R()),i===0?size*.28:(R()-.52)*size*.64)
+    m.rock(q,w*.62,w*(.22+.28*R()),w*(.41+.37*R()),CROWN,phase*(.72+R()*.21),8)
+    const close=stem||p[2]<END+11
+    for(let k=0;k<(close?10:5);k++){
+      const t=a+k*2.39+.84*R(),l=w*(.49+.64*R())
+      const h=ring(q,t,w*(.16+R()*.56),w*(.16+.62*R()))
+      m.spray(h,t-.32,l,l*(.88+R()*.55),(R()-.56)*l*.76,BROADLEAF,
+        phase*(.74+.48*R()),l*(.10+R()*.29))
+      if(close&&k%3===0){
+        const point=ring(h,t,l*.37,l*.12),blade=l*(.18+.18*R())
+        leafBlade(m,point,t+.72,blade,blade*.31,blade*.14,FROND,phase*(.88+.30*R()))
       }
     }
   }
@@ -754,7 +863,9 @@ function graniteShelf(m,h){
       const x=5.31*sin(a)*lobe
       const front=cos(a),z=(front>.0?2.2:3.64)*front*lobe+.018
       const seam=smooth(.74,.98,sin(x*1.45+z*.64+.37*sin(z*1.7)))*.049
-      const rough=.062*sin(x*1.113+z*2.1)*sin(z*1.53-.60*x)-seam
+      const fracture=abs(z-(x*.391-.86+.16*sin(x*1.57+.11*(z+END))))
+      const fissure=(1-smooth(.02,.127,fracture))*smooth(-4.62,-3.87,x)*(1-smooth(1.94,2.59,x))
+      const rough=.062*sin(x*1.113+z*2.1)*sin(z*1.53-.60*x)-seam-.081*fissure
       const rounded=(.66+.25*sin(a-.4)+.11*sin(a*7))*smooth(.76,1,r)
       const y=h+.16-.26*r*r-rounded+rough
       row.push([x,y,END+z])
@@ -846,7 +957,22 @@ function sights(m,base) {
     const axis=[a0(-3.05,286.93,.46),a0(-3.7,287.84,.62),a0(-4.15,289.26,.51),
       a0(-3.64,290.72,.52),a0(-3.28,292.71,.44),a0(-2.54,294.87,.22)]
     const sizes=[.68,.72,.62,.55,.49,.29]
+    const logIndex=m.n
     m.tube(axis,sizes,LOG,16,.92,1)
+    const loft=17
+    const photos=[[(.03),(.16)], [.49,.72],[.81,.46]]
+    for(let i=0;i<axis.length-1;i++){
+      for(let j=0;j<loft-1;j++){
+        const pa=(logIndex+i*loft+j)*STRIDE,qa=pa+STRIDE*loft,ra=qa+STRIDE
+        if(m.v[pa+4]<.04||sin(i*1.7+j*.94)>.79)continue
+        for(const [f,g] of photos){
+          const at=[0,1,2].map(k=>(1-f)*m.v[pa+k]+f*mix(m.v[qa+k],m.v[ra+k],g))
+          const N=unit(...[3,4,5].map(k=>(1-f)*m.v[pa+k]+f*mix(m.v[qa+k],m.v[ra+k],g)))
+          const size=(.057+R()**1.58*.18)*(1.+.21*sin(i+j))
+          m.tuft(shift(at,N[0]*.012,N[1]*.012,N[2]*.012),N,size,.65+.33*R(),Math.round(R()*823641))
+        }
+      }
+    }
     const p=axis[0],forward=unit(...sub(axis[1],p)),side=cross(up,forward),crown=cross(forward,side)
     const around=(a,r,slide)=>p.map((v,j)=>v+r*(cos(a)*side[j]+sin(a)*crown[j])+forward[j]*slide)
     const center=around(0,.0,.041),cut=sizes[0]*.96
@@ -883,6 +1009,10 @@ function sights(m,base) {
       const z=287.23+i*1.07,d=-2.15-i*.23
       litterPile(m,a0(d,z,0),.23+.08*R(),11)
     }
+  }
+  if(here(296.6)){
+    oldGrowth(m,-5.77,296.6,15.7,-.90)
+    oldGrowth(m,6.44,304.1,18.9,.43)
   }
   if(here(295)){
     const z=295,p=[path(z)+3.6,surface(3.6,z),z]
@@ -939,33 +1069,34 @@ function sights(m,base) {
     // The near forested shoulder falls diagonally away along the left.
     // Crown volume, dead snags and a fine boundary against pale granite.
     for(let i=0;i<81;i++){
-      const z=END+1.42+R()**1.22*26.9,d=-4.48-.33*(z-END)-R()**1.41*12.2
+      const z=END+1.42+R()**1.22*26.9,d=-5.53-.31*(z-END)-R()**1.41*12.2
       if(z<END+3.1&&d> -5.6)continue
       const root=[path(z)+d,surface(d,z)-.08,z]
       const size=(.53+R()**1.3*1.32)*(1+.037*max(0,z-END))
       summitCrown(m,root,size,i%4===0||z<END+8&&i%2===0)
     }
-    for(const [d,z,long,tilt] of [[-7.6,561.4,5.7,-.26],[-11.1,564.8,6.23,.33],[-13.7,571.3,5.4,-.67]]){
-      const p=[path(z)+d,surface(d,z)-.08,z]
-      const a=shift(p,.36,long*.49,.13),b=shift(a,tilt,long*.38,-.27),c=shift(b,tilt*.46,long*.13,.09)
-      m.tube([p,a,b,c],[.29,.25,.15,.070],LOG,10,.76)
+    for(const [d,z,long,tilt,spread] of [[-7.6,561.4,5.3,-.62,1.19],[-12.4,566.3,7.1,.39,.77]]){
+      const p=[path(z)+d,surface(d,z)-.10,z]
+      const a=shift(p,-.11,long*.42,.36),b=shift(a,tilt,long*.44,-.31),c=shift(b,tilt*.33,long*.14,.09)
+      m.tube([p,a,b,c],[.32,.24,.134,.066],SNAG,13,.83)
       for(let j=0;j<4;j++){
-        const f=j%2?-1:1,q=shift(a,0,j*long*.092,.025*f)
-        m.tube([q,shift(q,f*(.68+j*.075),.1+.11*j,.24*f),
-          shift(q,f*(1.24-j*.1),.36+.075*j,.44*f)],[.08,.042,.016],LOG,7,.82)
+        if(j===2&&tilt>0)continue
+        const f=j%2?-1:1,q=shift(a,0,j*long*.091,.085*f)
+        m.tube([q,shift(q,f*(.51+j*.147)*spread,.1+.14*j,.29*f),
+          shift(q,f*(1.44-j*.27)*spread,.36+.095*j,.41*f)],[(.077-j*.012)*spread,.038,.013],SNAG,8,.85)
       }
     }
     for(let k=0;k<43;k++){
       const z=END+1+R()**1.41*20.4,d=-4.4-R()**1.2*13.2
       const p=[path(z)+d,surface(d,z)-.08,z]
       fern(m,p,.61+R()*.77,BUSH)
-      if(k%8===0&&z>END+4&&d<-8){
+      if(k===12&&z>END+4&&d<-11){
         const q=shift(p,-.39,2.68,.16),tip=shift(q,.34,2.68+R()*.7,-.19)
-        m.tube([p,q,tip],[.31,.175,.038],LOG,8,.72+R()*.27)
+        m.tube([p,q,tip],[.31,.175,.038],SNAG,8,.72+R()*.27)
         for(let j=0;j<3;j++){
           const a=R()*TAU,start=shift(q,0,.48+j*.59,0)
           m.tube([start,ring(start,a,.61+j*.17,.19),ring(start,a+.11,1.06+j*.2,.49)],
-            [.091,.048,.009],LOG,6,.90)
+            [.091,.048,.009],SNAG,6,.90)
         }
       }
     }
