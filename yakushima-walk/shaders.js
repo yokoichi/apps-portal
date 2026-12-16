@@ -262,8 +262,8 @@ void main(){
   vec3 warpX=dFdx(warp),warpY=dFdy(warp);
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec3 original=N;
-  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38){
-    bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38;
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42){
+    bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
     bool summit=kind==10||kind==23||trail&&p.z>545.&&shoulder<.47;
@@ -276,7 +276,7 @@ void main(){
     }
     if(trunk){
       layer=2.;scan=.89;scale=.79;
-      bool alongWood=kind==14||kind==31||kind==37;
+      bool alongWood=kind==14||kind==31||kind==37||kind==42;
       vec2 trunkUV=alongWood?vec2(uv.x*.53,uv.y*.079):vec2((p.x+p.z*.65)*.43,p.y*.043);
       float fibre=alongWood?n(vec2(uv.x*1.93,uv.y*.055)+.034*tile.r)
         :mix(n(p.zy*vec2(.88,.059)+.028*tile.r),n(p.xy*vec2(.88,.059)+.031*tile.r),N.z*N.z);
@@ -302,8 +302,15 @@ void main(){
         moss*=.63+.34*smoothstep(.42,.72,.73*tile.r+.27*breakup);
         scale=.69;
       }
+      if(kind==42){
+        float splitRun=smoothstep(.48,.74,.64*split+.36*ageRidges);
+        base*=.76+.25*splitRun;
+        base=mix(base,vec3(.228,.142,.073),splitRun*.26);
+        moss*=.40+.29*smoothstep(.30,.82,N.y);
+        scan=.83;
+      }
       gloss=.15-.09*moss;
-      wetness=(kind==31?.31:kind==38?.27:.19)*(1.-moss);
+      wetness=(kind==31?.31:kind==38?.27:kind==42?.29:.19)*(1.-moss);
       N=normalize(N+vec3((split-.5)*.43,(coarse-.5)*.08,(ageRidges-.5)*.46));
     }else if(summit){
       layer=0.;scan=.72;scale=.84;
@@ -322,10 +329,15 @@ void main(){
       gloss=.14+.21*mica;
     }else{
       vec3 granite=mix(vec3(.095,.106,.11),vec3(.5,.498,.463),smoothstep(.14,.88,breakup));
-      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36)?0.:1.;
+      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41)?0.:1.;
       scan=kind==26?.82:kind==8?.67:.79;scale=kind==8?.99:kind==30?1.87:.56;
       if(kind==26||kind==30)granite=mix(vec3(.131,.171,.175),vec3(.71,.675,.594),smoothstep(.09,.83,breakup));
       if(kind==35)granite=mix(vec3(.171,.153,.125),vec3(.62,.551,.447),smoothstep(.16,.87,breakup));
+      if(kind==41){
+        granite=mix(vec3(.074,.101,.107),vec3(.460,.457,.399),smoothstep(.13,.9,breakup));
+        granite*=.74+.28*smoothstep(.33,.77,fine.r);
+        scan=.82;scale=.79;
+      }
       if(kind==36){
         float stratum=n(vec2(p.x*.127+p.z*.21,p.y*.93-p.z*.071)+vec2(.046*tile.r,.028*fine.g));
         float cleft=smoothstep(.54,.76,stratum);
@@ -351,6 +363,7 @@ void main(){
       if(kind==26)cover-=.079;
       if(kind==36)cover+=.08*uv.y-.077;
       moss=smoothstep(.55,.677,cover)*(1.-wear);
+      if(kind==41)moss=max(moss*.35,smoothstep(.225,.759,uv.y+(fine.r-.50)*.26)*.95);
       float byCreek=(1.-smoothstep(89.,111.,p.z))+.7*(smoothstep(123.,130.,p.z)*(1.-smoothstep(138.,146.,p.z)));
       wetness=clamp((.16+.84*byCreek)*smoothstep(.31,.64,tile.b+.17*(1.-original.y)),0.,1.)*(1.-moss);
       if(shoulder>.0){
@@ -363,6 +376,7 @@ void main(){
       }
       if(kind==26||kind==30)wetness=max(wetness,(kind==30?.94:.57)*(1.-moss));
       if(kind==36)wetness=max(wetness,(.24+.68*(1.-uv.y))*(1.-moss));
+      if(kind==41)wetness=max(wetness,(.20+.61*uv.y)*(1.-moss*.82));
       gloss=(trail?.11:(kind==20||kind==26)?.42:.37)*(1.-moss);
       moss*=1.-channel*.81;
       wetness=max(wetness,channel*.77);
@@ -386,7 +400,7 @@ void main(){
     base*=mix(.63,1.06,smoothstep(-.50,.83,N.y))*(.79+.35*smoothstep(.33,.71,foliageTrace));
     N=normalize(N+vec3(fine.r-.5,leaves-.48,fine.g-.5)*.48);
     gloss=.035+.056*cavity;
-  } else if(kind==18||kind==28){
+  } else if(kind==18||kind==28||kind==43){
     float tiny=smoothstep(.18,.82,.45*tile.r+.33*fine.b+.22*fine.g);
     base=mix(vec3(.063,.132,.044),vec3(.41,.548,.152),tiny);
     base=mix(base,vec3(.296,.37,.087),.18*smoothstep(.39,.73,coarse));
@@ -394,6 +408,7 @@ void main(){
     if(N.y<.28)base*=.72+.2*tile.r;
     gloss=.038+.065*tiny;
     if(kind==28)base*=mix(.54,1.07,uv.y)*(1.0-.16*smoothstep(.55,.91,fine.g));
+    if(kind==43)base*=mix(vec3(.79,.92,.67),vec3(.99,1.07,.96),smoothstep(.26,.81,uv.x));
   } else if(leaf){
     if(dot(N,dir)>0.)N=-N;
     float variation=.52*tile.r+.3*fine.g+.18*uv.y;
@@ -501,7 +516,7 @@ void main(){
       float gray=dot(mat.tint,vec3(.3,.59,.11));
       mat.tint=mix(vec3(gray)*vec3(1.09,1.034,.937),mat.tint,.16+.43*wetness);
       mat.tint*=.81+.24*season;
-    }else if(kind==14||kind==31||kind==37){
+    }else if(kind==14||kind==31||kind==37||kind==42){
       // Along-axis UVs are transported by the rings of limbs and logs.
       // Derivatives keep the photographed relief in that same tangent frame.
       vec2 grainUV=vec2(uv.x,uv.y*.81);
@@ -516,12 +531,12 @@ void main(){
         float gray=dot(tint,vec3(.296,.611,.093));
         tint=mix(vec3(gray*.97+.074)*vec3(1.058,1.013,.921),tint,.23);
       }
-      mat=Surface(tint*(kind==31?.79:1.),x*(.5-relief.r)+y*(relief.g-.5),relief.b);
+      mat=Surface(tint*(kind==31?.79:kind==42?.84:1.),x*(.5-relief.r)+y*(relief.g-.5),relief.b);
     }else{
       // Unique material phases on neighbouring stones, with a gentle
       // domain warp that avoids obvious straight texture repeats.
       vec3 drift=warp;
-      if(kind==1||kind==8||kind==20||kind==23||kind==26||kind==35)
+      if(kind==1||kind==8||kind==20||kind==23||kind==26||kind==35||kind==41)
         drift+=vec3(.133,.049,.089)*uv.x;
       mat=sampledSurface(p*scale+drift,weights,dpdx*scale+warpX,dpdy*scale+warpY,layer);
     }
@@ -533,6 +548,7 @@ void main(){
       tint*=1.-wetness*.34;
       if(kind==35)tint=mix(tint,vec3(.343,.283,.202),.31);
       if(kind==36)tint*=.77+.24*smoothstep(.15,.75,uv.y);
+      if(kind==41)tint*=.662+.23*smoothstep(.31,.70,coarse);
       if(kind==8)tint*=.72+.21*coarse+.04*step(p.z,149.);
     }else if(layer>2.5&&layer<4.5){
       tint*=1.-wetness*.22;
@@ -553,7 +569,7 @@ void main(){
     base=mix(base,base*.49,split*.54);
     base=mix(base,vec3(.848,.817,.734),quartz*.084);
   }
-  float mossResponse=kind==18||kind==28?1.:moss;
+  float mossResponse=kind==18||kind==28||kind==43?1.:moss;
   float dew=.0;
   if(mossResponse>.075&&dist<20.&&kind!=9){
     vec2 uv,dx,dy;
@@ -582,7 +598,7 @@ void main(){
   vec3 fill=(sky+bounce)*(.77+.29*coarse)*(.75+.25*canopy);
   vec3 direct=vec3(2.94,2.417,1.64)*face*beam;
   vec3 c=base*base*(fill+direct)*lightness*lightness;
-  bool porous=kind==18||kind==28;
+  bool porous=kind==18||kind==28||kind==43;
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);

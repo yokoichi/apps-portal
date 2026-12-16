@@ -1,8 +1,9 @@
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
 import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=8'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=8'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=9'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
+import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
 
 function program(gl,vert,frag) {
   const p=gl.createProgram()
@@ -317,6 +318,11 @@ export function createRenderer(canvas) {
   const cache=new Map(),detail=new Map()
   let mountains=null,anchor=null,scale=1,lowest=null
   let horizonWorker=null,horizonData=null,requestedHorizon=false
+  let hero=null,heroData=null,wantHero=null
+  function heroReady(){
+    if(!wantHero)wantHero=loadHero().then(data=>{heroData=data;return !!data})
+    return wantHero
+  }
   function dispose(mesh){
     if(!mesh)return
     gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.e)
@@ -334,6 +340,12 @@ export function createRenderer(canvas) {
     }catch{/* Older browsers can still build it directly when required. */}
   }
   function prepare(z,low){
+    if(heroNear(z))heroReady()
+    if(!hero&&heroData&&heroNear(z)){
+      hero=upload(heroData)
+      heroData=null
+      anchor=null
+    }
     const center=Math.floor(z/SPAN)
     for(const [i,mesh] of cache)if(Math.abs(i-center)>2){
       dispose(mesh);cache.delete(i)
@@ -386,6 +398,7 @@ export function createRenderer(canvas) {
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.1,2)
     for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paint(mesh)
     for(const [i,mesh] of detail)if(mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17))paint(mesh)
+    if(hero&&Math.abs(HERO_Z-local)<31)paint(hero)
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
@@ -440,6 +453,7 @@ export function createRenderer(canvas) {
       const near=detail.get(i)
       if(near)paint(near)
     }
+    if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
     if(mountains&&z>523)paint(mountains)
     // Late sky means the volume shader shades only background pixels.
     // Run it before copying the opaque buffers for the stream optics.
@@ -475,5 +489,5 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,quality(factor){scale=factor}}
+  return {draw,ready,heroReady,quality(factor){scale=factor}}
 }
