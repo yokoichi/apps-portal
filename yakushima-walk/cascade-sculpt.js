@@ -1,7 +1,7 @@
 // Hiryu Otoshi: a fan of channels cut across the bank, not a ramp down
 // the river. All dimensions belong to the compressed scene, not a survey.
 const {sin,cos,abs,min,max,hypot}=Math
-const ROCK=1,FALL=24,WET_STONE=26,FOAM=27
+const STRIDE=10,ROCK=1,RIVER=4,FALL=24,WET_STONE=26,FOAM=27
 const smooth=(a,b,x)=>{
   const f=min(1,max(0,(x-a)/(b-a)))
   return f*f*(3-2*f)
@@ -22,6 +22,40 @@ function sheet(m,rows,cols,kind,sample){
     const length=hypot(nx,ny,nz)
     const id=m.point(p,length>1e-10?[nx/length,ny/length,nz/length]:[0,1,0],kind,p[3],p[4],p[5])
     if(k&&j)m.cell(id-w-1,id-w,id,id-1)
+  }
+}
+
+// Small spatial index over the actual submitted mesh faces. Looking up
+// the artist's continuous level() misses interpolation on a steep lip
+// and can leave appreciable air between a water sheet and its slab.
+function surfaceOf(m,start,end,kind){
+  const bins=new Map(),cell=.47,hash=(x,z)=>x+4096*z
+  const v=m.v,f=m.f
+  for(let i=start;i<end;i+=3){
+    const a=f[i]*STRIDE,b=f[i+1]*STRIDE,c=f[i+2]*STRIDE
+    if(kind!==undefined&&kind!==v[a+6])continue
+    const x=v[a],y=v[a+1],z=v[a+2]
+    const dx=v[b]-x,dz=v[b+2]-z,ex=v[c]-x,ez=v[c+2]-z
+    const det=dx*ez-dz*ex
+    if(abs(det)<1e-8)continue
+    const data=[x,y,z,ez/det,ex/det,dz/det,dx/det,v[b+1]-y,v[c+1]-y]
+    const x0=Math.floor(min(x,v[b],v[c])/cell),x1=Math.floor(max(x,v[b],v[c])/cell)
+    const z0=Math.floor(min(z,v[b+2],v[c+2])/cell),z1=Math.floor(max(z,v[b+2],v[c+2])/cell)
+    for(let zz=z0;zz<=z1;zz++)for(let xx=x0;xx<=x1;xx++){
+      const h=hash(xx,zz)
+      if(!bins.has(h))bins.set(h,[])
+      bins.get(h).push(data)
+    }
+  }
+  return (x,z)=>{
+    const bucket=bins.get(hash(Math.floor(x/cell),Math.floor(z/cell)))
+    let height=-Infinity
+    if(bucket)for(const [X,Y,Z,ez,ex,dz,dx,dy,ey] of bucket){
+      const p=x-X,q=z-Z
+      const a=p*ez-q*ex,b=q*dx-p*dz
+      if(a>=-1e-5&&b>=-1e-5&&a+b<=1.00001)height=max(height,Y+a*dy+b*ey)
+    }
+    return height
   }
 }
 
@@ -69,7 +103,9 @@ export function buildHiryu(m,{path,stream,groundY,random}){
     p[1]=top-(1-edge)*max(0,top-ground)
     return [...p,.78-dry*.33+grain*.24,u,t*12]
   }
+  const apronStart=m.m
   sheet(m,72,36,WET_STONE,apron)
+  const apronEnd=m.m,rock=surfaceOf(m,apronStart,apronEnd)
   // Cover the ridge line and split the flow with partially buried masses.
   // Use the same number of chunk RNG draws as the original nine boulders:
   // this change can't reshuffle the trees, pebbles or ferns downstream.
@@ -100,48 +136,132 @@ export function buildHiryu(m,{path,stream,groundY,random}){
       return [x+dx,v===0?min(y-.25,groundY(x+dx,z+dz)-.29):y,z+dz,.31+(wet?.38:.63)*v,phase,v]
     })
   }
-  function current(i,t,s,rise=0){
-    const u=lane(t,i,s)
-    return position(t,u,level(t,u)+rise+.011*sin(t*112+i+s*6))
+  const streamStart=m.m,outcrops=surfaceOf(m,apronEnd,streamStart)
+  const bankWater=surfaceOf(m,0,apronStart,RIVER)
+  const curved=(q,limit=.98)=>min(limit,max(-limit,q))
+  // Each gravity run pinches on a steep face, then fans a little where
+  // its speed falls at the foot. The dry seams between them remain open.
+  const slope=(t,u)=>(level(min(1,t+.009),u)-level(max(0,t-.009),u))/.018
+  function current(i,t,s){
+    const a=lane(t,i,-1),b=lane(t,i,1),mid=(a+b)*.5
+    const velocity=smooth(2.6,18.3,slope(t,mid))
+    const relief=.5-.5*cos(35*t+i*1.7)
+    const spread=.56+.062*(i===1)-.17*velocity+.19*relief+.085*sin(21*t+2*i)**2
+    const lean=.16*sin(15*t+i)+.09*sin(40*t-i*3)
+    const u=mid+curved(lean+s*spread)*(b-a)*.5
+    const p=position(t,u,0),h=rock(p[0],p[2])
+    // Shallow at the wetted margins; a few cm thicker at the centre of
+    // the fast fall. Beneath a boulder the opaque boulder hides the flow.
+    const wet=1-abs(s)**1.8
+    p[1]=(Number.isFinite(h)?h:level(t,u)-.095)+.016
+      +wet*(.027+velocity*.055)+wet*.007*sin(t*119+i*6+s*5)
+    return p
   }
+  // UV.x is bank-to-bank; UV.y increases uphill for both kinds of fall.
   for(let i=0;i<3;i++){
-    sheet(m,80,7,FALL,(t,s)=>[...current(i,t,s),.99,s,t*9.2+i*1.34])
+    sheet(m,94,7,FALL,(t,s)=>[...current(i,t,s),1,s,t*9.2+i*1.34])
   }
-  // At high water the right hand channel spills over the broken lip
-  // and runs obliquely back down into the stream below the cascade.
-  function spill(i,v,s,rise=0){
-    const k=.84-.576*v
-    const t=.303+.192*v+i*.169+.020*sin(5*v+i*4)+s*(.067+.009*cos(11*v+i*3))
-    const p=apron(t,k)
-    p[1]+=.084+rise+.018*sin(v*42+s*5)
+  // Two narrow cross-cut gullies turn toward the landing pool. Warp
+  // their cross section in longitudinal rock coordinates to follow the
+  // fan rather than lying broadside across damp moss.
+  const spillRows=56
+  const spillPath=(i,v)=>[.300+.199*v+i*.169+.023*sin(5*v+i*4)+.015*sin(v*13+i*2),
+    .89-.64*v+.019*sin(12*v+i*2)]
+  // Nudge the side paths into gaps between the existing emergent rocks.
+  // Constrain the choice to the old gullies and average it along the
+  // groove. A steep boulder never raises the flow up over its crown.
+  const spillRoute=[0,1].map(i=>{
+    let samples=Array.from({length:spillRows+1},(_,k)=>{
+      const v=k/spillRows,[t,u]=spillPath(i,v)
+      const fade=smooth(.12,.34,v)*(1-smooth(.84,1,v))
+      let goal=[0,0],best=Infinity
+      for(const du of [-.048,0,.041,.080])for(const dt of [-.053,-.027,0,.022,.047]){
+        const p=apron(t+fade*dt,u+fade*du),h=rock(p[0],p[2])
+        const shadow=outcrops(p[0],p[2])-h
+        const cost=1.12*smooth(.006,.31,shadow)+4.37*abs(dt)+2.43*abs(du)
+        if(cost<best){best=cost;goal=[dt*fade,du*fade]}
+      }
+      return goal
+    })
+    for(let pass=0;pass<4;pass++)samples=samples.map((q,k)=>k&&k<spillRows?
+      q.map((a,j)=>.46*a+.27*(samples[k-1][j]+samples[k+1][j])):q)
+    return samples
+  })
+  function spill(i,v,s){
+    const k0=Math.floor(v*spillRows),frac=v*spillRows-k0
+    const a=spillRoute[i][k0],b=spillRoute[i][min(spillRows,k0+1)]
+    const [T,K]=spillPath(i,v)
+    const t=T+a[0]+frac*(b[0]-a[0])
+      +s*(.038+.017*smooth(.1,.91,v)+.009*cos(11*v+i*3))
+    const k=K+a[1]+frac*(b[1]-a[1])
+    const p=apron(t,k),h=rock(p[0],p[2])
+    const wet=1-abs(s)**1.55
+    p[1]=(Number.isFinite(h)?h:p[1])+.012+wet*(.036+.028*cos(v*13+i)**2)
     return p.slice(0,3)
   }
+  for(let i=0;i<2;i++)
+    sheet(m,spillRows,7,FALL,(v,s)=>[...spill(i,v,s),.99,s,v*4.8-i*.88])
+  const sheetWater=surfaceOf(m,streamStart,m.m,FALL)
+  function film(x,z,intensity,s,v){
+    const y=max(sheetWater(x,z),bankWater(x,z))
+    return Number.isFinite(y)?[x,y+.013,z,intensity,s,v]:[x,groundY(x,z)-.015,z,0,s,v]
+  }
+  // The toes feather out along the moving water. The seven lobes do
+  // not share the same length, angle or radius, so the current carries
+  // away ragged lace instead of painting concentric circles.
   for(let i=0;i<2;i++){
-    sheet(m,32,10,FALL,(v,s)=>[...spill(i,v,s),1,s,v*4.8-i*.88])
-    for(let k=0;k<4;k++){
-      const c=(riffle()-.5)*1.42,a=.20+.066*k
-      sheet(m,14,3,FOAM,(v,s)=>[...spill(i,v*.54+a,c+s*.174,.019),.85,s,1-v])
+    let at=.22
+    for(let k=4;k<=61;k++){
+      const t=k*.009,[x,y,z]=spill(i,t,0),r=bankWater(x,z)
+      if(Number.isFinite(r)&&y>r-.025&&outcrops(x,z)<y+.02){at=t;break}
+    }
+    const [x,,z]=spill(i,at,0),[xx,,zz]=spill(i,max(.006,at-.062),0)
+    const speed=hypot(xx-x,zz-z)||1,dx=(xx-x)/speed,dz=(zz-z)/speed
+    for(let j=0;j<7;j++){
+      const phase=riffle(),slip=(riffle()-.5)*.35,length=.23+.72*riffle()
+      const curve=(j-3)*(.040+.12*riffle()),width=.034+.064*riffle()
+      sheet(m,10,3,FOAM,(v,s)=>{
+        const t=.002+v*length,off=slip+curve*v**.86+.035*sin(7*v+phase*9)
+          +s*(width*(.29+.71*sin(Math.PI*v)))
+        return film(x+t*dx-off*dz,z+t*dz+off*dx,.74+.24*phase,s,v)
+      })
     }
   }
-  // A short crescent of churn in the pool under each side spill; seat
-  // the flecks on the existing river, not on the inclined water sheet.
-  for(let i=0;i<2;i++)for(let j=0;j<4;j++){
-    const [x,,z]=spill(i,.126,(riffle()-.5)*.31)
-    const radius=.29+.16*j
-    sheet(m,12,3,FOAM,(v,s)=>{
-      const a=(v-.33)*2.9,d=radius+.09*s+.077*cos(8*v+i)
-      const xx=x+cos(a)*d,zz=z+sin(a)*d
-      return [xx,stream(zz).h+.042+.018*sin(zz*4),zz,.83,s,v]
-    })
+  // A few narrow aerated filaments below the most visible oblique
+  // lips. These lie on the submitted water surface and end rapidly
+  // before covering the otherwise clear pockets between channels.
+  for(let i=0;i<2;i++)for(const [head,travel,strength] of [[.57,.25,.89],[.73,.16,.78],[.30,.105,.95]]){
+    for(let j=0;j<3;j++){
+      const phase=riffle(),w=.09+.105*riffle(),side=(j-1)*.44
+      sheet(m,12,3,FOAM,(v,s)=>{
+        const q=head-(travel*(.69+.31*phase))*v
+        const c=side+.077*sin(6.8*v+phase*15)
+        const [x,,z]=spill(i,q,c+s*w*(.43+.57*sin(Math.PI*v)))
+        return film(x,z,strength,s,v)
+      })
+    }
   }
-  // Little broken tongues of aerated water run past the toes of each
-  // step. Keep their ends flush with the same banks and surface.
-  for(const k of [.128,.289,.464,.575,.733,.857])for(let i=0;i<3;i++){
-    const t=k+(riffle()-.5)*.027,c=(riffle()-.5)*.85
-    const width=.32+.25*riffle(),span=.066+.044*riffle()
-    sheet(m,9,3,FOAM,(v,s)=>{
-      const q=t+(v-.58)*span,r=c+s*width+.052*sin(5*v+i)
-      return [...current(i,q,r,.023),.84,s,1-v]
-    })
+  // Broad shallow ledges catch the short rock falls. Start at the
+  // downhill lip where the slope becomes steep, then thin and trail
+  // out along each channel. Foam UV.y increases downstream.
+  for(const toe of [.076,.244,.418,.553,.699,.819])for(let i=0;i<3;i++){
+    const u=lane(toe,i,0)
+    let at=toe
+    for(let q=0;q<13;q++){
+      const t=toe+(q-5)*.007
+      if(slope(t,u)>6+.6*i){at=t;break}
+    }
+    const n=2+(i===1)
+    for(let j=0;j<n;j++){
+      const w=.115+.163*riffle(),length=.028+.034*riffle(),side=(j-(n-1)*.5)*.53
+      const phase=riffle(),lateral=.14+.12*riffle()
+      sheet(m,10,3,FOAM,(v,s)=>{
+        const t=at+.014-length*v
+        const x=side+.10*sin(v*7.3+phase*4)+lateral*side*v
+          +s*w*(.50+.5*sin(Math.PI*v))
+        const [x0,,z0]=current(i,t,x)
+        return film(x0,z0,.71+.28*phase,s,v)
+      })
+    }
   }
 }

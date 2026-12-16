@@ -1,6 +1,7 @@
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
-import {createRenderer} from './renderer.js?v=12'
+import {createRenderer} from './renderer.js?v=13'
 import {soundscape} from './sound.js?v=5'
+import {bootDevice,bootDrawing,bootFirstFrame,bootMaterials,bootSlides,paintOpportunity} from './loading.js?v=1'
 import {terrainAttribution,withTerrainAttribution} from './terrain-credit.js?v=1'
 
 const $=selector=>document.querySelector(selector)
@@ -64,7 +65,7 @@ function updateStage(force=false){
   profileStops.forEach((dot,j)=>dot.classList.toggle('current',i===j))
   if(slides){
     $('#still').alt=stop.name+'の3D風景'
-    $('#still').src='./views/'+i+'.jpg?v='+([1,2,4,8].includes(i)?12:11)
+    $('#still').src='./views/'+i+'.jpg?v='+([0,1,2,4].includes(i)?13:i===8?12:11)
     $('#previous').disabled=i===0
     $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
   }
@@ -85,7 +86,7 @@ function showSlides() {
   renderer=null
   body.classList.add('slides')
   canvas.hidden=true;$('#still').hidden=false;$('#fallback').hidden=false
-  $('#start span').textContent='静止画で巡る';$('#start').disabled=false
+  bootSlides()
   $('#helpTitle').textContent='静止画での散策'
   $('#helpDialog p').textContent='「次へ」「前へ」で'+STOPS.length+'地点を巡れます。地図から好きな地点へ移動できます。3Dで歩くにはWebGL 2対応のブラウザで開いてください。'
   muteSound(true)
@@ -339,12 +340,25 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 
-try{
-  renderer=createRenderer(canvas)
-  updateStage();face()
-  renderer.draw(view,0)
-  $('#start span').textContent='歩きはじめる';$('#start').disabled=false
-  requestAnimationFrame(frame)
-}catch(error){
-  console.warn(error);showSlides()
+async function enterForest(){
+  bootDevice()
+  try{
+    // Paint the cover before synchronous WebGL setup and initial geometry.
+    await paintOpportunity()
+    renderer=createRenderer(canvas)
+    bootDrawing()
+    await paintOpportunity()
+    if(slides)return
+    updateStage();face()
+    renderer.draw(view,0)
+    if(canvas.getContext('webgl2')?.isContextLost())throw Error('WebGL context lost')
+    bootFirstFrame()
+    await paintOpportunity()
+    if(slides)return
+    bootMaterials(renderer.ready)
+    requestAnimationFrame(frame)
+  }catch(error){
+    console.warn(error);showSlides()
+  }
 }
+enterForest()

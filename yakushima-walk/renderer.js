@@ -1,10 +1,11 @@
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=12'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=12'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=13'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=13'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
 import {floraNear,loadFlora,packFloraTile,FLORA_SPAN,bedding} from './flora-fit.js?v=1'
+import {WIDTH as CURRENT_W,HEIGHT as CURRENT_H,loadCurrent} from './flow-grid.js?v=1'
 
 function program(gl,vert,frag) {
   const p=gl.createProgram()
@@ -184,7 +185,6 @@ export function createRenderer(canvas) {
     if(ok)lit=performance.now()
     return ok
   })
-  const ready=Promise.all([surfaces,env]).then(args=>args.every(Boolean))
   const T=gl.TEXTURE_2D
   const texture=unit=>{
     gl.activeTexture(gl.TEXTURE0+unit)
@@ -192,6 +192,23 @@ export function createRenderer(canvas) {
     gl.bindTexture(T,t)
     return t
   }
+  const motion=texture(15)
+  const clockGL=()=>performance.now()
+  let riverAt=Infinity
+  gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  gl.texImage2D(T,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,0,0]))
+  const currentReady=optics?loadCurrent().then(data=>{
+    if(!data||gl.isContextLost())return false
+    gl.activeTexture(gl.TEXTURE0+15);gl.bindTexture(T,motion)
+    gl.texImage2D(T,0,gl.RGBA,CURRENT_W,CURRENT_H,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+    if(gl.getError()!==gl.NO_ERROR)return false
+    riverAt=clockGL()
+    return true
+  }).catch(()=>false):Promise.resolve(false)
+  const ready=Promise.all([surfaces,env,currentReady]).then(args=>args.every(Boolean))
   texture(0)
   gl.texImage2D(T,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,texels(512))
   gl.generateMipmap(T)
@@ -427,7 +444,7 @@ export function createRenderer(canvas) {
     if(requestedHorizon||typeof Worker!=='function')return
     requestedHorizon=true
     try{
-      const worker=new Worker(new URL('./horizon-worker.js?v=12',import.meta.url),{type:'module'})
+      const worker=new Worker(new URL('./horizon-worker.js?v=13',import.meta.url),{type:'module'})
       horizonWorker=worker
       const finish=()=>{worker.terminate();if(horizonWorker===worker)horizonWorker=null}
       worker.onmessage=e=>{if(!mountains)horizonData=e.data;finish()}
@@ -587,6 +604,8 @@ export function createRenderer(canvas) {
         viewUniforms(optics)
         gl.uniform3fv(optics.u.eye,eye)
         gl.uniform1f(optics.u.reflectionTier,low?0:1)
+        gl.uniform1i(optics.u.motionMap,15)
+        gl.uniform1f(optics.u.motionMix,smooth(0,220,clockGL()-riverAt))
         gl.uniform1f(optics.u.probeMix,smooth(0,410,performance.now()-lit))
       }else gl.useProgram(terrain.p)
       gl.enable(gl.BLEND)
@@ -607,6 +626,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,heroReady,summitReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,currentReady,heroReady,summitReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

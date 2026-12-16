@@ -3,7 +3,7 @@
 import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, mix, band, smooth} from './trail.js?v=7'
 import {paintAncientGrove} from './ancient-grove.js?v=2'
 import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
-import {buildHiryu} from './cascade-sculpt.js?v=1'
+import {buildHiryu} from './cascade-sculpt.js?v=2'
 import {bridgeStation} from './bridge-rig.js?v=1'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27
@@ -25,7 +25,7 @@ const {sin, cos, abs, pow, max, min, hypot, PI} = Math
 const TAU = 2*PI
 const SOIL=0, ROCK=1, BARK=2, WOOD=3, WATER=4, FERN=5, LEAF=6, CABLE=7,
   STEP=8, RIDGE=9, GRANITE=10, ROOF=11, WALL=12, BUSH=13, LOG=14, WINDOW=15, SIGN=16, LITTER=17,
-  MOSS=18, FROND=19, PEBBLE=20, DRY_LEAF=21, FIXING=22, TALUS=23, FALL=24, NEEDLE=25, WET_STONE=26, FOAM=27, FIBRE=28, BOARD=29, BED=30, ROOT=31, SPLINTER=32, CROWN=33, ANBO=34, SCREE=35, LEDGE=36, SNAG=37, OLD_CEDAR=38, BROADLEAF=40
+  MOSS=18, FROND=19, PEBBLE=20, DRY_LEAF=21, FIXING=22, TALUS=23, FALL=24, NEEDLE=25, WET_STONE=26, FOAM=27, FIBRE=28, BOARD=29, BED=30, ROOT=31, SPLINTER=32, CROWN=33, ANBO=34, SCREE=35, LEDGE=36, SNAG=37, OLD_CEDAR=38, BROADLEAF=40, GRAVEL=52
 const up=[0,1,0], across=[1,0,0]
 export function random(seed) {
   return () => {
@@ -447,6 +447,84 @@ function rockTopAt(m,first,last,x,z){
   }
   return y
 }
+// Local spatial index keeps exact triangle contacts cheap when the ford
+// enters the visible window. A supported pebble has the same placement in
+// the mobile and desktop terrain; the index only narrows the candidates.
+function bedSamples(m,from,to,allows){
+  const buckets=new Map(),V=m.v,F=m.f
+  const key=(x,z)=>z*128+x
+  for(let j=from;j<to;j+=3){
+    const a=F[j]*STRIDE,b=F[j+1]*STRIDE,c=F[j+2]*STRIDE
+    if(!allows(V[a+6]))continue
+    const x0=Math.floor(min(V[a],V[b],V[c])),x1=Math.floor(max(V[a],V[b],V[c]))
+    const z0=Math.floor(min(V[a+2],V[b+2],V[c+2])),z1=Math.floor(max(V[a+2],V[b+2],V[c+2]))
+    for(let z=max(131,z0);z<=min(z1,139);z++)for(let x=x0;x<=x1;x++){
+      const id=key(x,z)
+      if(!buckets.has(id))buckets.set(id,[])
+      buckets.get(id).push(j)
+    }
+  }
+  return (x,z)=>{
+    let y=-Infinity
+    const triangles=buckets.get(key(Math.floor(x),Math.floor(z)))
+    if(!triangles)return y
+    for(const j of triangles){
+      const a=F[j]*STRIDE,b=F[j+1]*STRIDE,c=F[j+2]*STRIDE
+      const ux=V[b]-V[a],uz=V[b+2]-V[a+2],vx=V[c]-V[a],vz=V[c+2]-V[a+2]
+      const det=ux*vz-uz*vx
+      if(abs(det)<1e-10)continue
+      const px=x-V[a],pz=z-V[a+2],s=(px*vz-pz*vx)/det,t=(ux*pz-uz*px)/det
+      if(s>=0&&t>=0&&s+t<=1)y=max(y,V[a+1]+s*(V[b+1]-V[a+1])+t*(V[c+1]-V[a+1]))
+    }
+    return y
+  }
+}
+// Granite and rusty quartz collected in pockets on the sheltered side
+// of real ford stones. These are submerged meshes, not flecks on the water.
+function shallowGravel(m,from){
+  const cached=m.R,bed=random(792053)
+  const actualBed=kind=>kind===WET_STONE||kind===ROCK||kind===BED||kind===LEDGE||kind===STEP
+  const height=(x,z)=>{
+    const d=x-path(z),f=ford(d),u=(z-f.z)/(f.width+.27)
+    return f.h+.025*sin(d*8.41+u*4.1)+.025*cos(d*11.4-u*8)
+  }
+  try{
+    m.R=bed
+    // The mild shoals raise real sand and stone just under the clear run.
+    // Their submerged rims trail off into the irregular cut, rather than
+    // forming an ungrounded level plate across the fording line.
+    for(const [d,z,rx,rz,lift] of [[2.32,134.97,.61,.49,.19],[3.29,134.80,.71,.40,.19],
+      [4.39,135.07,.93,.54,.20],[6.02,135.95,.67,.55,.17],[-1.91,134.10,.54,.43,.17]]){
+      const x=path(z)+d,y=groundY(x,z),bank=height(x,z)
+      const top=min(bank-.146,y+lift)
+      const sy=top-y
+      if(sy<.055)continue
+      m.rock([x,y-sy*.34,z],rx,sy*1.38,rz,BED,1.12+bed()*.13,13,.22,'outcrop')
+    }
+    const measuredBed=bedSamples(m,from,m.m,actualBed)
+    for(const [d,z,rx,rz,span] of [
+      [1.93,134.67,.50,.65,45], [2.80,135.17,.61,.48,40], [4.33,134.62,.76,.52,54],
+      [6.17,135.62,.53,.68,37], [7.86,136.32,.67,.39,32],[-1.90,134.16,.48,.64,38]
+    ]){
+      const x=path(z)+d
+      for(let j=0;j<span;j++){
+        const phase=bed()*TAU,run=Math.sqrt(bed()),p=x+rx*cos(phase)*run,q=z+rz*sin(phase)*run
+        const side=p-path(q),f=ford(side)
+        if(abs(side)<limit(q)+.55||abs(q-f.z)>f.width*.88)continue
+        const ground=max(groundY(p,q),measuredBed(p,q))
+        const here=height(p,q),head=here-ground
+        if(head<.098||head>.535)continue
+        const w=.023+bed()**1.48*.124
+        const width=w*(.75+.31*bed()),length=w*(.81+.63*bed())
+        const waterLine=min(here,height(p+width,q),height(p-width,q),height(p,q+length),height(p,q-length))
+        const up=min(w*(.35+.33*bed()),waterLine-ground-.052)
+        if(up<.013)continue
+        const y=ground-.017
+        m.rock([p,y,q],width,up,length,GRAVEL,.65+.66*bed(),j%3===0?7:5,0,'outcrop')
+      }
+    }
+  }finally{m.R=cached}
+}
 function waterways(m,base){
   const here=z=>z>=base&&z<base+SPAN
   const R=m.R
@@ -488,6 +566,7 @@ function waterways(m,base){
     }
   }
   if(!here(fordZ))return
+  const fordBottomAt=m.m
   // At the nearly level ford the flow is perpendicular to the walk.
   for(let k=0;k<=92;k++){
     const d=k*.45-20.6,river=ford(d),w=river.width
@@ -558,6 +637,7 @@ function waterways(m,base){
       return f.h+.025*sin(q*8.41+u*4.1)+.025*cos(q*11.4-u*8)
     })
   }
+  shallowGravel(m,fordBottomAt)
 }
 function fern(m,p,size,kind=FERN,seat=null) {
   const r=m.R,start=r()*TAU,shade=.77+.45*r(),count=kind===FERN?7:5

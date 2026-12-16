@@ -19,3 +19,6 @@ Greg Zaal, Mossy Forest HDRI — https://polyhaven.com/a/mossy_forest （CC0）
 【葉とシダの立体素材】
 白谷雲水峡の足元に見られる形を参考に、この作品用にBlender 4.5 LTSで制作。
 6種の葉や羽片、葉柄を近景・中景用にそれぞれ作り、葉脈、濡れ方、色のむらをCyclesで焼き込みました。現地写真の画像データは含まれていません。
+
+【水の流れ】
+白谷川・飛流おとし・渡渉に描画している水面・川底・岩から、この作品固有の流れと水深を計算しています。着想の一つは Rehan Sheikh の Sierra Water（https://patch.gg/rehan/sierra-water）。ソースコードや素材の転載はしていません。登山時の水位や渡渉の安全性を示すものではありません。

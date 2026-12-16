@@ -1,7 +1,7 @@
 // Sky, opaque surfaces and a cached directional depth map. Render in
 // scene-linear light, then compress highlights for ordinary sRGB screens.
 import {SCRAMBLE_START,SCRAMBLE_END} from './trail.js?v=7'
-import {waterOptics} from './optics.js?v=11'
+import {waterOptics} from './optics.js?v=13'
 import {materialLight,contactLight} from './lighting.js?v=8'
 import {cloudVolume,cloudFormation} from './atmosphere.js?v=8'
 const camera = `
@@ -342,7 +342,7 @@ void main(){
   vec3 warpX=dFdx(warp),warpY=dFdy(warp);
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec3 original=N;
-  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47){
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52){
     bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
@@ -424,9 +424,19 @@ void main(){
       gloss=.14+.21*mica;
     }else{
       vec3 granite=mix(vec3(.095,.106,.11),vec3(.5,.498,.463),smoothstep(.14,.88,breakup));
-      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41)?0.:1.;
-      scan=kind==26?.82:kind==8?.67:.79;scale=kind==8?.99:kind==30?1.87:.56;
+      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41||kind==52)?0.:1.;
+      scan=kind==26?.82:kind==8?.67:.79;scale=kind==8?.99:kind==30?1.87:kind==52?2.4:.56;
       if(kind==26||kind==30)granite=mix(vec3(.131,.171,.175),vec3(.71,.675,.594),smoothstep(.09,.83,breakup));
+      if(kind==52){
+        // Small submerged quartz and iron-stained faces. The mineral tone
+        // follows the actual pebbles, not a printed gravel bed.
+        float mineral=n(vec2(uv.x*.23,p.x*.47+p.z*.37));
+        float brightness=smoothstep(.21,.81,.55*fine.b+.45*coarse);
+        vec3 quartz=mix(vec3(.31,.329,.31),vec3(.81,.769,.657),brightness);
+        vec3 oxide=mix(vec3(.29,.224,.152),vec3(.59,.419,.253),brightness);
+        granite=mix(oxide,quartz,smoothstep(.32,.69,mineral));
+        scan=.31;rough=.71;
+      }
       if(kind==35)granite=mix(vec3(.171,.153,.125),vec3(.62,.551,.447),smoothstep(.16,.87,breakup));
       if(kind==41){
         granite=mix(vec3(.074,.101,.107),vec3(.460,.457,.399),smoothstep(.13,.9,breakup));
@@ -455,6 +465,7 @@ void main(){
       float cover=.39*tile.r+.37*coarse+.24*fine.r+.17*N.y+.055*garden;
       if(kind==8)cover-=.22;
       if(kind==20||kind==30)cover-=.19;
+      if(kind==52)cover-=.34;
       if(kind==26)cover-=.079;
       if(kind==36)cover+=.08*uv.y-.077;
       moss=smoothstep(.55,.677,cover)*(1.-wear);
@@ -469,7 +480,7 @@ void main(){
         base=mix(base,vec3(.143,.206,.102),shoulder*.48);
         wetness*=.68;
       }
-      if(kind==26||kind==30)wetness=max(wetness,(kind==30?.94:.57)*(1.-moss));
+      if(kind==26||kind==30||kind==52)wetness=max(wetness,(kind==30?.94:kind==52?.52:.57)*(1.-moss));
       wetness=max(wetness,rockGrove*(trail?.36:.29)*smoothstep(.23,.74,tile.b+.17*(1.-original.y))*(1.-moss));
       if(kind==36)wetness=max(wetness,(.24+.68*(1.-uv.y))*(1.-moss));
       if(kind==41)wetness=max(wetness,(.20+.61*uv.y)*(1.-moss*.82));

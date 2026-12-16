@@ -1,3 +1,4 @@
+import {currentGLSL} from './flow-grid.js?v=1'
 // Water reads copies of opaque colour and depth; it never samples from the
 // framebuffer it writes to. Coordinates share the renderer's camera basis.
 export const waterOptics=`
@@ -6,6 +7,7 @@ uniform highp sampler2D beforeDepth;
 uniform sampler2D probeMap;
 uniform highp sampler2DShadow shade;
 uniform float probeMix, reflectionTier;
+${currentGLSL}
 float sceneDepth(vec2 p){return .059995/max(.000021,1.000021-texture(beforeDepth,p).r);}
 vec3 eyeRay(vec2 p){
   vec2 ndc=p*2.-1.;
@@ -65,22 +67,76 @@ vec3 geometryReflection(vec3 p,vec3 r,vec3 normal,vec3 fallback){
   return best;
 }
 float delta(vec2 s,vec2 di){return n(s+di)-n(s-di);}
+
+// Push the two decorrelated films through the same solved world-space
+// velocity. The slower reset is cross-faded: there is no backwards sweep
+// and a slipstream does not teleport through the boulder it wraps around.
+vec2 streamCoordinates(vec2 q,int region){
+  if(region==1)return vec2(q.y-q.x*.18,q.x)*vec2(1.93,.87);
+  if(region==2)return vec2(q.x*.67+q.y*.74,q.x*.74-q.y*.67)*vec2(2.22,1.18);
+  return vec2(q.x,q.y)*vec2(1.39,.71);
+}
+vec2 trailSample(vec2 p,vec2 velocity,float phase,int region,float high){
+  vec2 q=p-velocity*phase;
+  if(high>.5&&phase>.09){
+    vec4 mid=currentAt(p-velocity*phase*.5,region);
+    if(mid.b>.019)q=p-mix(velocity,mid.rg,.61)*phase;
+  }
+  return streamCoordinates(q,region);
+}
+vec2 filmGradient(vec2 p){
+  return vec2(delta(p,vec2(.016,.0)),delta(p,vec2(.0,.022)));
+}
 void main(){
   vec3 normal0=normalize(normal);
   vec3 ray=world-eye;float distanceToWater=length(ray);
   vec3 dir=ray/max(.002,distanceToWater);
-  if(kind==27){
-    float rope=(1.-smoothstep(.35,1.,abs(uv.x)))*uv.y*(1.-uv.y)*2.27;
-    float bubbles=.58*n(vec2(uv.x*.83+uv.y*.53,uv.y*1.48-time*.57))
-                   +.42*n(vec2(uv.x*.59+uv.y*.24,uv.y*4.21-time*1.08));
-    float broken=smoothstep(.35,.69,bubbles);
-    float shadow=sunlight(world,normal0);
-    vec3 color=mix(vec3(.60,.72,.71),vec3(.92,.941,.914),shadow);
-    pixel=vec4(color,rope*broken*min(.86,lightness));
-    return;
-  }
   bool cascade=kind==24&&world.z<61.;
   bool ford=kind==24&&!cascade;
+  // Small surface overlays still have their original grounded curves.
+  // Choose the correct local field for e.g. the toe of a fall, which
+  // joins the creek instead of inheriting the hillside's velocity.
+  int region=ford?1:cascade?2:0;
+  if(kind==27){
+    if(world.z>124.)region=1;
+    if(world.z>34.&&world.z<51.&&world.x<-.93&&normal0.y<.91)region=2;
+  }
+  vec4 field=motionMix>.001?currentAt(world.xz,region):vec4(0.);
+  float solved=motionMix*(region==2?smoothstep(.003,.028,field.b):smoothstep(.007,.060,field.b));
+  vec2 direction=field.rg;
+  float speed=length(direction);
+  vec2 along=speed>.004?direction/speed:region==1?vec2(.99,.13):region==2?vec2(.74,-.67):vec2(.0,-1.);
+  if(cascade){
+    // Gravity speeds up the thin downslope sheet; keep the projection's
+    // angle so separate lanes advect differently before the common toe.
+    vec2 down=vec2(.741,-.671);
+    vec2 v=mix(down,along,smoothstep(.06,.33,speed));
+    direction=normalize(v)*(speed+.27+.34*(1.-normal0.y));
+  }
+  const float loopTime=1.23;
+  float f0=fract(time/loopTime),f1=fract(f0+.5);
+  float front=1.-abs(2.*f0-1.);
+  front=front*front*(3.-2.*front);
+  float high=reflectionTier>.5&&distanceToWater<17.?1.:0.;
+  vec2 stream0=vec2(0.),stream1=vec2(0.);
+  if(solved>.002){
+    stream0=trailSample(world.xz,direction,f0*loopTime,region,high);
+    stream1=trailSample(world.xz,direction,f1*loopTime,region,high)+vec2(12.7,4.3);
+  }
+  if(kind==27){
+    float rope=(1.-smoothstep(.38,1.,abs(uv.x)))*uv.y*(1.-uv.y)*2.26;
+    float bubbles=.58*n(vec2(uv.x*.83+uv.y*.53,uv.y*1.48-time*.57))
+                   +.42*n(vec2(uv.x*.59+uv.y*.24,uv.y*4.21-time*1.08));
+    if(solved>.002){
+      vec2 pattern=vec2(2.58,2.44);
+      bubbles=mix(bubbles,mix(n(stream1*pattern),n(stream0*pattern),front),solved*.86);
+    }
+    float broken=smoothstep(.38,.72,bubbles);
+    float shadow=sunlight(world,normal0);
+    vec3 color=mix(vec3(.57,.68,.65),vec3(.91,.941,.904),shadow);
+    pixel=vec4(color,rope*broken*min(.78,lightness)*(1.-solved*.32));
+    return;
+  }
   vec2 s=ford?uv*vec2(.31,.36):cascade?uv*vec2(.69,.48):world.xz*vec2(.19,.36);
   float rate=ford?-.29:cascade?.62:.22;
   vec2 flow=s+vec2(.021*time,rate*time);
@@ -88,6 +144,24 @@ void main(){
   vec2 t=vec2(delta(flow,vec2(.011,.0)),delta(flow,vec2(.0,.018)));
   vec2 q=vec2(delta(crossflow,vec2(.026,.0)),delta(crossflow,vec2(.0,.023)));
   vec2 slope=t*.57+q*.46;
+  float quiet=ford?(1.-smoothstep(.16,.57,field.b))*(1.-smoothstep(.10,.51,field.a))*solved:0.;
+  float surge=0.,aeration=0.,shortFoam=0.;
+  if(solved>.002){
+    vec2 wav0=filmGradient(stream0),wav1=filmGradient(stream1);
+    vec2 form=mix(wav1,wav0,front);
+    vec2 side=vec2(-along.y,along.x);
+    vec2 rotated=form.x*side+form.y*along;
+    slope=mix(slope,rotated*(.60+.25*field.a+.28*speed),solved*.93);
+    slope*=1.-quiet*.34;
+    vec2 bankFlakes=cascade?vec2(5.1,2.65):vec2(2.72,2.72);
+    vec2 veins=cascade?vec2(3.94,.74):vec2(1.77,.74);
+    vec2 a=vec2(n(stream0*bankFlakes),n(stream0*veins));
+    vec2 b=vec2(n(stream1*bankFlakes),n(stream1*veins));
+    vec2 shape=mix(b,a,front);
+    surge=shape.x;
+    shortFoam=smoothstep(cascade?.46:.515,cascade?.69:.716,.58*shape.x+.42*shape.y);
+    aeration=field.a;
+  }
   vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(cascade?.98:1.06));
   vec3 P=screen(world);vec2 original=clamp(P.xy,vec2(.001),vec2(.999));
   float zBed=sceneDepth(original);
@@ -97,7 +171,7 @@ void main(){
   vec3 refracted=refract(dir,N,.7519);
   float underwaterRay=clamp(thickness/max(.14,abs(dot(refracted,normal0))),0.,5.7);
   vec3 distorted=screen(world+refracted*underwaterRay);
-  vec2 shift=original+(distorted.xy-original)*(cascade?.41:.81);
+  vec2 shift=original+(distorted.xy-original)*(cascade?.41:.81+.055*quiet);
   float inView=smoothstep(.009,.06,margin(shift));
   float refractedDepth=sceneDepth(clamp(shift,vec2(.002),vec2(.998)));
   // Do not pull a dry stone, unrelated riverbank, or the sky through the
@@ -105,19 +179,20 @@ void main(){
   float disjoint=abs(refractedDepth-zBed)/max(.64,distanceUnder*.88);
   float accept=inView*smoothstep(P.z-.009,P.z+.11,refractedDepth)*(1.-smoothstep(.77,2.6,disjoint));
   vec3 bed=linear(texture(beforeColor,mix(original,shift,accept)).rgb);
-  vec3 extinction=exp(-vec3(.96,.51,.395)*underwaterRay);
-  vec3 scattered=vec3(.035,.108,.098)*(1.+.26*n(flow*.73));
+  vec3 extinction=exp(-mix(vec3(.96,.51,.395),vec3(.86,.410,.333),solved)*underwaterRay);
+  vec3 scattered=mix(vec3(.035,.108,.098),vec3(.024,.080,.063),solved*.79)*(1.+.20*n(flow*.73));
   float shadeValue=sunlight(world,N);
-  float shiver=n(crossflow*vec2(2.37,1.35)+slope*.24);
-  float caustic=(1.-smoothstep(.018,.096,abs(shiver-.519)))*smoothstep(.18,.83,shadeValue)
-                *smoothstep(.13,.37,thickness)*(1.-smoothstep(.59,1.53,thickness));
-  vec3 transmitted=(bed*(.98+caustic*.28))*extinction+scattered*(1.-extinction);
+  float shiver=mix(n(crossflow*vec2(2.37,1.35)+slope*.24),surge,solved*.88);
+  float caustic=(1.-smoothstep(.011,.074,abs(shiver-.519)))*smoothstep(.18,.83,shadeValue)
+                *smoothstep(.078,.29,thickness)*(1.-smoothstep(.50,1.31,thickness))*(1.-aeration*.49);
+  vec3 paleBed=bed*(.98+caustic*mix(.28,.49,solved)+.18*quiet);
+  vec3 transmitted=paleBed*extinction+scattered*(1.-extinction);
   vec3 reflectRay=reflect(dir,N);
   vec3 reflected=reflectionProbe(reflectRay,cascade?2.9:1.5);
   float fresnel=.0204+.9796*pow(1.-vFacing,5.);
   if(reflectionTier>.5&&distanceToWater<30.&&fresnel>.073&&reflectRay.y>.037&&!cascade)
     reflected=geometryReflection(world+N*.038,reflectRay,N,reflected);
-  vec3 c=mix(transmitted,reflected,fresnel*(cascade?.67:.90));
+  vec3 c=mix(transmitted,reflected,fresnel*(cascade?.67:.90-.12*quiet));
   float banding=.43*n(flow)+.34*n(crossflow*vec2(2.3,.81))+.23*n(s*.61);
   float bit=smoothstep(.563,.733,banding);
   float seam=smoothstep(.009,.039,thickness)*(1.-smoothstep(.059,.18,thickness));
@@ -127,14 +202,23 @@ void main(){
   // The steeper sheets entrain air, but glassy pauses between the
   // drops still show submerged granite. Thin, irregular streams spend
   // less light on foam than a uniform white strip would.
-  float drop=smoothstep(.155,.66,1.-normal0.y);
+  float drop=smoothstep(.071,.48,1.-normal0.y);
   float spark=smoothstep(.38,.81,.63*n(flow*vec2(2.6,1.41))+.37*n(crossflow*vec2(3.1,.93)));
   float turbulent=mix(.31,.91,drop)*(.59+.41*spark);
-  float foam=bit*(cascade?turbulent:.019)+seam*smoothstep(.48,.69,banding)*.59+
+  float plainFoam=bit*(cascade?turbulent:.019)+seam*smoothstep(.48,.69,banding)*.59+
     scatteredFroth*(cascade?.21+.23*drop:.20);
+  float clear=smoothstep(cascade?.004:.012,cascade?.031:.046,thickness);
+  // Slope aerates a film even when its refraction depth is below a finger.
+  // Smooth shelves get only small broken flecks; steep drops retain their
+  // narrow white legs without painting opaque colour all over the granite.
+  float falling=cascade?drop*(.088+.74*shortFoam)*(.68+.32*clear):0.;
+  float seeded=smoothstep(.17,.69,aeration)*shortFoam*clear*(cascade?.79:.64);
+  float flecks=seam*smoothstep(.50,.71,surge)*.44+shortFoam*(cascade?.065:.026);
+  float inherit=cascade?.33*drop:0.;
+  float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
   float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.);
-  c+=solar*vec3(.79,.68,.54)*shadeValue*(.22+.88*n(crossflow));
-  c+=vec3(.14,.214,.262)*smoothstep(.615,.78,sweep)*fresnel*(.38+.62*shadeValue);
+  c+=solar*vec3(.79,.68,.54)*shadeValue*(.22+.88*mix(n(crossflow),surge,solved*.76));
+  c+=vec3(.13,.19,.24)*smoothstep(.615,.78,mix(sweep,surge,solved*.74))*fresnel*(.38+.62*shadeValue);
   c=mix(c,vec3(.71,.78,.744)*(.76+.24*shadeValue),clamp(foam,.0,.84));
   float haze=smoothstep(8.,45.,distanceToWater);
   vec3 colour=mix(encoded(c),vec3(.474,.609,.647),haze*.54);
