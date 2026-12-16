@@ -1,5 +1,5 @@
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=8'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=10'
 import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=9'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
@@ -331,7 +331,7 @@ export function createRenderer(canvas) {
     if(requestedHorizon||typeof Worker!=='function')return
     requestedHorizon=true
     try{
-      const worker=new Worker(new URL('./horizon-worker.js?v=8',import.meta.url),{type:'module'})
+      const worker=new Worker(new URL('./horizon-worker.js?v=10',import.meta.url),{type:'module'})
       horizonWorker=worker
       const finish=()=>{worker.terminate();if(horizonWorker===worker)horizonWorker=null}
       worker.onmessage=e=>{if(!mountains)horizonData=e.data;finish()}

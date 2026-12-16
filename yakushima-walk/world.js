@@ -75,9 +75,9 @@ class Mesh {
     this.rect(a,b,f,e,kind,.83*l,depth,height);this.rect(d,h,g,c,kind,.75*l,height,depth)
   }
   // Rings transported along a centreline, with a fluted base for old cedars.
-  tube(points,radii,kind,sides=6,shade=1,colony=0) {
+  tube(points,radii,kind,sides=6,shade=1,colony=0,phase) {
     let axis,run=0
-    const offset=this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG
+    const offset=phase??this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG
     const aged=kind===OLD_CEDAR||kind===SNAG
     const fluted=kind===BARK||kind===LOG||kind===ROOT||aged
     const period=max(1,Math.round(TAU*radii[0]*1.25)),ringSize=sides+(wrap?1:0)
@@ -115,7 +115,13 @@ class Mesh {
       }
     }
   }
-  rock([x,y,z],rx,ry,rz,kind=ROCK,shade=1,detail=7,rim=0) {
+  rock([x,y,z],rx,ry,rz,kind=ROCK,shade=1,detail=7,rim=0,seat='ground') {
+    // Pebbles sit on earth or on the actual riverbed, never on the water.
+    // For exposed ledges and fording steps, preserve the crown and bury
+    // the existing lower profile instead of lowering the walking surface.
+    const bed=seat==='attached'||kind===FIXING||kind===CROWN?null:groundY(x,z)
+    const buried=seat==='outcrop'?max(0,y-ry-bed+.065):0
+    if(bed!==null&&seat!=='outcrop')y=min(y,bed+ry*.72-.026)
     const seed=this.R()*8,rough=kind===STEP?.14:.21
     const a0=this.R()*.72-.36
     const levels=detail>=10?7:detail>=7?5:3
@@ -129,7 +135,7 @@ class Mesh {
         const j=t*(this.R()-.5)*rough
         const vertical=Math.sign(f)*pow(abs(f),.69)+j
         const top=kind===STEP?Math.max(0,vertical-.56)*.6:0
-        const p=[x+rx*t*dx,y+ry*(vertical-top+.13*cos(seed)*t*dx),
+        const p=[x+rx*t*dx,y+ry*(vertical-top+.13*cos(seed)*t*dx)-buried*max(0,-f)**1.45,
           z+rz*t*dz+rx*t*dx*a0]
         const n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
         this.point(p,n,kind,shade*(.70+.3*f),seed,f)
@@ -147,6 +153,7 @@ class Mesh {
         this.tuft(shift(at,n[0]*.005,n[1]*.005,n[2]*.005),n,size,shade*.88,Math.floor(R()*12342117))
       }
     }
+    return y
   }
   // The fibres hug the actual vertices of a boulder, not a guessed ground height.
   tuft(p,n,scale,shade,seed){
@@ -278,10 +285,26 @@ function surface(d,z) {
   y=mix(y,max(y,top),shoulder*.96)
   return y
 }
+const groundOffsets=[0,.48,.95,1.32,1.7,2.1,2.6,3.2,3.8,4.4,5.1,5.8,6.6,7.4,8.3,9.4,10.7,12.4,14.4,17,20,24,29,36,45]
+const terrainOffsets=groundOffsets.slice(1).reverse().map(d=>-d).concat(groundOffsets)
+const groundRows=base=>base===120?72:48
+// Sample the triangles seen by the walker. Sampling the continuous noise
+// alone disagrees with a coarse hillside, especially along the river cut.
+function groundY(x,z){
+  const base=Math.floor(z/SPAN)*SPAN,step=SPAN/groundRows(base)
+  const za=base+Math.floor((z-base)/step)*step,zb=za+step,t=(z-za)/step
+  const ca=path(za),cb=path(zb),d=x-mix(ca,cb,t),a=terrainOffsets
+  if(d<=a[0]||d>=a.at(-1))return surface(x-path(z),z)
+  let l=0,h=a.length-1
+  while(h-l>1){const k=(l+h)>>1;if(d<a[k])h=k;else l=k}
+  const q=(d-a[l])/(a[h]-a[l]),b=surface(a[h],za),e=surface(a[l],zb)
+  return q+t<=1?surface(a[l],za)*(1-q-t)+b*q+e*t:b*(1-t)+e*(1-q)+surface(a[h],zb)*(q+t-1)
+}
+function onGround([x,y,z],offset=0){
+  return [x,groundY(x,z)+offset,z]
+}
 function terrain(m,base) {
-  const pos=[0,.48,.95,1.32,1.7,2.1,2.6,3.2,3.8,4.4,5.1,5.8,6.6,7.4,8.3,9.4,10.7,12.4,14.4,17,20,24,29,36,45]
-  const x=pos.slice(1).reverse().map(d=>-d).concat(pos)
-  const rows=base===120?72:48
+  const x=terrainOffsets,rows=groundRows(base)
   for(let row=0;row<=rows;row++){
     const z=base+(SPAN/rows)*row,center=path(z),slope=(path(z+.1)-path(z-.1))*5
     for(let col=0;col<x.length;col++){
@@ -341,7 +364,7 @@ function bankLedge(m,d,z,rx,rz,h,seed){
       const dd=x-path(zz),ground=surface(dd,zz)
       const fracture=cos(a*4.0+k*.66+turn)*.061+sin(a*7.2-k*.42)*.056
       const fall=.24*s+.13*c
-      const yy=k===0?min(ground-.42,y-.69*h):
+      const yy=k===0?min(groundY(x,zz)-.35,y-.69*h):
         mix(y,ground,.60+max(0,.26-.075*k))+h*(base-.13*fall+fracture)
       row.push([x,yy,zz])
     }
@@ -374,11 +397,26 @@ function bankLedge(m,d,z,rx,rz,h,seed){
     }
   }
 }
+// Plant epiphytes onto the triangles of their host, not at a fixed height
+// beside it. Only the five illustrated stream boulders need this brief cast.
+function rockTopAt(m,first,last,x,z){
+  let y=-Infinity
+  for(let j=first;j<last;j+=3){
+    const a=m.f[j]*STRIDE,b=m.f[j+1]*STRIDE,c=m.f[j+2]*STRIDE,v=m.v
+    const ux=v[b]-v[a],uz=v[b+2]-v[a+2],vx=v[c]-v[a],vz=v[c+2]-v[a+2]
+    const det=ux*vz-uz*vx
+    if(abs(det)<1e-10)continue
+    const px=x-v[a],pz=z-v[a+2],s=(px*vz-pz*vx)/det,t=(ux*pz-uz*px)/det
+    if(s>=0&&t>=0&&s+t<=1)y=max(y,v[a+1]+s*(v[b+1]-v[a+1])+t*(v[c+1]-v[a+1]))
+  }
+  return y
+}
 function waterways(m,base){
   const here=z=>z>=base&&z<base+SPAN
   const R=m.R
   if(here(37)){
     // Hiryu Otoshi is a sloping granite cascade, not a second bridge.
+    const bedRim=[[],[],[],[]]
     for(let k=0;k<=42;k++){
       const t=k/42,crest=floor(36)-.98+4.83*t**1.76
       const z=37.4+t*9.8,center=path(z)+stream(z).x-1.15-3.78*t
@@ -387,8 +425,35 @@ function waterways(m,base){
         const d=(j/15-.5)*4.8
         const bank=smooth(.82,1.65,abs(d))*(.31+.61*sin(t*5.1+d*.7))
         const y=crest+.09*cos(t*23)-.115+.013*sin(d*18.4+t*43)+bank
-        const q=m.point([center+d*size,y,z],unit(.11,1.,-.23-.49*t),WET_STONE,.85,0,0)
+        const p=[center+d*size,y,z],q=m.point(p,unit(.11,1.,-.23-.49*t),WET_STONE,.85,0,0)
         if(k&&j)m.cell(q-17,q-16,q,q-1)
+        if(j===0)bedRim[0].push(p)
+        if(j===15)bedRim[1].push(p)
+        if(k===0)bedRim[2].push(p)
+        if(k===42)bedRim[3].push(p)
+      }
+    }
+    // Give the narrow water-covered ledge a broken, tapered side all
+    // the way into the hillside. The waterfall surface itself stays put.
+    const rimBottom=(p,axis,k,t)=>{
+      const q=shift(p,axis[0]*(.2+.13*sin(k*.89))*t,0,axis[1]*(.2+.13*sin(k*.89))*t)
+      return [q[0],min(p[1]-.10,groundY(q[0],q[2])-.23),q[2]]
+    }
+    for(const [i,axis] of [[0,[-1,0]],[1,[1,0]],[2,[0,-1]],[3,[0,1]]]){
+      const r=bedRim[i]
+      const mid=r.map((p,k)=>{
+        const q=rimBottom(p,axis,k,1)
+        return shift(q,0,(p[1]-q[1])*(.69+.13*sin(k*.81+i)),0)
+      })
+      const low=r.map((p,k)=>rimBottom(p,axis,k,2.6))
+      for(let k=1;k<r.length;k++){
+        if(r[k][1]<groundY(r[k][0],r[k][2])&&r[k-1][1]<groundY(r[k-1][0],r[k-1][2]))continue
+        const side=(a,b,c,d,light)=>{
+          if(i===0||i===3)m.rect(b,a,d,c,WET_STONE,light,.68,.57)
+          else m.rect(a,b,c,d,WET_STONE,light,.68,.57)
+        }
+        side(r[k-1],r[k],mid[k],mid[k-1],.72+.08*sin(k*1.93))
+        side(mid[k-1],mid[k],low[k],low[k-1],.57+.08*sin(k*1.93))
       }
     }
     for(let k=0;k<=48;k++){
@@ -418,11 +483,15 @@ function waterways(m,base){
     const mossR=random(182793)
     for(const [z,d,size] of [[29.8,.75,1.04],[31.83,-.86,.83],[32.9,1.33,.62],[34.42,.34,.98],[36.4,-.56,1.18]]){
       const r=stream(z),x=path(z)+r.x+d,p=[x,r.h-size*.28,z]
-      m.rock(p,size,size*.65,size*.87,ROCK,.70+.14*mossR(),11,1.25)
+      const first=m.m
+      m.rock(p,size,size*.65,size*.87,ROCK,.70+.14*mossR(),11,1.25,'outcrop')
+      const last=first+7*11*6
       for(let n=0;n<5;n++){
         const a=mossR()*TAU,q=.23+.30*mossR(),w=.19+.19*mossR()
         const f=[x+size*q*cos(a),r.h+size*(.19+.04*mossR()),z+size*q*sin(a)]
-        m.rock(f,size*w,size*w*.55,size*w*.9,MOSS,.70+.24*mossR(),8,.66)
+        const contact=rockTopAt(m,first,last,f[0],f[2])
+        f[1]=Number.isFinite(contact)?contact-size*w*.16:p[1]
+        m.rock(f,size*w,size*w*.55,size*w*.9,MOSS,.70+.24*mossR(),8,.66,'attached')
       }
       wake(m,p,size,1379+Math.round(z*646),[.034,-.999],(u,k)=>{
         const s=stream(k),e=u-path(k)-s.x
@@ -436,8 +505,9 @@ function waterways(m,base){
       const z=base+1+21*R(),r=stream(z),d=r.x+(R()-.5)*r.width*1.64
       if(abs(d)<.92&&z>55&&z<89)continue
       const a=.14+R()*.51,p=[path(z)+d,r.h-a*.47,z]
-      m.rock(p,a,a*(.82+R()*.3),a*.81,WET_STONE,.85+R()*.36,8,.16)
-      wake(m,p,a,Math.round(z*3211+i),[.039,-.999],(x,z)=>{
+      const height=a*(.82+R()*.3)
+      const y=m.rock(p,a,height,a*.81,WET_STONE,.85+R()*.36,8,.16,a>.40?'outcrop':'ground')
+      if(y+height>r.h+.016)wake(m,p,a,Math.round(z*3211+i),[.039,-.999],(x,z)=>{
         const f=stream(z),u=x-path(z)-f.x
         return f.h+.04*sin(u*3.1+z*4.35)+.03*cos(z*3-u*6.0)
       })
@@ -460,8 +530,9 @@ function waterways(m,base){
     const a=(i<43?.17:.061)+R()**2.3*(i<43?.72:.28)
     if(abs(d)<1.24||!wetBank(d,z,.08))continue
     const where=[path(z)+d,p.h-a*(i<43?.48:.64)-.04,z]
-    m.rock(where,a,a*(.60+R()*.82),a*(.65+.52*R()),i<43?WET_STONE:BED,.74+R()*.45,i<43?9:6,i<43?.32:0)
-    if(i%3===0&&i<43)wake(m,where,a,59119+i*12,[.99,.167],(x,z)=>{
+    const height=a*(.60+R()*.82)
+    const y=m.rock(where,a,height,a*(.65+.52*R()),i<43?WET_STONE:BED,.74+R()*.45,i<43?9:6,i<43?.32:0)
+    if(i%3===0&&i<43&&y+height>p.h+.006)wake(m,where,a,59119+i*12,[.99,.167],(x,z)=>{
       const q=x-path(z),f=ford(q),u=(z-f.z)/(f.width+.27)
       return f.h+.025*sin(q*8.41+u*4.1)+.025*cos(q*11.4-u*8)
     })
@@ -496,7 +567,7 @@ function waterways(m,base){
   for(const [d,v,a] of [[2.5,.04,.44],[3.78,-.39,.61],[5.1,.35,.68],[6.33,-.52,.53],[8.21,.29,.80],
     [9.66,-.34,.67],[12.22,.38,.53]]){
     const r=ford(d),z=r.z+v*r.width,x=path(z)+d,p=[x,r.h-a*.28,z]
-    m.rock(p,a,a*(.58+eddies()*.40),a*(.72+.31*eddies()),WET_STONE,.73+.23*eddies(),12,1.11)
+    m.rock(p,a,a*(.58+eddies()*.40),a*(.72+.31*eddies()),WET_STONE,.73+.23*eddies(),12,1.11,'outcrop')
     wake(m,p,a*.81,1979+Math.floor(d*915),[.995,.101],(x,z)=>{
       const q=x-path(z),f=ford(q),u=(z-f.z)/(f.width+.27)
       return f.h+.025*sin(q*8.41+u*4.1)+.025*cos(q*11.4-u*8)
@@ -507,7 +578,7 @@ function waterways(m,base){
     const height=.34+R()*.18
     const w=.48+R()*.39,b=.37+R()*.2
     const p=[path(z)+d,floor(z)-height*.82,z]
-    m.rock(p,w,height,b,STEP,.91+R()*.25,11,k%3===0?.46:.13)
+    m.rock(p,w,height,b,STEP,.91+R()*.25,11,k%3===0?.46:.13,'outcrop')
     if(k%2===1&&wetBank(d,z))wake(m,p,.48+R()*.14,13805+k*713,[.992,.128],(x,z)=>{
       const q=x-path(z),f=ford(q),u=(z-f.z)/(f.width+.27)
       return f.h+.025*sin(q*8.41+u*4.1)+.025*cos(q*11.4-u*8)
@@ -550,7 +621,7 @@ function cedar(m,p,radius,height,near) {
     root=root.map((q,j)=>{
       if(j===0)return q
       const d=q[0]-path(q[2]),edge=abs(d)
-      q[1]=mix(q[1],surface(d,q[2])+[0,.5,.12,.02,-.21][j],min(1,j*.4))
+      q[1]=mix(q[1],groundY(q[0],q[2])+[0,.5,.12,.02,-.21][j],min(1,j*.4))
       if(edge<1.55)q[1]=min(q[1],floor(q[2])-.12+(j>=3?.08:0))
       return q
     })
@@ -558,7 +629,7 @@ function cedar(m,p,radius,height,near) {
     if(i%3===0&&k>.85){
       const fork=root[2],q=ring(fork,a+.78,k*.43,-.038),r=ring(q,a+.53,k*.36,-.087)
       for(const t of [q,r]){
-        const d=t[0]-path(t[2]);t[1]=min(t[1],surface(d,t[2])+.013)
+        t[1]=min(t[1],groundY(t[0],t[2])+.013)
       }
       m.tube([fork,q,r],[radius*.16,radius*.078,.014],ROOT,6,bright*.92)
     }
@@ -633,10 +704,20 @@ function forest(m,base) {
     if(z<543&&(z<214||z>234||d<0)&&(z<403||z>425||D>4.2)){
       const h=size*(.65+.58*R())
       const rim=D<5.1&&size>.38&&i%3===1&&z>21? .63 : 0
-      m.rock(shift(point,0,-h*.24,0),size,h,size*(.65+.4*R()),ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim)
-      if(i%8===0&&D<8&&!wetBank(d,z,.27))fern(m,shift(point,0,h*.6,0),.25+.38*R())
+      const reach=size*(.65+.4*R())
+      let pivot=point[1]-h*.24
+      if(size>.37){
+        const [x,,zz]=point,baseHeight=groundY(x,zz)
+        const foot=min(groundY(x-size*.80,zz),groundY(x+size*.80,zz),
+          groundY(x,zz-reach*.76),groundY(x,zz+reach*.76))
+        // A corner in the high bank is not enough contact for a loose
+        // boulder where its visible side hangs out over a deep cut.
+        if(baseHeight-foot>max(.59,size*.81))pivot=min(pivot,foot+h*.48)
+      }
+      const y=m.rock([point[0],pivot,z],size,h,reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim)
+      if(i%8===0&&D<8&&!wetBank(d,z,.27))fern(m,[point[0],y+h*.89,z],.25+.38*R())
     }
-    if(i<106 && room(d,z,-.36))fern(m,point,(.29+R()*.68)*(z>280&&z<384?1.3:1),R()>.68?BUSH:FERN)
+    if(i<106 && room(d,z,-.36))fern(m,onGround(point,-.035),(.29+R()*.68)*(z>280&&z<384?1.3:1),R()>.68?BUSH:FERN)
     if(i<62&&z<540&&!wetBank(d,z,.06)){
       const q=sign*(.75+.55*R())
       if(z>18&&(z<56||z>89))m.rock([path(z)+q,surface(q,z)-.02,z],.08+.1*R(),.055+.09*R(),.16,z<SCRAMBLE_START?STEP:SCREE,.83+R()*.25,5)
@@ -646,16 +727,17 @@ function forest(m,base) {
     const z=base+SPAN*R(),D=1.8+pow(R(),1.5)*34,d=(i%2?1:-1)*D
     const width=.18+pow(R(),2.4)*(D>15?.65:.86)
     if(!room(d,z,width))continue
-    const pos=[path(z)+d,surface(d,z),z]
+    const pos=onGround([path(z)+d,0,z])
     cedar(m,pos,width,10+6*width+8*R(),D<9)
   }
   // Fallen wood near the moss garden.
   for(let j=0;j<4;j++){
     const z=base+SPAN*R(),d=(j%2?1:-1)*(3+R()*7),run=3.1+R()*5
     if(!room(d,z,.3)||z+run>544)continue
-    const a=[path(z)+d,surface(d,z)+.5,z],b=[path(z+run)+d,surface(d,z+run)+.35,z+run]
-    const c=shift(a,.28,.14,1.25)
-    m.tube([a,c,b],[.32,.29,.18],LOG,8)
+    const a=onGround([path(z)+d,0,z],.14),b=onGround([path(z+run)+d,0,z+run],.08)
+    const c=onGround(shift(a,.28,0,1.25),.17)
+    const elbow=onGround(shift(c,(b[0]-c[0])*.53,0,(b[2]-c[2])*.53),.15)
+    m.tube([a,c,elbow,b],[.32,.29,.235,.18],LOG,8)
     m.tube([c,shift(c,d>0?-.82:.85,1,.5)],[.13,.04],LOG,5)
   }
   if(base<137)for(let j=0;j<57;j++){
@@ -702,8 +784,10 @@ function footway(m,base) {
           const p=[centre+sign*(width/2-.055),height,z]
           const q=[path(z+1)+sign*(width/2-.055),floor(z+1),z+1]
           const r=suspension?.024:.072
-          if(suspension||s%8===0)
-            m.tube([shift(p,0,-.29,0),shift(p,0,1.07,0)],[r,r],suspension?CABLE:LOG,7)
+          if(suspension||s%8===0){
+            const foot=suspension?shift(p,0,-.29,0):[p[0],min(p[1]-.29,groundY(p[0],z)-.16),z]
+            m.tube([foot,shift(p,0,1.07,0)],[r,r],suspension?CABLE:LOG,7)
+          }
           for(const h of [1,.49,-.11]){
             const a=shift(p,0,h,0),b=shift(q,0,h,0)
             const cable=suspension&&h>.05
@@ -755,7 +839,7 @@ function footway(m,base) {
 function roughClimb(m,base){
   if(base+SPAN<=SCRAMBLE_START||base>=SCRAMBLE_END)return
   const R=random(249013+base*5561),z0=max(base,SCRAMBLE_START),zn=min(base+SPAN,SCRAMBLE_END)
-  const at=(d,z,y=0)=>[path(z)+d,surface(d,z)+y,z]
+  const at=(d,z,y=0)=>onGround([path(z)+d,0,z],y)
   for(let z=z0+.32+R()*.43;z<zn;z+=.29+R()**.78*.91){
     const fade=scramble(z),s=R()>.5?1:-1
     const eroded=.56+.28*sin(z*.625+s*.7)+.16*cos(z*1.848)
@@ -800,7 +884,7 @@ function roughClimb(m,base){
 }
 
 function oldGrowth(m,d,z,height,lean){
-  const R=m.R,p=[path(z)+d,surface(d,z)-.24,z]
+  const R=m.R,p=onGround([path(z)+d,0,z],-.28)
   const w=(.87+height*.025),s=Math.sign(d)
   const axis=[p,shift(p,s*.14,height*.065,-.04),
     shift(p,s*.36,height*.163,-.03),shift(p,s*.4+lean*.11,height*.34,.15),
@@ -816,9 +900,9 @@ function oldGrowth(m,d,z,height,lean){
   for(let i=0;i<8;i++){
     const a=i*2.4+.24*R(),r=(1.15+R())*w
     const from=ring(axis[1],a,w*.56,-.14),hinge=ring(p,a,r*.77,.09)
-    const d0=hinge[0]-path(hinge[2]);hinge[1]=surface(d0,hinge[2])+.20
+    hinge[1]=groundY(hinge[0],hinge[2])+.20
     const tail=ring(p,a+.11,r*1.40,0)
-    tail[1]=surface(tail[0]-path(tail[2]),tail[2])-.20
+    tail[1]=groundY(tail[0],tail[2])-.20
     if(abs(tail[0]-path(tail[2]))>1.53)
       m.tube([from,hinge,tail],[w*.25,w*.14,.023],ROOT,8,.73+.18*R(),.91)
   }
@@ -834,12 +918,18 @@ function oldGrowth(m,d,z,height,lean){
 function summitCrown(m,p,size,stem){
   const R=m.R
   const base=shift(p,(R()-.5)*size*.71,size*(.58+R()*.27),(R()-.5)*size)
-  if(stem)m.tube([p,shift(p,.06,.44*size,0),base],[.13*size,.081*size,.032*size],ROOT,7,.70)
+  const foot=onGround(p,-.14),joint=shift(p,.06,.44*size,0)
+  if(stem)m.tube([foot,joint,base],[.13*size,.081*size,.032*size],ROOT,7,.70)
+  else m.tube([foot,joint,base],[.077*size,.048*size,.024*size],ROOT,5,.68,0,p[0]*.09)
   const t=TAU*R(),n=stem?8:6,phase=.72+R()*.37
   for(let i=0;i<n;i++){
     const a=t+i*2.41+R()*.55,w=size*(.28+.34*R()**1.25)
     const q=ring(base,a,i===0?0:size*(.17+.51*R()),i===0?size*.28:(R()-.52)*size*.64)
     m.rock(q,w*.62,w*(.22+.28*R()),w*(.41+.37*R()),CROWN,phase*(.72+R()*.21),8)
+    if(p[2]<END+14&&i>0){
+      const fork=shift(base,0,-size*.12,0)
+      m.tube([fork,q],[size*.043,size*.017],ROOT,5,.69,0,i*.3)
+    }
     const close=stem||p[2]<END+11
     for(let k=0;k<(close?10:5);k++){
       const t=a+k*2.39+.84*R(),l=w*(.49+.64*R())
@@ -879,6 +969,34 @@ function graniteShelf(m,h){
     const q=m.point(shelf[j][i],j?cross(out,along):up,GRANITE,1,0,0)
     if(j){const next=i===count-1?q-i:q+1;m.cell(q-count,next-count,next,q)}
   }
+  const rim=shelf[rows]
+  // Retain the natural overhang but connect its lower rock strata back
+  // into the cliff instead of leaving the summit as an open disc.
+  const footing=rim.map(([x,y,z],i)=>{
+    const a=i*TAU/count,ledge=.19+.13*cos(7*a)
+    const q=[x+ledge*sin(a),y,z+ledge*cos(a)]
+    q[1]=min(y-.18,groundY(q[0],q[2])-.31)
+    return q
+  })
+  const broken=rim.map((p,i)=>{
+    const b=footing[i],w=.38+.12*sin(i*.38)+.067*cos(i*1.3)
+    return [mix(p[0],b[0],.82),mix(p[1],b[1],w),mix(p[2],b[2],.82)]
+  })
+  for(let i=0;i<count;i++){
+    const k=(i+1)%count
+    if(rim[i][1]-footing[i][1]<.31&&rim[k][1]-footing[k][1]<.31)continue
+    m.rect(rim[i],rim[k],broken[k],broken[i],GRANITE,.86+.096*cos(i*.89))
+    m.rect(broken[i],broken[k],footing[k],footing[i],GRANITE,.71+.081*cos(i*.95))
+  }
+}
+function perch(axis,radii,x,side){
+  for(let i=1;i<axis.length;i++){
+    const a=axis[i-1],b=axis[i]
+    if(x<min(a[0],b[0])||x>max(a[0],b[0]))continue
+    const t=(x-a[0])/(b[0]-a[0]),r=mix(radii[i-1],radii[i],t)
+    return [x,mix(a[1],b[1],t)+r*.68,mix(a[2],b[2],t)+clamp(side,-r*.32,r*.32)]
+  }
+  return axis[0]
 }
 function sights(m,base) {
   const here=z=>z>=base&&z<base+SPAN
@@ -888,13 +1006,14 @@ function sights(m,base) {
   }
   if(here(162)){
     const z=162,p=[path(z),floor(z),z],left=shift(p,-2,0,0),right=shift(p,2.2,0,0)
-    cedar(m,left,1.05,21,true)
-    m.tube([shift(left,0,-.56,0),shift(left,.2,2.3,0),shift(p,-.56,3.32,0),
-      shift(p,.58,3.22,0),shift(right,-.58,2,0),shift(right,0,-.45,0)],
-      [1.04,.64,.69,.52,.57,.95],LOG,11)
+    cedar(m,onGround(left),1.05,21,true)
+    const arch=[onGround(left,-.48),shift(left,.2,2.3,0),shift(p,-.56,3.32,0),
+      shift(p,.58,3.22,0),shift(right,-.58,2,0),onGround(right,-.43)]
+    const widths=[1.04,.64,.69,.52,.57,.95]
+    m.tube(arch,widths,LOG,11)
     for(let j=0;j<11;j++){
-      const q=shift(p,m.R()*2.2-1,3.6,-.35+m.R()*.67)
-      fern(m,q,.32+m.R()*.43)
+      const x=p[0]+m.R()*2.2-1,side=-.35+m.R()*.67
+      fern(m,perch(arch,widths,x,side),.32+m.R()*.43)
     }
   }
   if(here(222)){
@@ -1017,9 +1136,13 @@ function sights(m,base) {
   if(here(295)){
     const z=295,p=[path(z)+3.6,surface(3.6,z),z]
     cedar(m,p,1.43,23,true)
-    m.tube([shift(p,0,5,.3),shift(p,-3,4.4,-.7),shift(p,-6.1,4.51,-.1),shift(p,-9.8,5.8,-1.1)],
-      [.52,.31,.22,.09],LOG,8)
-    for(let j=0;j<17;j++)fern(m,shift(p,-m.R()*6,4.67,m.R()-.95),.45)
+    const branch=[shift(p,0,5,.3),shift(p,-3,4.4,-.7),shift(p,-6.1,4.51,-.1),shift(p,-9.8,5.8,-1.1)]
+    const widths=[.52,.31,.22,.09]
+    m.tube(branch,widths,LOG,8)
+    for(let j=0;j<17;j++){
+      const x=p[0]-m.R()*6,side=m.R()-.95
+      fern(m,perch(branch,widths,x,side),.45)
+    }
   }
   if(here(356)){
     // A quieter second cedar glade after the moss courtyard; different
@@ -1274,7 +1397,7 @@ function wetWood(m,z,low){
       if(!suspension){
         for(let j=0;j<(low?3:5);j++){
           const u=.34+j*.115+R()*.09,q=shift(p,-s*.048,u,(R()-.5)*.047)
-          m.rock(q,.019+R()*.027,.032+R()*.039,.028,MOSS,.82+.3*R(),6)
+          m.rock(q,.019+R()*.027,.032+R()*.039,.028,MOSS,.82+.3*R(),6,0,'attached')
         }
         m.box(shift(p,-s*.015,1.016,0),.151,.046,.147,22,.72,R()*.06)
       }else{
@@ -1293,14 +1416,14 @@ function wetWood(m,z,low){
 export function closeDetail(tile,low=false){
   const m=new Mesh(928316+tile*10861,low?4500:12000),R=m.R
   const base=tile*DETAIL_SPAN,rich=!low
-  const byTrail=(d,z,y=0)=>[path(z)+d,surface(d,z)+y,z]
+  const byTrail=(d,z,y=0)=>onGround([path(z)+d,0,z],y)
   // Different from scatter: several surface scales in habitat patches, with
   // open pockets between them and towards the walking line.
   for(let i=0;i<(rich?85:49);i++){
     const z=base+(i+R())*DETAIL_SPAN/(rich?85:49)
     const garden=band(241,275,382,403,z)
     const bridge=band(49,55,89,97,z)
-    const shore=1-smooth(112,133,z),edge=smooth(531,548,z)
+    const edge=smooth(531,548,z)
     const s=R()>.5?1:-1,d=s*(1.10+R()**1.9*(rich?7:5.35))
     const habitat=.53+.27*sin(z*.73+s*4.16)+.16*cos(d*1.8+z*.27)
     if(edge>.78){
@@ -1319,16 +1442,11 @@ export function closeDetail(tile,low=false){
     if(z>55&&z<89&&abs(d)<2.7)continue
     if(z>212&&z<231&&d>0&&abs(d)<10)continue
     if(z>400&&z<424&&abs(d)>3.1&&R()<.68)continue
-    const r=shore>.08?stream(z):null
     const nearRiver=wetBank(d,z,.25)
     const touchRock= i%5===1 || nearRiver
     if(touchRock&&(!nearRiver||bridge<.78)){
       const a=.038+R()**2*.27
       const p=byTrail(d,z,a*.08)
-      if(nearRiver){
-        const x=p[0]-path(z)
-        p[1]=(r&&abs(x-r.x)<r.width+.13?r.h:ford(d).h)-a*.32
-      }
       m.rock(p,a,a*(.42+R()*.66),a*(.64+R()*.72),PEBBLE,.78+R()*.39,rich?7:6)
     }
     if(nearRiver)continue
