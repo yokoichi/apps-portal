@@ -192,3 +192,12 @@ footer { margin-top:20px; font-size:13px; }
   .slides.cover #fallback { left:auto; width:42%; }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none!important; } }
+
+#profile { display:block; width:100%; height:auto; margin:12px 0 0; stroke:none; }
+#profile polygon { fill:#dee9da; }
+#profile polyline { fill:none; stroke:#567c62; stroke-width:1.8; }
+#profile circle { fill:#63866c; stroke:#f9f8ee; stroke-width:1.25; }
+#profile .water-stop { fill:#3e8393; }
+#profile .current { fill:#234d3a; r:6; }
+.profileKey { display:flex; justify-content:space-between; color:#4d635b; font-size:11px; margin:2px 6px 6px; }
+.sources { justify-content:flex-start; gap:8px 17px; flex-wrap:wrap; }

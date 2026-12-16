@@ -1,5 +1,5 @@
 // User-triggered positional sound. Recorded water and birds, synthesized air and footfalls.
-import {smooth,band} from './trail.js'
+import {smooth,band,waterProximity} from './trail.js?v=4'
 export function soundscape(onInterrupted) {
   const AC=window.AudioContext||window.webkitAudioContext
   if(!AC)throw Error('Web Audio')
@@ -157,8 +157,9 @@ export function soundscape(onInterrupted) {
     if(foot>.82){step(t,z);foot=0}
     if(t<nextLayer)return
     nextLayer=t+.11
-    const water=1-smooth(85,148,z),bridge=band(34,58,77,108,z)
-    const side=(smooth(49,96,z)*2-1)*Math.cos(yaw)
+    const water=waterProximity(z),bridge=band(34,58,77,108,z)
+    const main=(smooth(49,96,z)*2-1)
+    const side=(main*(1-smooth(123,140,z))-.75*band(103,116,128,140,z))*Math.cos(yaw)
     const summit=smooth(506,548,z),forest=band(138,217,443,510,z)
     const airFlow=.72+.22*Math.sin(t*.67)+.05*Math.sin(t*1.93)
     riverGain.gain.setTargetAtTime(water*(.720+.118*bridge)*(.94+.06*Math.sin(t*.82)),t,.48)

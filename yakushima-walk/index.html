@@ -13,11 +13,11 @@
   <meta property="og:description" content="渓流と苔むす森を抜けて、太鼓岩へ。ブラウザで楽しむ約6分の散策。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://apps.yokoichi.jp/yakushima-walk/">
-  <meta property="og:image" content="https://apps.yokoichi.jp/yakushima-walk/views/1.jpg">
+  <meta property="og:image" content="https://apps.yokoichi.jp/yakushima-walk/views/2.jpg?v=4">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./walk.css?v=2">
-  <script type="module" src="./walk.js?v=3"></script>
+  <link rel="stylesheet" href="./walk.css?v=4">
+  <script type="module" src="./walk.js?v=4"></script>
 </head>
 <body class="cover">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -55,7 +55,7 @@
         <button id="start" class="primary" disabled><span>森を準備中…</span><svg aria-hidden="true"><use href="#ic-arrow"/></svg></button>
         <span id="duration">約6分・片道</span>
       </div>
-      <p class="fine">実際の道を短縮・再構成した作品です。<br>登山案内には使えません。</p>
+      <p class="fine">実際の道を短縮・再構成した作品です。<br>登山案内・通行情報ではありません。</p>
     </section>
     <div id="notice" role="status"></div>
     <div id="hud">
@@ -73,12 +73,17 @@
       </div>
       <button id="previous" class="glass">前へ</button><button id="next" class="glass">次へ</button>
     </div>
-    <p id="fallback" hidden>この環境では3Dを表示できないため、7地点の静止画でご案内します。<a href="./">再試行</a></p>
-    <noscript>3D散策にはJavaScriptが必要です。<a href="./views/6.jpg">太鼓岩の静止画を見る</a></noscript>
+    <p id="fallback" hidden>この環境では3Dを表示できないため、11地点の静止画でご案内します。<a href="./">再試行</a></p>
+    <noscript>3D散策にはJavaScriptが必要です。<a href="./views/10.jpg?v=4">太鼓岩の静止画を見る</a></noscript>
   </main>
   <dialog id="routeDialog" aria-labelledby="routeTitle">
     <div class="dialogTop"><h2 id="routeTitle">散策ルート</h2><button class="circle" aria-label="閉じる" data-close><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
-    <p>見たい地点へ移動できます。</p><div id="stops"></div>
+    <p>白谷広場から太鼓岩を目指す、体験用の短縮ルート。見たい地点を選べます。</p>
+    <svg id="profile" viewBox="0 0 360 92" role="img" aria-label="シミュレーション内の道の高低差を示す断面図。実際の標高や距離ではありません。">
+      <polygon/><polyline/>
+    </svg>
+    <div class="profileKey" aria-hidden="true"><span>白谷広場</span><span>太鼓岩</span></div>
+    <div id="stops"></div>
   </dialog>
   <dialog id="helpDialog" aria-labelledby="helpTitle">
     <div class="dialogTop"><h2 id="helpTitle">歩き方</h2><button class="circle" aria-label="閉じる" data-close><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
@@ -88,8 +93,16 @@
       <dt>自動歩行</dt><dd>「自動歩行」かスペースキーで開始・停止。太鼓岩で自動的に止まります。矢印のボタンで正面を向けます。</dd>
       <dt>立ち止まって撮影</dt><dd>カメラボタンで、操作表示を含まない景色を保存できます。左上の地図から好きな地点へ移動できます。</dd>
     </dl>
-    <p>屋久島の風景に着想を得た創作です。距離・地形・標識は実際と異なります。</p>
-    <footer><a href="https://www.env.go.jp/park/yakushima/ywhcc/route/2-2.html" target="_blank" rel="noopener noreferrer">コース資料：環境省 ↗</a><a href="./sound/sources.txt" target="_blank" rel="noopener">環境音の出典</a><a href="../">アプリ一覧</a></footer>
+    <p>地図と登山記録をもとに、道順を約6分に短縮・再構成しました。地形、距離、方位は実際と異なり、登山案内や通行情報ではありません。</p>
+    <footer class="sources">
+      <a href="https://www.env.go.jp/park/yakushima/ywhcc/route/2-2.html" target="_blank" rel="noopener noreferrer">環境省 コース資料 ↗</a>
+      <a href="https://y-rekumori.com/pdf/shiratani_pamphlet2026.pdf#page=2" target="_blank" rel="noopener noreferrer">白谷雲水峡の地図 ↗</a>
+      <a href="https://y-rekumori.com/shiratani/" target="_blank" rel="noopener noreferrer">最新の通行情報 ↗</a>
+      <a href="https://yamap.com/model-courses/26038" target="_blank" rel="noopener noreferrer">YAMAP モデルコース ↗</a>
+      <a href="https://yamap.com/activities/32404559" target="_blank" rel="noopener noreferrer">YAMAP 登山記録 ↗</a>
+      <a href="./sound/sources.txt" target="_blank" rel="noopener">環境音の出典</a>
+      <a href="../">アプリ一覧</a>
+    </footer>
   </dialog>
   <dialog id="photoDialog" aria-labelledby="photoTitle">
     <div class="dialogTop"><h2 id="photoTitle">風景を保存</h2><button class="circle" aria-label="閉じる" data-close><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>

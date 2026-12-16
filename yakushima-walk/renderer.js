@@ -1,6 +1,6 @@
-import {path,floor,heading,mix,band,smooth} from './trail.js'
-import {random,chunk,SPAN,STRIDE,landscape} from './world.js'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,finishFragment} from './shaders.js'
+import {path,floor,heading,mix,band,smooth} from './trail.js?v=4'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN} from './world.js?v=4'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,finishFragment} from './shaders.js?v=4'
 
 function program(gl,vert,frag) {
   const p=gl.createProgram()
@@ -49,7 +49,7 @@ function texels(n) {
 }
 function plants() {
   const c=document.createElement('canvas')
-  c.width=1024;c.height=512
+  c.width=1024;c.height=1024
   const ctx=c.getContext('2d'),R=random(304)
   ctx.fillStyle=ctx.strokeStyle='white'
   ctx.lineCap='round'
@@ -78,6 +78,27 @@ function plants() {
     }
   }
   petal(256,460,256,509,.19)
+  // Fine needle clusters occupy their own quadrant. Broadleaf masks
+  // below remain separate from cedar, which avoids cloned fern silhouettes.
+  stroke(768,0,768,497,6.4)
+  for(let j=0;j<20;j++){
+    const side=j%2?1:-1,y=23+24*j
+    const taper=Math.sin((j+.8)*Math.PI/22)**.65
+    const k=96+R()*145*taper
+    const x=768+side*k,end=Math.min(494,y+26+k*.07)
+    stroke(768,y,x,end,2.4+R()*2)
+    for(let i=1;i<=19;i++){
+      const t=i/21,px=768+side*k*t,py=y+(end-y)*t
+      for(let s of [-1,1]){
+        const w=(1-.57*t)*(12+R()*27)
+        const q=px+side*w*(.7+.42*R()),h=Math.min(505,Math.max(5,py+s*w*(.32+.44*R())))
+        stroke(px,py,q,h,1.7+R()*1.4)
+        petal(px,py,q,h,.058+.033*R())
+        petal(px+w*.32*side,py+(h-py)*.35,q+side*w*.48,h-s*4.2,.074)
+      }
+    }
+  }
+  ctx.save();ctx.translate(-512,512)
   stroke(768,0,768,462,7)
   for(let j=0;j<12;j++){
     const y=18+33*j,s=j%2?1:-1,len=212*(1-.43*(j/12)**2)*(.7+R()*.3)
@@ -90,6 +111,21 @@ function plants() {
     }
   }
   petal(768,417,763,507,.25)
+  ctx.restore()
+  ctx.save();ctx.translate(0,512)
+  stroke(768,0,768,501,5)
+  for(let b=0;b<18;b++){
+    const s=b%2?1:-1,y=16+b*25,k=(117+R()*106)*Math.sin((b+1)*Math.PI/23)**.63
+    const x=768+s*k,h=y+k*(.15+R()*.22)
+    stroke(768,y,x,h,.027*k)
+    for(let n=0;n<11;n++){
+      const t=(n+.4)/11,xx=768+s*k*t,yy=y+(h-y)*t
+      const len=(14+R()*40)*(1-.51*t)
+      petal(xx,yy,xx+s*len*(.4+R()*.65),yy+len*(n%2?-.48:.78),.42+R()*.16)
+      petal(xx+s*11,yy+5,xx+s*len,yy+.27*len,.26)
+    }
+  }
+  ctx.restore()
   return c
 }
 
@@ -179,16 +215,32 @@ export function createRenderer(canvas) {
     gl.bindVertexArray(mesh.vao)
     gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_INT,0)
   }
-  const cache=new Map()
-  let mountains=null,anchor=null,scale=1
-  function prepare(z){
+  const cache=new Map(),detail=new Map()
+  let mountains=null,anchor=null,scale=1,lowest=null
+  function dispose(mesh){
+    if(!mesh)return
+    gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.e)
+  }
+  function prepare(z,low){
     const center=Math.floor(z/SPAN)
     for(const [i,mesh] of cache)if(Math.abs(i-center)>2){
-      gl.deleteVertexArray(mesh.vao);gl.deleteBuffer(mesh.v);gl.deleteBuffer(mesh.e);cache.delete(i)
+      dispose(mesh);cache.delete(i)
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)
       if(!cache.has(i))cache.set(i,upload(chunk(i)))
     if(z>504&&!mountains)mountains=upload(landscape())
+    if(low!==lowest){
+      for(const mesh of detail.values())dispose(mesh)
+      detail.clear();lowest=low
+    }
+    const tiles=detailWindow(z,low)
+    for(const [i,mesh] of detail)if(!tiles.includes(i)){
+      dispose(mesh);detail.delete(i)
+    }
+    for(const i of tiles)if(!detail.has(i)){
+      const shapes=closeDetail(i,low)
+      detail.set(i,shapes.indices.length?upload(shapes):null)
+    }
   }
   function use({p,u},time) {
     gl.useProgram(p)
@@ -214,7 +266,8 @@ export function createRenderer(canvas) {
   }
   function draw(view,time) {
     const {z,offset,step,yaw,pitch}=view
-    prepare(z)
+    const low=phone||scale<.735
+    prepare(z,low)
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight)
     const d=Math.min(devicePixelRatio,Math.sqrt(maxArea/(w*h)))*scale
     const width=Math.max(1,Math.round(w*d)),height=Math.max(1,Math.round(h*d))
@@ -246,11 +299,19 @@ export function createRenderer(canvas) {
     viewUniforms(terrain)
     gl.uniform3fv(terrain.u.eye,eye)
     gl.uniform1f(terrain.u.shadowStep,1/edge);gl.uniform1f(terrain.u.garden,moss)
+    gl.uniform2f(terrain.u.detailFade,low?7:11,low?10:20)
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
     for(const i of sorted) {
       const dz=i*SPAN+SPAN*.5-z
       if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
       paint(cache.get(i))
+    }
+    const nearest=[...detail.keys()].sort((x,y)=>Math.abs(DETAIL_SPAN*(x+.5)-z)-Math.abs(DETAIL_SPAN*(y+.5)-z))
+    for(const i of nearest){
+      const dz=DETAIL_SPAN*(i+.5)-z
+      if(dz*ca < -8-Math.abs(sa)*11)continue
+      const near=detail.get(i)
+      if(near)paint(near)
     }
     if(mountains&&z>523)paint(mountains)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
@@ -261,6 +322,7 @@ export function createRenderer(canvas) {
     gl.uniform1i(finish.u.colorBuffer,4);gl.uniform1i(finish.u.zBuffer,5)
     gl.uniform2f(finish.u.texel,1/width,1/height)
     gl.uniform1f(finish.u.garden,moss)
+    gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
   return {draw,quality(factor){scale=factor}}

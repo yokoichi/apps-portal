@@ -1,6 +1,6 @@
-import {STOPS, END, advance, clamp} from './trail.js'
-import {createRenderer} from './renderer.js'
-import {soundscape} from './sound.js?v=3'
+import {STOPS, END, advance, clamp, floor} from './trail.js?v=4'
+import {createRenderer} from './renderer.js?v=4'
+import {soundscape} from './sound.js?v=4'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('#scene'),pad=$('#pad'),body=document.body
@@ -57,9 +57,10 @@ function updateStage(force=false){
   $('#route').setAttribute('aria-label',stop.name+'・ルートを開く')
   $('#place').textContent=stop.name
   Array.from($('#stops').children).forEach((b,j)=>b.setAttribute('aria-current',String(i===j)))
+  profileStops.forEach((dot,j)=>dot.classList.toggle('current',i===j))
   if(slides){
     $('#still').alt=stop.name+'の3D風景'
-    $('#still').src='./views/'+i+'.jpg'
+    $('#still').src='./views/'+i+'.jpg?v=4'
     $('#previous').disabled=i===0
     $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
   }
@@ -68,8 +69,10 @@ function updateStage(force=false){
   if(started&&(stage>0||force))announce(stop.name,stop.note)
 }
 function jump(i){
+  const stop=STOPS[i]
   halt();face()
-  view.z=STOPS[i].z;view.offset=0
+  view.z=stop.z;view.offset=0
+  if(stop.yaw||stop.pitch)aim(stop.yaw,stop.pitch)
   updateStage(true);prevDraw=-1
 }
 function showSlides() {
@@ -80,7 +83,7 @@ function showSlides() {
   canvas.hidden=true;$('#still').hidden=false;$('#fallback').hidden=false
   $('#start span').textContent='静止画で巡る';$('#start').disabled=false
   $('#helpTitle').textContent='静止画での散策'
-  $('#helpDialog p').textContent='「次へ」「前へ」で7地点を巡れます。地図から好きな地点へ移動できます。3Dで歩くにはWebGL 2対応のブラウザで開いてください。'
+  $('#helpDialog p').textContent='「次へ」「前へ」で'+STOPS.length+'地点を巡れます。地図から好きな地点へ移動できます。3Dで歩くにはWebGL 2対応のブラウザで開いてください。'
   muteSound(true)
   updateStage(true)
 }
@@ -93,6 +96,20 @@ function openModal(id) {
   halt()
   $(id).showModal()
 }
+// A profile of this simulation (not a map or an elevation survey).
+const svgNS='http://www.w3.org/2000/svg'
+const xy=z=>[10+z/END*340,87-(floor(z)-floor(0))/(floor(END)-floor(0))*72]
+const guide=$('#profile')
+const coords=Array.from({length:93},(_,i)=>xy(i*END/92).join(',')).join(' ')
+guide.querySelector('polyline').setAttribute('points',coords)
+guide.querySelector('polygon').setAttribute('points','10,89 '+coords+' 350,89')
+const profileStops=STOPS.map((s,i)=>{
+  const dot=document.createElementNS(svgNS,'circle'),[x,y]=xy(s.z)
+  dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r','3')
+  if([1,2,4].includes(i))dot.classList.add('water-stop')
+  guide.append(dot)
+  return dot
+})
 for(const [i,stop] of STOPS.entries()){
   const b=document.createElement('button'),label=document.createElement('span')
   const name=document.createElement('b'),note=document.createElement('small')
