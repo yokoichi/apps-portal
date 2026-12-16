@@ -1,6 +1,6 @@
 import {STOPS, END, advance, clamp} from './trail.js'
 import {createRenderer} from './renderer.js'
-import {soundscape} from './sound.js?v=2'
+import {soundscape} from './sound.js?v=3'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('#scene'),pad=$('#pad'),body=document.body
