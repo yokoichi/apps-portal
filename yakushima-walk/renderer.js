@@ -1,9 +1,10 @@
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers} from './world.js?v=11'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=11'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=12'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=12'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
+import {floraNear,loadFlora,packFloraTile,FLORA_SPAN,bedding} from './flora-fit.js?v=1'
 
 function program(gl,vert,frag) {
   const p=gl.createProgram()
@@ -344,10 +345,79 @@ export function createRenderer(canvas) {
     return summitTask
   }
   let horizonWorker=null,horizonData=null,requestedHorizon=false
-  let hero=null,heroData=null,wantHero=null
+  let hero=null,heroData=null,heroSupport=null,wantHero=null
   function heroReady(){
-    if(!wantHero)wantHero=loadHero().then(data=>{heroData=data;return !!data})
+    if(!wantHero)wantHero=loadHero().then(data=>{
+      heroData=data;heroSupport=data
+      if(data&&flora.has(28)){dispose(flora.get(28)?.mesh);flora.delete(28);anchor=null}
+      return !!data
+    })
     return wantHero
+  }
+  const flora=new Map()
+  let floraPack=null,floraTask=null,floraApplied=false,leafTexture=null,leafBuildAt=Infinity
+  function loadLeafAtlas(){
+    return new Promise(resolve=>{
+      const img=new Image()
+      img.onload=()=>{
+        if(img.width!==768||img.height!==768){resolve(false);return}
+        const flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL)
+        const colour=gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL)
+        try{
+          leafTexture=texture(14)
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true)
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
+          gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+          gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+          gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+          gl.generateMipmap(T)
+          leafBuildAt=performance.now()
+          resolve(true)
+        }catch{leafTexture=null;resolve(false)}
+        finally{
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip)
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,colour)
+        }
+      }
+      img.onerror=()=>resolve(false)
+      img.src=new URL('./flora/leaf-relief.webp?v=1',import.meta.url)
+    })
+  }
+  function floraReady(){
+    if(!floraTask)floraTask=Promise.all([loadFlora(),loadLeafAtlas()]).then(([pack,atlas])=>{
+      if(!pack||!atlas)return false
+      floraPack=pack
+      return true
+    }).catch(()=>false)
+    return floraTask
+  }
+  function prepareFlora(z,low){
+    if(floraNear(z))floraReady()
+    if(floraPack&&!floraApplied){
+      // Refresh only the moss chunks containing replaced fallback plants
+      // and current detail tiles. Do it once, with or without a hero rock.
+      for(const [i,m] of cache)if(bedding(i*SPAN+.001)||bedding(i*SPAN+SPAN-.001)||bedding(i*SPAN+SPAN*.5)){dispose(m);cache.delete(i)}
+      for(const m of detail.values())dispose(m)
+      detail.clear();anchor=null;floraApplied=true
+    }
+    const k=Math.floor(z/FLORA_SPAN)
+    const see=floraApplied&&floraNear(z)
+    const margin=low?2:3
+    for(const [i,o] of flora)if(!see||Math.abs(i-k)>margin){
+      dispose(o.mesh);flora.delete(i)
+    }
+    if(!see)return
+    for(let i=k-margin;i<=k+margin;i++){
+      const cheap=Math.abs(i-k)>(low?1:2)
+      let entry=flora.get(i)
+      if(entry?.coarse===cheap)continue
+      if(entry){dispose(entry.mesh);flora.delete(i)}
+      const shapes=packFloraTile(floraPack,i,cheap,groundY,heroSupport)
+      flora.set(i,{coarse:cheap,mesh:shapes.indices.length?upload(shapes):null})
+      anchor=null
+    }
   }
   function dispose(mesh){
     if(!mesh)return
@@ -357,7 +427,7 @@ export function createRenderer(canvas) {
     if(requestedHorizon||typeof Worker!=='function')return
     requestedHorizon=true
     try{
-      const worker=new Worker(new URL('./horizon-worker.js?v=11',import.meta.url),{type:'module'})
+      const worker=new Worker(new URL('./horizon-worker.js?v=12',import.meta.url),{type:'module'})
       horizonWorker=worker
       const finish=()=>{worker.terminate();if(horizonWorker===worker)horizonWorker=null}
       worker.onmessage=e=>{if(!mountains)horizonData=e.data;finish()}
@@ -372,12 +442,13 @@ export function createRenderer(canvas) {
       heroData=null
       anchor=null
     }
+    prepareFlora(z,low)
     const center=Math.floor(z/SPAN)
     for(const [i,mesh] of cache)if(Math.abs(i-center)>2){
       dispose(mesh);cache.delete(i)
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)
-      if(!cache.has(i))cache.set(i,upload(chunk(i)))
+      if(!cache.has(i))cache.set(i,upload(chunk(i,floraPack)))
     // No summit network or terrain allocation during the forest walk.
     // Preload after the saddle; retain the former vista for offline visits.
     if(z>450&&!summitIsTerrain)summitReady()
@@ -403,7 +474,7 @@ export function createRenderer(canvas) {
       dispose(mesh);detail.delete(i)
     }
     for(const i of tiles)if(!detail.has(i)){
-      const shapes=closeDetail(i,low)
+      const shapes=closeDetail(i,low,floraPack)
       detail.set(i,shapes.indices.length?upload(shapes):null)
     }
   }
@@ -423,6 +494,8 @@ export function createRenderer(canvas) {
     if(u.crownAlpha)gl.uniform1i(u.crownAlpha,12)
     if(u.canopyMap)gl.uniform1i(u.canopyMap,13)
     if(u.canopyAvailable)gl.uniform1f(u.canopyAvailable,canopyTexture?1:0)
+    if(u.leafAtlas)gl.uniform1i(u.leafAtlas,14)
+    if(u.leafInk)gl.uniform1f(u.leafInk,leafTexture?smooth(0,230,performance.now()-leafBuildAt):0)
     if(u.anchor)gl.uniform3fv(u.anchor,anchor)
   }
   function shadows(z,time) {
@@ -437,6 +510,7 @@ export function createRenderer(canvas) {
     for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paint(mesh)
     for(const [i,mesh] of detail)if(mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17))paint(mesh)
     if(hero&&Math.abs(HERO_Z-local)<31)paint(hero)
+    for(const [i,o] of flora)if(o.mesh&&Math.abs(FLORA_SPAN*(i+.5)-local)<(lowest?16:24))paint(o.mesh)
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
@@ -494,6 +568,7 @@ export function createRenderer(canvas) {
       if(near)paint(near)
     }
     if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
+    for(const [i,o] of flora)if(o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12)paint(o.mesh)
     if(mountains&&z>523){
       paint(mountains)
       if(summitTrees)paint(summitTrees)
@@ -532,6 +607,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,heroReady,summitReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,heroReady,summitReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

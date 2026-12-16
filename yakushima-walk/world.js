@@ -1,8 +1,10 @@
 // A seeded strip of forest at a time. Each mesh stores P.xyz, N.xyz,
 // material, baked light, u, v; the GPU shades them in a single draw.
 import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, mix, band, smooth} from './trail.js?v=7'
-import {paintAncientGrove} from './ancient-grove.js?v=1'
+import {paintAncientGrove} from './ancient-grove.js?v=2'
+import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
 import {buildHiryu} from './cascade-sculpt.js?v=1'
+import {bridgeStation} from './bridge-rig.js?v=1'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27
 // Submission order matters only for the partially transparent water layer.
@@ -46,6 +48,7 @@ class Mesh {
     this.v=new Float32Array(capacity*STRIDE)
     this.f=new Uint32Array(capacity*5)
     this.n=this.m=0
+    this.planted=0
   }
   point([x,y,z], normal, kind, light, u=0, v=0) {
     let i=this.n*STRIDE
@@ -195,6 +198,37 @@ class Mesh {
       if(k)this.cell(i-2,i-1,i+1,i)
     }
   }
+  solidAt([x,y,z],start){
+    let top=-Infinity
+    for(let i=start;i<this.m;i+=3){
+      const a=this.f[i]*STRIDE,b=this.f[i+1]*STRIDE,c=this.f[i+2]*STRIDE,v=this.v
+      const k=v[a+6]
+      if(k!==ROCK&&k!==WET_STONE&&k!==MOSS&&k!==ROOT&&k!==LOG&&k!==45)continue
+      const ax=v[a],az=v[a+2],ux=v[b]-ax,uz=v[b+2]-az,vx=v[c]-ax,vz=v[c+2]-az
+      const det=ux*vz-uz*vx
+      if(abs(det)<.000005)continue
+      const s=((x-ax)*vz-(z-az)*vx)/det,t=(ux*(z-az)-uz*(x-ax))/det
+      if(s>=0&&t>=0&&s+t<=1){
+        const hit=v[a+1]+s*(v[b+1]-v[a+1])+t*(v[c+1]-v[a+1])
+        if(hit<y+.19)top=max(top,hit)
+      }
+    }
+    return Number.isFinite(top)?top:null
+  }
+  append({vertices,indices}){
+    const head=this.n,vert=this.n*STRIDE
+    if(vert+vertices.length>this.v.length){
+      const v=new Float32Array(Math.max(this.v.length*2,vert+vertices.length))
+      v.set(this.v.subarray(0,vert));this.v=v
+    }
+    if(this.m+indices.length>this.f.length){
+      const f=new Uint32Array(Math.max(this.f.length*2,this.m+indices.length))
+      f.set(this.f.subarray(0,this.m));this.f=f
+    }
+    this.v.set(vertices,vert)
+    this.n+=vertices.length/STRIDE
+    for(const v of indices)this.f[this.m++]=head+v
+  }
   pack(){
     return {vertices:this.v.slice(0,this.n*STRIDE),indices:this.f.slice(0,this.m)}
   }
@@ -292,7 +326,7 @@ const terrainOffsets=groundOffsets.slice(1).reverse().map(d=>-d).concat(groundOf
 const groundRows=base=>base===120?72:48
 // Sample the triangles seen by the walker. Sampling the continuous noise
 // alone disagrees with a coarse hillside, especially along the river cut.
-function groundY(x,z){
+export function groundY(x,z){
   const base=Math.floor(z/SPAN)*SPAN,step=SPAN/groundRows(base)
   const za=base+Math.floor((z-base)/step)*step,zb=za+step,t=(z-za)/step
   const ca=path(za),cb=path(zb),d=x-mix(ca,cb,t),a=terrainOffsets
@@ -525,12 +559,20 @@ function waterways(m,base){
     })
   }
 }
-function fern(m,p,size,kind=FERN) {
+function fern(m,p,size,kind=FERN,seat=null) {
   const r=m.R,start=r()*TAU,shade=.77+.45*r(),count=kind===FERN?7:5
+  const x=p[0],z=p[2],d=x-path(z)
+  const close=m.nativeFlora&&(kind===FERN||kind===BUSH)&&bedding(z)&&abs(d)<4.3
+  const overlap=close&&reservesFlora(d,z)&&p[1]<groundY(x,z)+.32
+  const graft=close&&m.planted<16&&(size>.375||overlap)&&
+    packBeddedFlora(m.nativeFlora,p,size,start,kind===BUSH,groundY,seat)
   for(let i=0;i<count;i++){
     const a=start+i*2.4,k=size*(.58+.55*r())
-    m.spray(p,a,k,k*(kind===FERN?.64:.96),k*(.07+.87*r()),kind,shade*(.78+.4*r()),k*(.2+r()*.19))
+    // Draw the same RNG samples for unchanged neighbouring terrain.
+    const pose=k*(.07+.87*r()),tone=shade*(.78+.4*r()),bend=k*(.2+r()*.19)
+    if(!graft&&!overlap)m.spray(p,a,k,k*(kind===FERN?.64:.96),pose,kind,tone,bend)
   }
+  if(graft){m.append(graft);m.planted++}
 }
 function branchCrossesClimb(a,b,r){
   if(max(a[2],b[2])<SCRAMBLE_START||min(a[2],b[2])>SCRAMBLE_END)return false
@@ -655,8 +697,12 @@ function forest(m,base) {
         // boulder where its visible side hangs out over a deep cut.
         if(baseHeight-foot>max(.59,size*.81))pivot=min(pivot,foot+h*.48)
       }
-      const y=m.rock([point[0],pivot,z],size,h,reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim)
-      if(i%8===0&&D<8&&!wetBank(d,z,.27))fern(m,[point[0],y+h*.89,z],.25+.38*R())
+      const first=m.m,y=m.rock([point[0],pivot,z],size,h,reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim)
+      if(i%8===0&&D<8&&!wetBank(d,z,.27)){
+        const p=[point[0],y+h*.89,z],scale=.25+.38*R()
+        const seat=m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
+        fern(m,p,scale,FERN,seat)
+      }
     }
     if(i<106 && room(d,z,-.36))fern(m,onGround(point,-.035),(.29+R()*.68)*(z>280&&z<384?1.3:1),R()>.68?BUSH:FERN)
     if(i<62&&z<540&&!wetBank(d,z,.06)){
@@ -725,30 +771,17 @@ function footway(m,base) {
       const grade=(floor(z+.13)-floor(z-.13))*.07+.006*sin(z*8.2)
       m.box([centre,height-.053+wobble,z],width+R()*.055,.106,.218+.011*R(),BOARD,.77+.25*R(),grade)
       if(s%4===0){
-        for(let sign of [-1,1]){
+        if(suspension)bridgeStation(m,z,{path,floor,groundY})
+        else for(let sign of [-1,1]){
           const p=[centre+sign*(width/2-.055),height,z]
           const q=[path(z+1)+sign*(width/2-.055),floor(z+1),z+1]
-          const r=suspension?.024:.072
-          if(suspension||s%8===0){
-            const foot=suspension?shift(p,0,-.29,0):[p[0],min(p[1]-.29,groundY(p[0],z)-.16),z]
-            m.tube([foot,shift(p,0,1.07,0)],[r,r],suspension?CABLE:LOG,7)
+          if(s%8===0){
+            const foot=[p[0],min(p[1]-.29,groundY(p[0],z)-.16),z]
+            m.tube([foot,shift(p,0,1.07,0)],[.072,.072],LOG,7)
           }
           for(const h of [1,.49,-.11]){
-            const a=shift(p,0,h,0),b=shift(q,0,h,0)
-            const cable=suspension&&h>.05
-            const thick=cable?.032:h<0?.12:.074
-            m.tube([a,b],[thick,thick],cable?CABLE:WOOD,7)
-          }
-          if(z>=57&&z<87){
-            const cableHeight=z=>1.24+((z-72)/15)**2*2.4
-            const a=shift(p,0,cableHeight(z),0),b=shift(q,0,cableHeight(z+1),0)
-            m.tube([a,b],[.055,.055],CABLE)
-            m.tube([p,a],[.012,.012],CABLE,4)
-          }
-          if(z===57||z===87){
-            m.box(shift(p,sign*.17,1.3,0),.31,5.1,.33,CABLE)
-            m.box(shift(p,-sign*.39,3.55,0),1.25,.25,.33,CABLE)
-            m.tube([shift(p,0,3.65,0),shift(p,sign*.8,-.19,z===57?-4:4)],[.05,.05],CABLE)
+            const thick=h<0?.12:.074
+            m.tube([shift(p,0,h,0),shift(q,0,h,0)],[thick,thick],WOOD,7)
           }
         }
       }
@@ -1084,7 +1117,13 @@ function sights(m,base) {
     for(let k=1;k<axis.length;k++){
       const at=shift(axis[k],k%2?.12:-.24,sizes[k]*.82,-.065)
       fernShape(m,at,.58+R()*.43,k<=2,.81+.18*R())
-      if(k%2)fern(m,shift(at,-.37,-.17,.17),.32+R()*.31)
+      if(k%2){
+        const p=shift(at,-.37,-.17,.17),size=.32+R()*.31
+        // For the two large fronds framing the boulder, trace the visible
+        // wood/rock mesh. A root without a solved contact stays as before.
+        const seat=m.nativeFlora?m.solidAt(p,max(0,m.m-24000)-(max(0,m.m-24000)%3)):null
+        fern(m,p,size,FERN,seat)
+      }
     }
     for(let i=0;i<4;i++){
       const z=287.23+i*1.07,d=-2.15-i*.23
@@ -1187,8 +1226,10 @@ function sights(m,base) {
     }
   }
 }
-export function chunk(i) {
+export function chunk(i,nativeFlora=null) {
   const m=new Mesh(121031+i*11593),base=SPAN*i
+  const useNative=Array.isArray(nativeFlora)&&(bedding(base+.001)||bedding(base+SPAN-.001)||bedding(base+SPAN*.5))
+  m.nativeFlora=useNative?nativeFlora:null
   terrain(m,base)
   if(base<END){
     footway(m,base)
@@ -1198,7 +1239,7 @@ export function chunk(i) {
     waterways(m,base)
   }
   sights(m,base)
-  paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern})
+  paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern,nativeFlora:useNative})
   return m.pack()
 }
 
@@ -1376,7 +1417,8 @@ function wetWood(m,z,low){
     leafBlade(m,p,R()*TAU,.11+R()*.1,.028,.021,DRY_LEAF,.83+.3*R())
   }
 }
-export function closeDetail(tile,low=false){
+export function closeDetail(tile,low=false,nativeFlora=null){
+  const useNative=Array.isArray(nativeFlora)
   const m=new Mesh(928316+tile*10861,low?4500:12000),R=m.R
   const base=tile*DETAIL_SPAN,rich=!low
   const byTrail=(d,z,y=0)=>onGround([path(z)+d,0,z],y)
@@ -1424,9 +1466,16 @@ export function closeDetail(tile,low=false){
     if(abs(d)>1.54&&i%(rich?7:11)===2&&habitat+.36*garden>.47){
       const p=byTrail(d,z,-.04)
       const size=(.39+R()**1.3*.72)*(1+.21*garden)
+      const hidden=useNative&&reservesFlora(d,z),verts=m.n,faces=m.m
+      const graft=!hidden&&useNative&&m.planted<(low?3:5)&&size>.49&&
+        packBeddedFlora(nativeFlora,p,size,TAU*Math.abs(sin(z*2.3+d)),false,groundY)
       fernShape(m,p,size,rich&&abs(d)<3.8,.76+.42*R())
       if(rich&&abs(d)<2.9&&R()<.46)
         fernShape(m,byTrail(d+s*.38,z+.34),size*.66,false,1.09)
+      // Keep the seeded neighbours identical while handing this patch
+      // to the close Blender mesh. Distant plants stay inexpensive.
+      if(hidden||graft){m.n=verts;m.m=faces}
+      if(graft){m.append(graft);m.planted++}
     }
     if(z>92&&z<527&&i%12===3&&abs(d)>1.42&&abs(d)<4.5){
       // Broken twigs that lie across moss seams and follow the trail grade.

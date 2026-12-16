@@ -90,6 +90,11 @@ void main(){
   vec3 p=position;
   if(kind==6||kind==5||kind==13||kind==19||kind==25||kind==40||kind==49)
     p.xz+=vec2(.023,.012)*sin(time*1.12+p.z*.92+p.x*.54)*uv.y*(kind==40?.52:kind==49?.20:1.);
+  if(kind==50){
+    float tip=clamp((fract(uv.y*2.)*384.-8.5)/367.,0.,1.);
+    // The fern tip shivers in forest air; the base stays on its stem.
+    p.xz+=vec2(.0058,.0041)*sin(time*1.27+p.z*.73+p.x*.82)*tip*tip;
+  }
   world=p;
   ${depth?'gl_Position=vec4(lightSpace(p),1.);':`
   vec3 rel=p-eye;
@@ -120,8 +125,8 @@ uniform sampler2D lettering;
 uniform float shadowStep, garden;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
-uniform sampler2D probeMap,mossMicro,canopyMap;
-uniform float materialMix, fineTier, probeMix,canopyAvailable;
+uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas;
+uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk;
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}
 
 float visibleSun(vec3 p,vec3 normal){
@@ -309,7 +314,7 @@ void main(){
     return;
   }
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
-  bool leaf=cutout||kind==19||kind==28||kind==49;
+  bool leaf=cutout||kind==19||kind==28||kind==49||kind==50;
   if(cutout&&leafMask(uv,kind)<.375)discard;
   if((kind>=18&&kind<=23)||kind==28){
     float grainFade=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
@@ -329,6 +334,7 @@ void main(){
   float gloss=.0;
   vec3 base;
   float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=1.;
+  float bladeRib=0.,bladeWet=0.,bladeAge=0.;
   float channel=kind==0?clamp(uv.y,0.,1.):kind==30?1.:0.;
   vec3 dpdx=dFdx(p),dpdy=dFdy(p);
   float strength=kind==0?.036:.071;
@@ -504,6 +510,50 @@ void main(){
     gloss=.038+.065*tiny;
     if(kind==28)base*=mix(.54,1.07,uv.y)*(1.0-.16*smoothstep(.55,.91,fine.g));
     if(kind==43)base*=mix(vec3(.79,.92,.67),vec3(.99,1.07,.96),smoothstep(.26,.81,uv.x));
+  } else if(kind==50){
+    if(dot(N,dir)>0.)N=-N;
+    vec2 cell=floor(uv*2.);
+    vec2 across=clamp((fract(uv*2.)*384.-8.5)/367.,0.,1.);
+    vec3 mapped=leafInk>.001?texture(leafAtlas,uv).rgb:vec3(.37,.54,.49);
+    mapped=mix(vec3(.37,.54,.49),mapped,leafInk);
+    float breadth=1.-abs(across.x-.5)*2.;
+    float mainRib=(1.-smoothstep(.012,.082,abs(across.x-.5)))*(1.-across.y*.68);
+    bladeRib=clamp(.75*mainRib+.45*smoothstep(.46,.77,mapped.r),0.,1.);
+    bladeAge=clamp(lightness*.83,0.,1.);
+    float a=clamp(mapped.b*.82+bladeAge*.34+fine.b*.14-.15,0.,1.);
+    vec3 shaded=mix(vec3(.089,.217,.103),vec3(.299,.511,.190),a);
+    vec3 fresh=mix(vec3(.106,.279,.093),vec3(.449,.572,.158),a);
+    shaded=mix(shaded,fresh,smoothstep(.5,1.,cell.y)*(.39+.49*cell.x));
+    if(cell.x>.5&&cell.y<.5)shaded=mix(shaded,vec3(.182,.392,.133),.27*a);
+    float rim=smoothstep(.78,.995,1.-breadth)*smoothstep(.48,.87,mapped.b);
+    base=shaded*(.82+.26*mapped.b);
+    float seam=smoothstep(.39,.65,mapped.r)*leafInk;
+    base*=.87+.26*smoothstep(.38,.62,mapped.b);
+    vec3 dryRib=vec3(.393,.538,.196);
+    base=mix(base,dryRib,max(.28*bladeRib,.47*seam));
+    base=mix(base,base*vec3(1.19,.99,.57),rim*.47);
+    rough=clamp(mapped.g+.086*fine.b,.22,.79);
+    bladeWet=(1.-smoothstep(.28,.57,mapped.g))*(1.-.42*bladeRib);
+    wetness=.28*bladeWet+.16;
+    gloss=.08+.088*bladeWet;
+    if(dist<9.&&leafInk>.05){
+      // A true UV-space bump, on top of the curved, triangulated lamina.
+      // Long-range leaves keep the Blender silhouette without extra taps.
+      const vec2 texel=vec2(1./768.,0.);
+      float h=mapped.r;
+      float dxLeaf=texture(leafAtlas,uv+texel.xy).r-h;
+      float dyLeaf=texture(leafAtlas,uv+texel.yx).r-h;
+      vec3 T=dpdx*dv.y-dpdy*du.y,B=dpdy*du.x-dpdx*dv.x;
+      float signUV=sign(du.x*dv.y-dv.x*du.y);
+      vec3 t=T*signUV*inversesqrt(max(1e-12,dot(T,T)));
+      vec3 b=B*signUV*inversesqrt(max(1e-12,dot(B,B)));
+      float detail=(1.-smoothstep(2.8,9.,dist))*leafInk;
+      N=normalize(N-(t*dxLeaf+b*dyLeaf)*detail*1.30);
+    }
+  } else if(kind==51){
+    float stalk=.39*coarse+.36*fine.r+.25*tile.b;
+    base=mix(vec3(.059,.068,.036),vec3(.282,.244,.093),smoothstep(.27,.77,stalk));
+    gloss=.07;wetness=.19;rough=.79;
   } else if(leaf){
     if(dot(N,dir)>0.)N=-N;
     float variation=.52*tile.r+.3*fine.g+.18*uv.y;
@@ -724,13 +774,13 @@ void main(){
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
-  if(leaf)r=kind==49?.296+.30*fine.r:.37+.30*fine.r;
+  if(leaf)r=kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
   bool mature=kind==44||kind==47;
   float barkWet=smoothstep(.52,.77,coarse*.57+.43*tile.b);
   if(mature)r=max(r,.77-.22*barkWet);
   if(porous)r=.82+.13*fine.r;
   vec3 f0=mix(vec3(.033,.036,.032),vec3(.022,.025,.025),coat);
-  if(leaf)f0=vec3(.025,.031,.018);
+  if(leaf)f0=kind==50?vec3(.024,.028,.022)+vec3(.007)*bladeWet:vec3(.025,.031,.018);
   float facingView=clamp(dot(N,-dir),0.,1.);
   vec3 reflected=reflect(dir,N);
   vec3 spec=ggxSun(N,-dir,sun,r,f0);
@@ -741,6 +791,7 @@ void main(){
   }
   float exposed=clamp((.17+.83*gloss)*(1.-moss*.71)+coat*.61+(leaf?.21:0.),.02,1.);
   if(mature)exposed*=.26+.22*barkWet;
+  if(kind==50)exposed*=.54+.43*bladeWet;
   c+=exposed*beam*min(vec3(1.29),spec*vec3(2.91,2.37,1.69));
   if(dew>.01){
     float glisten=pow(max(0.,dot(reflected,sun)),42.);
@@ -749,7 +800,11 @@ void main(){
   c+=exposed*schlick(f0,facingView)*incoming*(.48+.52*canopy)*(1.-r*.56)*.90;
   if(leaf){
     float back=max(0.,dot(-N,sun)),through=pow(facing,2.1);
-    c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top);
+    if(kind==50){
+      float tissue=(1.-.62*bladeRib)*(.34+.66*bladeAge);
+      vec3 transmission=vec3(.115,.230,.042);
+      c+=transmission*(.043+.072*top+(pow(back,1.61)*beam*(.14+.32*through)))*tissue;
+    }else c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top);
   }
   if(channel>.05){
     float ripple=n(p.xz*vec2(.37,.82)+vec2(.026*time,-.19*time));

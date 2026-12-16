@@ -1,5 +1,5 @@
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
-import {createRenderer} from './renderer.js?v=11'
+import {createRenderer} from './renderer.js?v=12'
 import {soundscape} from './sound.js?v=5'
 import {terrainAttribution,withTerrainAttribution} from './terrain-credit.js?v=1'
 
@@ -64,7 +64,7 @@ function updateStage(force=false){
   profileStops.forEach((dot,j)=>dot.classList.toggle('current',i===j))
   if(slides){
     $('#still').alt=stop.name+'の3D風景'
-    $('#still').src='./views/'+i+'.jpg?v=11'
+    $('#still').src='./views/'+i+'.jpg?v='+([1,2,4,8].includes(i)?12:11)
     $('#previous').disabled=i===0
     $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
   }

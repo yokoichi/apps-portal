@@ -217,6 +217,9 @@ export function paintAncientGrove(m,base,env) {
   try{
     m.R=env.random(180731+base*7027)
     for(const tree of trees)if(tree[0]>=base&&tree[0]<base+24)cedar(m,tree,env)
-    for(const plant of understory)if(plant[0]>=base&&plant[0]<base+24)waxFern(m,plant,env)
+    // Old shapes are an offline fallback, not a second set of plants
+    // between the individual Blender leaflets.
+    if(!env.nativeFlora)for(const plant of understory)
+      if(plant[0]>=base&&plant[0]<base+24)waxFern(m,plant,env)
   }finally{m.R=rng}
 }
