@@ -43,9 +43,9 @@ export function limit(z) {
 }
 export const waterProximity = z => Math.max(1-smooth(85,112,z),.78*band(113,129,138,159,z))
 export const heading = z => Math.atan2(path(z+5)-path(z), 5)
-export function advance(v, dt, forward, side) {
+export function advance(v, dt, forward, side, pace=1) {
   const stride = SPEED*dt / Math.max(1, Math.hypot(forward, side))
-  v.z = clamp(v.z + stride * forward, 0, END)
+  v.z = clamp(v.z + stride * forward * pace, 0, END)
   const width = limit(v.z)
   v.offset = clamp(v.offset + stride * side, -width, width)
 }

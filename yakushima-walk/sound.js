@@ -1,15 +1,17 @@
 // User-triggered positional sound. Recorded water and birds, synthesized air and footfalls.
 import {smooth,band,waterProximity} from './trail.js?v=4'
-export function soundscape(onInterrupted) {
+export function soundscape(onInterrupted,volume=100) {
   const AC=window.AudioContext||window.webkitAudioContext
   if(!AC)throw Error('Web Audio')
-  const ctx=new AC(),master=ctx.createGain(),limiter=ctx.createDynamicsCompressor()
+  const ctx=new AC(),master=ctx.createGain(),level=ctx.createGain(),limiter=ctx.createDynamicsCompressor()
+  const gainFor=percent=>(Math.min(100,Math.max(0,percent))/100)**1.6
   limiter.threshold.value=-12
   limiter.knee.value=12
   limiter.ratio.value=5
   limiter.attack.value=.009
   limiter.release.value=.18
-  limiter.connect(master)
+  level.gain.value=gainFor(volume)
+  limiter.connect(level);level.connect(master)
   master.gain.value=0;master.connect(ctx.destination)
   const noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
   const samples=noise.getChannelData(0)
@@ -174,5 +176,8 @@ export function soundscape(onInterrupted) {
     }
     lastZone=forest
   }
-  return {play,stop,update}
+  function setVolume(percent){
+    level.gain.setTargetAtTime(gainFor(percent),ctx.currentTime,.052)
+  }
+  return {play,stop,update,setVolume}
 }

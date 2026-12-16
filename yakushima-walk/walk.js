@@ -1,6 +1,6 @@
-import {STOPS, END, advance, clamp, floor} from './trail.js?v=4'
+import {STOPS, END, advance, clamp, floor} from './trail.js?v=5'
 import {createRenderer} from './renderer.js?v=4'
-import {soundscape} from './sound.js?v=4'
+import {soundscape} from './sound.js?v=5'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('#scene'),pad=$('#pad'),body=document.body
@@ -9,6 +9,8 @@ const view={z:0,offset:0,yaw:0,pitch:0,step:0}
 const keys=new Set()
 const moves=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
 let renderer,started=false,slides=false,automatic=false,stage=-1,look=null,stick=null
+const paces=[1,2,4]
+let pace=0
 let along=0,side=0,clock=0,last=0,prevDraw=-1,phase=0,activeUntil=0
 let sound=null,audible=false,requested=false,audioAttempt=0,photoUrl='',timer,quality=1,slowFrames=0,samples=0
 
@@ -85,6 +87,7 @@ function showSlides() {
   $('#helpTitle').textContent='静止画での散策'
   $('#helpDialog p').textContent='「次へ」「前へ」で'+STOPS.length+'地点を巡れます。地図から好きな地点へ移動できます。3Dで歩くにはWebGL 2対応のブラウザで開いてください。'
   muteSound(true)
+  setVolumePanel(false)
   updateStage(true)
 }
 function switchAuto(){
@@ -93,7 +96,7 @@ function switchAuto(){
   keys.clear();stopStick();auto(!automatic)
 }
 function openModal(id) {
-  halt()
+  halt();setVolumePanel(false)
   $(id).showModal()
 }
 // A profile of this simulation (not a map or an elevation survey).
@@ -142,8 +145,43 @@ $('#next').addEventListener('click',()=>jump((stage+1)%STOPS.length))
 $('#help').addEventListener('click',()=>openModal('#helpDialog'))
 $('#route').addEventListener('click',()=>openModal('#routeDialog'))
 $('#auto').addEventListener('click',switchAuto)
+$('#speed').addEventListener('click',()=>{
+  pace=(pace+1)%paces.length
+  $('#speed span').textContent=paces[pace]+'×'
+  $('#speed').setAttribute('aria-label','自動歩行の速度：'+paces[pace]+'倍')
+})
 $('#center').addEventListener('click',face)
-const audioButton=$('#audio')
+const audioButton=$('#audio'),volumeSlider=$('#volume')
+const volumeToggle=$('#volumeToggle'),volumePanel=$('#volumePanel')
+const volumeKey='yakushima-walk.volume'
+let volume=100
+try {
+  const saved=localStorage.getItem(volumeKey)
+  if(saved!==null&&/^(?:[0-9]{1,2}|100)$/.test(saved))volume=Number(saved)
+}catch{/* Storage can be unavailable in an embedded or private browser. */}
+function displayVolume(){
+  const percent=volume+'%'
+  $('#volumeValue').textContent=percent
+  volumeSlider.setAttribute('aria-valuetext',percent)
+}
+volumeSlider.value=volume
+displayVolume()
+function setVolumePanel(open){
+  volumePanel.hidden=!open
+  volumeToggle.setAttribute('aria-expanded',String(open))
+}
+volumeToggle.addEventListener('click',()=>setVolumePanel(volumePanel.hidden))
+document.addEventListener('pointerdown',e=>{
+  if(!volumePanel.hidden&&!volumePanel.contains(e.target)&&!volumeToggle.contains(e.target))setVolumePanel(false)
+})
+volumeSlider.addEventListener('input',()=>{
+  volume=volumeSlider.valueAsNumber
+  displayVolume()
+  sound?.setVolume(volume)
+})
+volumeSlider.addEventListener('change',()=>{
+  try {localStorage.setItem(volumeKey,String(volume))}catch{/* No storage needed for this visit. */}
+})
 function showAudio(on){
   audible=on
   audioButton.setAttribute('aria-pressed',String(on))
@@ -166,7 +204,7 @@ audioButton.addEventListener('click',async()=>{
   const attempt=++audioAttempt
   audioButton.setAttribute('aria-busy','true')
   try {
-    sound??=soundscape(interrupted)
+    sound??=soundscape(interrupted,volume)
     await sound.play(view.z,view.yaw)
     if(attempt===audioAttempt)showAudio(true)
   }catch{
@@ -193,7 +231,10 @@ $('#photo').addEventListener('click',()=>{
 
 function canWalk(){return started&&!slides&&!document.querySelector('dialog[open]')}
 window.addEventListener('keydown',e=>{
-  if(!canWalk()||e.metaKey||e.altKey||e.ctrlKey)return
+  if(e.code==='Escape'&&!volumePanel.hidden){
+    e.preventDefault();setVolumePanel(false);volumeToggle.focus();return
+  }
+  if(!canWalk()||e.metaKey||e.altKey||e.ctrlKey||e.target===volumeSlider)return
   if(e.code==='Space'&&!e.target.closest('button')){
     e.preventDefault();if(!e.repeat)switchAuto()
   }else if(moves.includes(e.code)){
@@ -262,8 +303,9 @@ function frame(now) {
   const moving=walking||turn||look||now<activeUntil
   if(walking){
     const z=view.z,offset=view.offset
-    advance(view,dt,direction,across)
-    const distance=Math.hypot(view.z-z,view.offset-offset)
+    const rate=automatic?paces[pace]:1
+    advance(view,dt,direction,across,rate)
+    const distance=Math.hypot((view.z-z)/rate,view.offset-offset)
     phase+=distance*3.86
     if(!reduced)view.step=Math.sin(phase*2)*.024
     if(audible)sound.update(view.z,view.yaw,distance)
