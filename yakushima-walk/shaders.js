@@ -1,6 +1,7 @@
 // Sky, opaque surfaces and a cached directional depth map. Render in
 // scene-linear light, then compress highlights for ordinary sRGB screens.
 import {SCRAMBLE_START,SCRAMBLE_END} from './trail.js?v=7'
+import {summitAtmosphere} from './summit-atmosphere.js?v=1'
 import {waterOptics} from './optics.js?v=13'
 import {materialLight,contactLight} from './lighting.js?v=8'
 import {cloudVolume,cloudFormation} from './atmosphere.js?v=8'
@@ -127,7 +128,7 @@ uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk;
-${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}
+${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}
 
 float visibleSun(vec3 p,vec3 normal){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
@@ -230,62 +231,64 @@ vec3 mountains(vec3 p,vec3 N,vec3 dir,float dist){
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
 vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
-  vec3 w=pow(abs(N),vec3(2.2));w/=max(dot(w,vec3(1.)),.001);
+  vec3 w=pow(abs(N),vec3(2.1));w/=max(dot(w,vec3(1.)),.001);
+  vec3 slope=N;
   float hill=dot(w,vec3(n(p.zy*.018+.21),n(p.xz*.017+.11),n(p.xy*.025+.38)));
   float forestPatch=dot(w,vec3(n(p.zy*.067+.512),n(p.xz*.071+.124),n(p.xy*.068+.666)));
   float crown=dot(w,vec3(n(p.zy*.321+.36),n(p.xz*.375+.57),n(p.xy*.331+.18)));
-  float textureFade=1.-smoothstep(128.,920.,dist);
+  float textureFade=1.-smoothstep(110.,620.,dist);
   float micro=dot(w,vec3(n(p.zy*.71),n(p.xz*.77),n(p.xy*.75)));
-  float vegetation=smoothstep(.13,.83,hill*.43+forestPatch*.57);
+  float vegetation=smoothstep(.14,.85,hill*.43+forestPatch*.57);
   float contour=smoothstep(.40,.90,(1.-N.y)+.16*forestPatch);
   float altitude=kind==46?uv.x:(1050.+(p.y-69.6)/.19075)*.0005;
-  float aboveTree=smoothstep(.741,.963,altitude+.061*(forestPatch-.5));
-  if(canopyAvailable>.5&&dist<1000.&&aboveTree<.91){
-    // On steep faces use two additional, rotated projections. A
-    // top-only texture pulls the treetops into long horizontal smears.
-    vec2 warp=vec2(hill+forestPatch*.25,forestPatch-hill*.31)*.19;
-    vec4 upper=texture(canopyMap,mat2(.83,.55,-.55,.83)*(p.xz*.041)+warp);
+  float aboveTree=smoothstep(.723,.962,altitude+.056*(forestPatch-.5));
+  if(canopyAvailable>.5&&dist<730.&&aboveTree<.91){
+    vec2 warp=vec2(hill+forestPatch*.4,forestPatch-hill*.28)*.21;
+    mat2 turn=mat2(.83,.55,-.55,.83);
+    vec4 upper=texture(canopyMap,turn*(p.xz*.046)+warp);
     vec4 crowns=upper;
-    if(w.y<.84){
-      vec4 a=texture(canopyMap,mat2(.59,.81,-.81,.59)*(p.zy*.047)+warp.yx+vec2(.37,.12));
-      vec4 b=texture(canopyMap,mat2(.72,-.69,.69,.72)*(p.xy*.047)-warp+vec2(.18,.67));
+    if(w.y<.88){
+      vec4 a=texture(canopyMap,mat2(.59,.81,-.81,.59)*(p.zy*.046)+warp.yx+vec2(.37,.12));
+      vec4 b=texture(canopyMap,mat2(.72,-.69,.69,.72)*(p.xy*.045)-warp+vec2(.18,.67));
       crowns=upper*w.y+a*w.x+b*w.z;
     }
-    vec3 surface=normalize(N+vec3(-upper.g+.5,.08,-upper.b+.5)*textureFade*.71);
-    N=normalize(mix(N,surface,textureFade*(1.-aboveTree)*smoothstep(.24,.72,N.y)));
-    crown=mix(crown, crowns.a*.68+crowns.r*.32,textureFade);
-    micro=mix(micro,crowns.r,textureFade*.91);
+    vec2 grad=transpose(turn)*(upper.gb-.5);
+    vec3 surface=normalize(N+vec3(-grad.x,.02,-grad.y)*textureFade*.85);
+    N=normalize(mix(N,surface,textureFade*(1.-aboveTree)*smoothstep(.29,.73,N.y)));
+    crown=mix(crown, crowns.a*.80+crowns.r*.20,textureFade);
+    micro=mix(micro,crowns.r,textureFade*.94);
   }
-  float canopy=vegetation*.60+.18+(crown-.49)*textureFade*.66;
-  vec3 forest=mix(vec3(.052,.141,.102),vec3(.233,.373,.190),canopy);
-  vec3 trees=mix(forest,vec3(.071,.177,.146),.196*(1.-vegetation));
-  float scrub=clamp(.40*contour+.67*aboveTree*vegetation,0.,.84);
-  trees=mix(trees,vec3(.339,.414,.273)*(.82+.26*forestPatch),scrub*.68);
-  float mantle=smoothstep(.73,.98,(1.-N.y))*smoothstep(.63,.82,forestPatch);
-  trees=mix(trees,vec3(.410,.425,.380),mantle*.66);
-  trees*=1.+(micro-.49)*textureFade*.53;
-  float slopeTint=smoothstep(.36,.89,1.-N.y)*smoothstep(.24,.71,hill);
-  trees=mix(trees,trees*vec3(.89,.92,.92)+vec3(.018,.018,.018),slopeTint*.39);
+  float canopy=vegetation*.60+.18+(crown-.49)*textureFade*.72;
+  vec3 forest=mix(vec3(.039,.125,.088),vec3(.283,.418,.177),canopy);
+  vec3 trees=mix(forest,vec3(.058,.154,.129),.25*(1.-vegetation));
+  float scrub=clamp(.29*contour+.74*aboveTree*vegetation,0.,.89);
+  trees=mix(trees,vec3(.345,.413,.250)*(.8+.36*forestPatch),scrub*.69);
+  float mantle=smoothstep(.76,.976,(1.-slope.y))*smoothstep(.52,.85,forestPatch+.13*aboveTree);
+  trees=mix(trees,vec3(.446,.437,.357)*(.81+.36*crown),mantle*.70);
+  trees*=1.+(micro-.52)*textureFade*.66;
   if(kind==48)trees*=.91+.11*uv.x+.045*(lightness-.82);
-  float strike=max(0.,dot(N,normalize(vec3(.69,.46,.56))));
-  vec3 layer=mix(vec3(.48,.62,.723),vec3(1.43,1.40,1.133),pow(strike,.73));
+  // A single directional source separates the spine from its leeward
+  // fold; low cloud spots modulate it without painting false contours.
+  float strike=max(0.,dot(N,normalize(vec3(.73,.36,.57))));
+  vec3 layer=mix(vec3(.42,.54,.655),vec3(1.57,1.46,1.139),pow(strike,.92));
   float cloud=cloudFormationAt(p+sun*max(0.,(225.-p.y)/sun.y));
-  trees*=layer*(.69+.34*(1.-smoothstep(.17,.59,cloud)));
-  float humidity=(1.-exp(-dist*.00151))*exp(-abs(p.y+39.-23.*hill)*.015);
-  float steam=smoothstep(.42,.69,n(p.xz*.0045+vec2(.118+time*.00013,.26)));
-  trees=mix(trees,vec3(.596,.695,.694),humidity*(.19+.31*steam));
-  float aerial=1.-exp(-dist*.00127);
-  float below=smoothstep(125.,530.,dist)*(1.-smoothstep(-40.,65.,p.y));
-  float ridgeFog=clamp(aerial + below*.12,0.,.91);
-  vec3 blue=mix(vec3(.520,.667,.733),vec3(.430,.563,.693),smoothstep(-.28,.23,dir.y));
-  if(kind==46&&lightness>0.&&abs(uv.y)<21.){
-    float wet=lightness*(1.-smoothstep(2.3,9.4,abs(uv.y)));
-    float shimmer=smoothstep(.34,.71,.58*forestPatch+.42*n(p.xz*.39+vec2(time*.016,-time*.006)));
-    vec3 river=mix(vec3(.119,.250,.264),vec3(.532,.684,.708),shimmer);
-    trees=mix(trees,river,wet*(.33+.52*shimmer)*(1.-ridgeFog*.38));
+  trees*=layer*(.692+.315*(1.-smoothstep(.17,.59,cloud)));
+  float aerial=1.-exp(-dist*.00098);
+  float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
+  float hazeRay=.85+.18*smoothstep(-.28,.14,dir.y);
+  float ridgeFog=clamp(aerial*hazeRay + below*.083,0.,.92);
+  vec3 blue=mix(vec3(.515,.664,.696),vec3(.440,.578,.702),smoothstep(-.27,.24,dir.y));
+  if(kind==46&&lightness>0.&&abs(uv.y)<18.){
+    float spine=abs(uv.y+.61*sin(.16*p.x+.23*p.z));
+    float wet=lightness*(1.-smoothstep(1.70,8.65,spine));
+    float pools=n(p.xz*vec2(.082,.284)+vec2(.17,.51));
+    float ripples=n(p.xz*vec2(.46,.70)+vec2(time*.014,-time*.009));
+    float shine=smoothstep(.37,.73,.58*pools+.42*ripples)+.17*(1.-smoothstep(1.8,4.3,spine));
+    vec3 river=mix(vec3(.101,.205,.193),vec3(.516,.659,.693),clamp(shine,0.,1.));
+    trees=mix(trees,river,wet*(.46+.43*shine)*(1.-ridgeFog*.44));
   }
   if(altitude<.0025)trees=mix(vec3(.081,.196,.251),trees,smoothstep(.0002,.0025,altitude));
-  return mix(trees,blue,ridgeFog);
+  return overGorge(mix(trees,blue,ridgeFog),dir,dist);
 }
 
 void main(){

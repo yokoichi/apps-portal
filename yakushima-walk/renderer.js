@@ -339,28 +339,52 @@ export function createRenderer(canvas) {
   let mountains=null,anchor=null,scale=1,lowest=null
   let summitTask=null,summitData=null,summitIsTerrain=false,canopyTexture=null
   let summitCrownData=null,summitTrees=null
+  const putCanopy=pixels=>{
+    const mode=gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL)
+    const last=canopyTexture
+    canopyTexture=texture(13)
+    try{
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
+      if(pixels instanceof Uint8Array)gl.texImage2D(T,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+      else gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+      gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+      gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+      gl.generateMipmap(T)
+      if(last)gl.deleteTexture(last)
+    }catch{
+      gl.deleteTexture(canopyTexture)
+      canopyTexture=last
+    }finally{gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,mode)}
+  }
+  let bakedCrowns=false
   function summitReady(){
-    if(!summitTask)summitTask=import('./real-summit.js?v=1')
-      .then(api=>api.loadRealSummit())
-      .then(async data=>{
-        if(data){
-          await Promise.all([
-            import('./canopy-field.js?v=1').then(api=>{
-              const pixels=api.canopyTile(256)
-              canopyTexture=texture(13)
-              gl.texImage2D(T,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
-              gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
-              gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-              gl.generateMipmap(T)
-            }).catch(()=>{}),
-            import('./summit-canopy.js?v=1').then(api=>{
-              summitCrownData=api.summitCanopy(data)
-            }).catch(()=>{})
-          ])
-        }
-        summitData=data
-        return !!data
-      },()=>false)
+    if(!summitTask){
+      // Start streaming the Blender material on the final ascent, but let
+      // the terrain appear even if an older browser cannot decode WebP.
+      const baked=new Image()
+      baked.onload=()=>{
+        if(baked.width!==384||baked.height!==384||gl.isContextLost())return
+        putCanopy(baked)
+        bakedCrowns=!!canopyTexture
+      }
+      baked.src=new URL('./terrain/summit-crowns.webp?v=1',import.meta.url)
+      summitTask=import('./real-summit.js?v=1')
+        .then(api=>api.loadRealSummit())
+        .then(async data=>{
+          if(data){
+            await Promise.all([
+              import('./canopy-field.js?v=1').then(api=>{
+                if(!bakedCrowns)putCanopy(api.canopyTile(256))
+              }).catch(()=>{}),
+              import('./summit-canopy.js?v=2').then(api=>{
+                summitCrownData=api.summitCanopy(data)
+              }).catch(()=>{})
+            ])
+          }
+          summitData=data
+          return !!data
+        },()=>false)
+    }
     return summitTask
   }
   let horizonWorker=null,horizonData=null,requestedHorizon=false

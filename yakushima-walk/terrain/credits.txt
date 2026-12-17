@@ -22,3 +22,8 @@ DOI: https://doi.org/10.5270/ESA-c5d3d65
 Data: https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N30_00_E130_00_DEM/Copernicus_DSM_COG_10_N30_00_E130_00_DEM.tif
 Licence (WorldDEM-30, Articles 3–6): https://s3.waw3-1.cloudferro.com/swift/v1/portal_uploads_prod/CSCDA_ESA_Mission-specific_Annex_31_Oct_22_latest.pdf#page=22
 Rebuild: ../source/build_yakushima_terrain.py
+
+Summit canopy relief: original modeled broadleaf and cedar crowns, baked
+orthographically in Blender; stored as height, two slope channels and crown
+tone. No aerial photographs or outside vegetation assets were used.
+Rebuild: ../source/bake_summit_crowns.py

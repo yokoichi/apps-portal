@@ -2,11 +2,11 @@
 // one of the rendered triangles, not on the unprojected source elevation.
 import {END,floor} from './trail.js?v=7'
 
-const cols=768,budget=21980,stride=10
+const cols=768,nearBudget=21980,budget=30800,stride=10
 const top=floor(END)
 export function summitCanopy(dem){
   const ground=dem.vertices,faces=dem.indices
-  const vertices=new Float32Array(27000*stride),indices=new Uint32Array(budget*3)
+  const vertices=new Float32Array(37000*stride),indices=new Uint32Array(budget*3)
   let state=121570,used=0,n=0
   const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
   let tint=1,variant=0
@@ -49,13 +49,13 @@ export function summitCanopy(dem){
   }
   // Alternating groups of wind-shaped large crowns and younger understory
   // give the near slopes discontinuous rims. Leave occasional open gullies.
-  for(let clump=0;clump<470&&n+24<=indices.length;clump++){
+  for(let clump=0;clump<470&&n+24<=nearBudget*3;clump++){
     const column=384+(random()-.5)*(random()<.86?302:417)
     const row=8+17*Math.sqrt(random())
     const spread=2.7+random()*6.3
     const mass=.80+.85*random(),stand=.933+random()*.13
     const clusters=9+Math.floor(12*random())
-    for(let tree=0;tree<clusters&&n+24<=indices.length;tree++){
+    for(let tree=0;tree<clusters&&n+24<=nearBudget*3;tree++){
       const theta=random()*6.2831853,reach=Math.sqrt(random())*spread
       const i=Math.floor(column+Math.cos(theta)*reach*38/(row+2))
       const j=Math.floor(row+Math.sin(theta)*reach*.21)
@@ -81,6 +81,47 @@ export function summitCanopy(dem){
         const dx=Math.cos(angle),dz=Math.sin(angle),r=.75+.48*random()
         const px=x+size*r*dx,pz=z+width*r*dz
         point(px,support(px,pz,j)-.079,pz,dx,.34+.44*random(),dz,0)
+      }
+      for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
+    }
+  }
+  // Behind the near shoulders the canopy comes and goes in bands of
+  // individual crowns, not an opaque mound or extra texture plane.
+  // Sparser distant clusters intentionally leave rock ribs visible.
+  for(let clump=0;clump<260&&n+18<=indices.length;clump++){
+    const column=384+(random()-.5)*(random()<.78?344:552)
+    const row=27+20*random()**1.19
+    const spread=2.2+random()*5.8
+    const stand=.79+random()*.29
+    const scale=.67+random()*.61
+    const clusters=7+Math.floor(11*random())
+    for(let tree=0;tree<clusters&&n+18<=indices.length;tree++){
+      const a=random()*6.2831853,r=Math.sqrt(random())*spread
+      const i=Math.floor(column+Math.cos(a)*r*31/(row+2))
+      const j=Math.floor(row+Math.sin(a)*r*.32)
+      if(j<27||j>47)continue
+      const f=6*(j*cols+i)+(random()>.5?3:0)
+      const u0=faces[f]*stride,u1=faces[f+1]*stride,u2=faces[f+2]*stride
+      const t=Math.sqrt(random()),u=1-t,v=random()*t,w=t-v
+      const x=ground[u0]*u+ground[u1]*v+ground[u2]*w
+      const y=ground[u0+1]*u+ground[u1+1]*v+ground[u2+1]*w
+      const z=ground[u0+2]*u+ground[u1+2]*v+ground[u2+2]*w
+      const d=Math.hypot(x,z-END)
+      const ny=u*ground[u0+4]+v*ground[u1+4]+w*ground[u2+4]
+      const drain=u*ground[u0+9]+v*ground[u1+9]+w*ground[u2+9]
+      const river=u*ground[u0+7]+v*ground[u1+7]+w*ground[u2+7]
+      if(d<155||d>293||y>top-6||ny<.49||(river>.10&&Math.abs(drain)<17.))continue
+      const size=scale*(.73+.69*random()),width=size*(.75+.43*random())
+      const phase=6.2831853*random(),height=size*(.33+.53*random())
+      const sides=6
+      tint=stand+.061*(random()-.50);variant=random()
+      const first=used
+      point(x,y+height,z,ground[u0+3]*.45,1,ground[u0+5]*.45,1)
+      for(let k=0;k<sides;k++){
+        const angle=phase+(k+.28*(random()-.5))*6.2831853/sides
+        const dx=Math.cos(angle),dz=Math.sin(angle)
+        const px=x+size*dx,pz=z+width*dz
+        point(px,support(px,pz,j)-.095,pz,dx,.44+.38*random(),dz,0)
       }
       for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
     }
