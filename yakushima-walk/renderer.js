@@ -350,10 +350,14 @@ export function createRenderer(canvas) {
       gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
       gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
       gl.generateMipmap(T)
+      if(gl.getError()!==gl.NO_ERROR)throw Error('Canopy texture upload')
       if(last)gl.deleteTexture(last)
+      return true
     }catch{
       gl.deleteTexture(canopyTexture)
       canopyTexture=last
+      gl.bindTexture(T,last)
+      return false
     }finally{gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,mode)}
   }
   let bakedCrowns=false
@@ -364,8 +368,7 @@ export function createRenderer(canvas) {
       const baked=new Image()
       baked.onload=()=>{
         if(baked.width!==384||baked.height!==384||gl.isContextLost())return
-        putCanopy(baked)
-        bakedCrowns=!!canopyTexture
+        bakedCrowns=putCanopy(baked)
       }
       baked.src=new URL('./terrain/summit-crowns.webp?v=1',import.meta.url)
       summitTask=import('./real-summit.js?v=1')

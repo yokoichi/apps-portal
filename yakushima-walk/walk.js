@@ -65,7 +65,7 @@ function updateStage(force=false){
   profileStops.forEach((dot,j)=>dot.classList.toggle('current',i===j))
   if(slides){
     $('#still').alt=stop.name+'の3D風景'
-    $('#still').src='./views/'+i+'.jpg?v='+([0,1,2,4].includes(i)?13:i===8?12:11)
+    $('#still').src='./views/'+i+'.jpg?v='+([0,1,2,4].includes(i)?13:i===8||i===10?14:11)
     $('#previous').disabled=i===0
     $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
   }

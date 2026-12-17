@@ -411,20 +411,26 @@ void main(){
       wetness=(kind==31?.39:kind==38?.43:kind==42?.42:kind==44?.61:.23)*(1.-moss);
       N=normalize(N+vec3((split-.5)*.43,(coarse-.5)*.08,(ageRidges-.5)*.46));
     }else if(summit){
-      layer=0.;scan=.72;scale=.84;
-      float stria=n(st*vec2(.17,.032)+tile.r*.055);
+      // Summit slab, not a flat pale tint: slightly darker mica bands,
+      // wet fissures across weathered granite and occasional pale quartz.
+      layer=0.;scan=.69;scale=1.06;
+      vec2 cut=vec2(p.x*.87+p.z*.49,p.z*.87-p.x*.49);
+      float stria=n(cut*vec2(.245,.037)+tile.r*.049);
       float quartz=fine.g;
-      float vein=n(st*.09+tile.r*.064+fine.r*.023);
-      base=mix(vec3(.169,.156,.148),vec3(.795,.746,.699),.27*stria+.43*breakup+.30*quartz);
-      base*=.46+.64*smoothstep(.34,.51,stria)+.21*smoothstep(.42,.54,vein);
-      moss=smoothstep(.66,.77,.67*coarse+.31*breakup);
-      vec2 ridge=st*vec2(.186,.21);
-      float fault=n(ridge*.77+tile.b*.10)+.41*n(ridge*3.9);
-      float fracture=(1.-smoothstep(.022,.105,abs(fault-.697)))*smoothstep(.39,.56,coarse);
-      float mica=smoothstep(.60,.91,fine.b)*(.4+.6*fine.g);
-      base=mix(base,vec3(.28,.252,.216),fracture*.49);
-      base=mix(base,vec3(.91,.867,.776),mica*.16);
-      gloss=.14+.21*mica;
+      float vein=n(st*.091+tile.r*.064+fine.r*.023);
+      base=mix(vec3(.148,.148,.133),vec3(.701,.672,.599),.28*stria+.43*breakup+.29*quartz);
+      base*=.55+.53*smoothstep(.30,.58,stria)+.16*smoothstep(.41,.54,vein);
+      moss=smoothstep(.66,.77,.67*coarse+.31*breakup)*(.70+.30*(1.-smoothstep(.36,.88,N.y)));
+      vec2 ridge=cut*vec2(.196,.217);
+      float fault=n(ridge*.77+tile.b*.10)+.36*n(ridge*3.84);
+      float fracture=(1.-smoothstep(.015,.061,abs(fault-.685)))*smoothstep(.34,.65,coarse);
+      float mica=smoothstep(.63,.91,fine.b)*(.40+.60*fine.g);
+      float quartzEdge=(1.-smoothstep(.021,.068,abs(vein-.545)))*smoothstep(.44,.69,breakup);
+      base=mix(base,vec3(.16,.17,.16),fracture*.62);
+      base=mix(base,vec3(.80,.77,.69),quartzEdge*.27+mica*.12);
+      gloss=.11+.16*mica;
+      wetness=fracture*.19;
+
     }else{
       vec3 granite=mix(vec3(.095,.106,.11),vec3(.5,.498,.463),smoothstep(.14,.88,breakup));
       layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41||kind==52)?0.:1.;
