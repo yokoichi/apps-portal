@@ -1,7 +1,8 @@
+import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=1'
 import {canopyTile,canopyVisible} from './forest-sides.js?v=1'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
 import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=14'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=13'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=14'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
@@ -453,7 +454,29 @@ export function createRenderer(canvas) {
       worker.onmessageerror=finish
     }catch{/* Older browsers can still build it directly when required. */}
   }
+
+  let deadwoodTask=null,deadwoodData=null
+  const deadwood=new Map()
+  function deadwoodReady(){
+    if(!deadwoodTask)deadwoodTask=loadDeadwood().then(data=>{
+      deadwoodData=data
+      return !!data
+    })
+    return deadwoodTask
+  }
+  function prepareDeadwood(z){
+    if(deadwoodNear(z))deadwoodReady()
+    if(!deadwoodData)return
+    for(const [site,part] of deadwood)if(Math.abs(site.z-z)>31){
+      dispose(part);deadwood.delete(site);anchor=null
+    }
+    for(const site of deadwoodSites)if(Math.abs(site.z-z)<29&&!deadwood.has(site)){
+      const mesh=bedDeadwood(deadwoodData,site,groundY)
+      deadwood.set(site,upload(mesh));anchor=null
+    }
+  }
   function prepare(z,low){
+    prepareDeadwood(z)
     if(heroNear(z))heroReady()
     if(!hero&&heroData&&heroNear(z)){
       hero=upload(heroData)
@@ -545,6 +568,7 @@ export function createRenderer(canvas) {
     for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paint(mesh)
     for(const [i,mesh] of detail)if(mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17))paint(mesh)
     if(hero&&Math.abs(HERO_Z-local)<31)paint(hero)
+    for(const [site,mesh] of deadwood)if(Math.abs(site.z-local)<28)paint(mesh)
     for(const [i,o] of flora)if(o.mesh&&Math.abs(FLORA_SPAN*(i+.5)-local)<(lowest?16:24))paint(o.mesh)
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
@@ -605,6 +629,7 @@ export function createRenderer(canvas) {
       if(near)paint(near)
     }
     if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
+    for(const [site,mesh] of deadwood)if((site.z-z)*ca>-6-Math.abs(sa)*5)paint(mesh)
     for(const [i,o] of flora)if(o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12)paint(o.mesh)
     if(mountains&&z>523){
       paint(mountains)
@@ -646,6 +671,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,currentReady,heroReady,summitReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,currentReady,heroReady,deadwoodReady,summitReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

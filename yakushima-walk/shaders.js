@@ -614,6 +614,20 @@ void main(){
     wet=mix(wet,vec3(.90,.934,.921),(cascade?.97:.85)*foam);
     wet+=.75*vec3(.69,.84,1.)*pow(max(0.,dot(reflect(dir,N),sun)),35.);
     base=wet;gloss=.24;
+  } else if(kind==53){
+    // Decayed Cryptomeria: narrow raised latewood follows the exposed
+    // endgrain rather than the world axes. Sapwood is warm but never polished.
+    float f=uv.y*12.9+1.37*(tile.r-.5)+.52*n(st*1.88+vec2(uv.x,.41));
+    float cell=fract(f);
+    float ring=smoothstep(.70,.84,cell)*(1.-smoothstep(.895,.977,cell));
+    float checking=n(vec2(uv.x*7.12,uv.y*.39)+st*.027);
+    float rot=smoothstep(.49,.81,.43*coarse+.57*fine.r);
+    vec3 heart=mix(vec3(.105,.060,.036),vec3(.433,.246,.123),.44+.39*coarse);
+    vec3 sap=mix(vec3(.204,.131,.074),vec3(.60,.389,.206),fine.b*.65+.22);
+    base=mix(heart,sap,smoothstep(.46,.95,uv.y)*.79);
+    base*=1.-ring*.18-rot*.23-.20*smoothstep(.66,.78,checking);
+    gloss=.085+.10*rot;
+    wetness=.27+.26*rot;
   } else if(kind==32){
     float cracks=n(st*vec2(.37,1.9)+vec2(fine.r*.058,tile.r*.012));
     float knots=n(p.xy*.63+fine.r*.11);
