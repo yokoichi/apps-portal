@@ -1,5 +1,6 @@
+import {canopyTile,canopyVisible} from './forest-sides.js?v=1'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=13'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=14'
 import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=13'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
@@ -333,7 +334,7 @@ export function createRenderer(canvas) {
     gl.bindVertexArray(mesh.vao)
     gl.drawElements(gl.TRIANGLES,length,gl.UNSIGNED_INT,water?mesh.opaque*4:0)
   }
-  const cache=new Map(),detail=new Map()
+  const cache=new Map(),detail=new Map(),forest=new Map()
   let mountains=null,anchor=null,scale=1,lowest=null
   let summitTask=null,summitData=null,summitIsTerrain=false,canopyTexture=null
   let summitCrownData=null,summitTrees=null
@@ -464,8 +465,25 @@ export function createRenderer(canvas) {
     for(const [i,mesh] of cache)if(Math.abs(i-center)>2){
       dispose(mesh);cache.delete(i)
     }
-    for(let i=center-2;i<=Math.min(23,center+2);i++)
-      if(!cache.has(i))cache.set(i,upload(chunk(i,floraPack)))
+    for(const [i,tiles] of forest)if(!cache.has(i)||Math.abs(i-center)>2){
+      for(const {mesh} of tiles)dispose(mesh)
+      forest.delete(i)
+    }
+    for(let i=center-2;i<=Math.min(23,center+2);i++)if(!cache.has(i)){
+      const shapes=chunk(i,floraPack)
+      cache.set(i,{...upload(shapes),stems:shapes.stems})
+    }
+    // Build the supplemental strips only once per stop/section, not on a
+    // camera turn. Sharing the legacy render radius preserves the clear far view.
+    if(z>47)for(const [i,mesh] of cache)if(!forest.has(i)){
+      const stems=mesh.stems
+      const sides=[]
+      for(const side of [-1,1]){
+        const tile=canopyTile(i,side,stems)
+        if(tile)sides.push({bounds:tile.bounds,mesh:upload(tile)})
+      }
+      forest.set(i,sides)
+    }
     // No summit network or terrain allocation during the forest walk.
     // Preload after the saddle; retain the former vista for offline visits.
     if(z>450&&!summitIsTerrain)summitReady()
@@ -576,6 +594,8 @@ export function createRenderer(canvas) {
       const m=cache.get(i)
       paint(m)
       if(m.water)water.push(m)
+      for(const tile of forest.get(i)??[])
+        if(canopyVisible(tile.bounds,eye,F,R,U,focal*h/w,focal))paint(tile.mesh)
     }
     const nearest=[...detail.keys()].sort((x,y)=>Math.abs(DETAIL_SPAN*(x+.5)-z)-Math.abs(DETAIL_SPAN*(y+.5)-z))
     for(const i of nearest){

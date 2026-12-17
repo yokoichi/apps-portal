@@ -42,7 +42,7 @@ const sub = (a,b) => [a[0]-b[0],a[1]-b[1],a[2]-b[2]]
 const shift = ([x,y,z],dx,dy,dz) => [x+dx,y+dy,z+dz]
 const ring = (p,a,r,h) => shift(p,r*cos(a),h,r*sin(a))
 
-class Mesh {
+export class Mesh {
   constructor(seed,capacity=48000) {
     this.R=random(seed)
     this.v=new Float32Array(capacity*STRIDE)
@@ -241,7 +241,7 @@ function ford(d){
   const h=floor(fordZ)-.605-.056*d+.022*sin(d*.38)
   return {z,width,h}
 }
-function wetBank(d,z,pad=0){
+export function wetBank(d,z,pad=0){
   if(z>117&&z<152){
     const f=ford(d)
     if(abs(z-f.z)<f.width+pad)return true
@@ -799,6 +799,7 @@ function forest(m,base) {
     if(abs(d)<7.6&&((z>280.5&&z<295.7)||(z>298.25&&z<308.3)||(z>320.3&&z<332.2))&&
        (sin(z*.91+d*.56)>.11||d>1.61&&z>289&&z<304))continue
     const pos=onGround([path(z)+d,0,z])
+    m.stems.push([pos[0],pos[2],width])
     cedar(m,pos,width,10+6*width+8*R(),D<9)
   }
   // Fallen wood near the moss garden.
@@ -1308,6 +1309,7 @@ function sights(m,base) {
 }
 export function chunk(i,nativeFlora=null) {
   const m=new Mesh(121031+i*11593),base=SPAN*i
+  m.stems=[]
   const useNative=Array.isArray(nativeFlora)&&(bedding(base+.001)||bedding(base+SPAN-.001)||bedding(base+SPAN*.5))
   m.nativeFlora=useNative?nativeFlora:null
   terrain(m,base)
@@ -1320,7 +1322,7 @@ export function chunk(i,nativeFlora=null) {
   }
   sights(m,base)
   paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern,nativeFlora:useNative})
-  return m.pack()
+  return {...m.pack(),stems:m.stems}
 }
 
 // Shifted, folded crests in all directions, rather than a flat panorama.

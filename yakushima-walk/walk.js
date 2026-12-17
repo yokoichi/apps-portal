@@ -1,5 +1,5 @@
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
-import {createRenderer} from './renderer.js?v=13'
+import {createRenderer} from './renderer.js?v=14'
 import {soundscape} from './sound.js?v=6'
 import {bootDevice,bootDrawing,bootFirstFrame,bootMaterials,bootSlides,paintOpportunity} from './loading.js?v=1'
 import {terrainAttribution,withTerrainAttribution} from './terrain-credit.js?v=1'
