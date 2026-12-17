@@ -1,5 +1,13 @@
 // User-triggered positional sound. Recorded water and birds, synthesized air and footfalls.
 import {smooth,band,waterProximity} from './trail.js?v=4'
+
+// Natural calls from the two credited CC0 recordings. Each entry is one
+// whole passage in the bank [start, length in seconds], never a loop.
+const CALLS=[
+  [0.20000,2.70000], [3.16499,3.19000], [6.61998,3.55000], [10.43497,3.14000],
+  [13.83995,1.70000], [15.80494,1.70000]
+]
+const CALL_END=CALLS.at(-1)[0]+CALLS.at(-1)[1]
 export function soundscape(onInterrupted,volume=100) {
   const AC=window.AudioContext||window.webkitAudioContext
   if(!AC)throw Error('Web Audio')
@@ -34,53 +42,85 @@ export function soundscape(onInterrupted,volume=100) {
   }
   const air=source(310,.85)
   const riverGain=ctx.createGain(),birdsGain=ctx.createGain()
-  riverGain.gain.value=0;birdsGain.gain.value=0
+  riverGain.gain.value=0;birdsGain.gain.value=1
   const riverPan=ctx.createStereoPanner?.()
   if(riverPan){riverGain.connect(riverPan);riverPan.connect(limiter)}
   else riverGain.connect(limiter)
   birdsGain.connect(limiter)
-  let nextBird=Infinity,nextLayer=0,foot=0,lastNote=-1,lastZone=0
-  let files,loading,riverLoop
-  function getFiles(){
-    if(loading)return loading
-    const read=async name=>{
-      const file=new URL('./sound/'+name+'.m4a',import.meta.url)
-      const response=await fetch(file,{credentials:'omit',signal:AbortSignal.timeout?.(7000)})
-      if(!response.ok)throw Error('Field recording unavailable')
-      return ctx.decodeAudioData(await response.arrayBuffer())
-    }
-    loading=Promise.all([read('river'),read('birds')]).then(loaded=>files=loaded,e=>{
-      loading=null
+  let nextBird=Infinity,nextLayer=0,foot=0,birdCountry=false,lastPhrase=-1
+  let riverBuffer,riverJob,riverLoop,birdBank,birdJob,activeBird
+  async function read(name){
+    const file=new URL('./sound/'+name+'.m4a',import.meta.url)
+    const response=await fetch(file,{credentials:'omit',signal:AbortSignal.timeout?.(7000)})
+    if(!response.ok)throw Error('Field recording unavailable')
+    return ctx.decodeAudioData(await response.arrayBuffer())
+  }
+  function getRiver(){
+    return riverJob??=read('river').then(buffer=>riverBuffer=buffer,e=>{
+      riverJob=null
       throw e
     })
-    return loading
+  }
+  function prepareBirds(){
+    // Birds may arrive a little later. Their file must not prevent the
+    // river or the user's sound control from starting.
+    if(!birdJob)birdJob=read('birds-phrases').then(buffer=>{
+      if(buffer.duration<CALL_END-.004)throw Error('Incomplete bird recording')
+      birdBank=buffer
+    }).catch(()=>{birdJob=null})
   }
   function startRiver(){
     if(riverLoop)return
     riverLoop=ctx.createBufferSource()
-    riverLoop.buffer=files[0];riverLoop.loop=true
+    riverLoop.buffer=riverBuffer;riverLoop.loop=true
     riverLoop.connect(riverGain)
     riverLoop.start(ctx.currentTime,Math.random()*riverLoop.buffer.duration)
   }
-  function birdGroup(at,pan){
-    const R=Math.random,count=2+Math.floor(R()*3),family=R()<.48?0:5
-    for(let i=0;i<count;i++){
-      let note=family+Math.floor(R()*5)
-      if(note===lastNote)note=family+(note-family+1)%5
-      lastNote=note
-      const snd=ctx.createBufferSource(),voice=ctx.createGain()
-      snd.buffer=files[1];snd.playbackRate.value=.96+R()*.095
-      voice.gain.value=(.66+R()*.16)*(i===0?1:.93)
-      snd.connect(voice)
-      const panNode=ctx.createStereoPanner?.()
-      if(panNode){
-        panNode.pan.value=Math.max(-.88,Math.min(.88,pan+(R()-.5)*.21))
-        voice.connect(panNode);panNode.connect(birdsGain)
-      }else voice.connect(birdsGain)
-      snd.start(at,note*1.25,.76)
-      snd.onended=()=>{snd.disconnect();voice.disconnect();panNode?.disconnect()}
-      at+=.46+R()*.26
+  function birdCall(at,yaw,forest){
+    const R=Math.random
+    const i=lastPhrase<0?Math.floor(CALLS.length*R()):
+      (lastPhrase+1+Math.floor((CALLS.length-1)*R()))%CALLS.length
+    lastPhrase=i
+    const [offset,length]=CALLS[i],end=at+length
+    const node=ctx.createBufferSource(),voice=ctx.createGain()
+    const pan=ctx.createStereoPanner?.(),azimuth=(R()<.5?-1:1)*(.43+R()*.91)
+    // Soft entry and tail with headroom. Moving between habitats only
+    // affects future calls; this one remains one unbroken recording.
+    const strength=(.51+.12*R())*(.48+.52*Math.sqrt(forest))
+    voice.gain.setValueAtTime(0,at)
+    voice.gain.linearRampToValueAtTime(strength,at+.095)
+    voice.gain.setValueAtTime(strength,end-.21)
+    voice.gain.linearRampToValueAtTime(0,end-.014)
+    node.buffer=birdBank
+    node.connect(voice)
+    if(pan){
+      pan.pan.value=Math.sin(azimuth-yaw)*.68
+      voice.connect(pan);pan.connect(birdsGain)
+    }else voice.connect(birdsGain)
+    const call={node,voice,pan,azimuth,until:end}
+    activeBird=call
+    node.onended=()=>{
+      node.disconnect();voice.disconnect();pan?.disconnect()
+      if(activeBird===call)activeBird=null
     }
+    node.start(at,offset,length)
+    return end+6.15+R()*5.30
+  }
+  function endBird(immediately){
+    nextBird=Infinity;birdCountry=false
+    const call=activeBird
+    if(!call)return
+    activeBird=null
+    const now=ctx.currentTime
+    const level=call.voice.gain
+    if(immediately){
+      level.cancelScheduledValues(now);level.setValueAtTime(0,now)
+    }else{
+      if(level.cancelAndHoldAtTime)level.cancelAndHoldAtTime(now)
+      else level.cancelScheduledValues(now)
+      level.setTargetAtTime(0,now,.012)
+    }
+    call.node.stop(immediately?now:now+.094)
   }
   function step(t,z) {
     const wave=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
@@ -113,6 +153,7 @@ export function soundscape(onInterrupted,volume=100) {
     intent++
     started=false
     clearTimeout(fade)
+    endBird(immediately||ctx.state!=='running')
     const now=ctx.currentTime
     master.gain.cancelScheduledValues(now)
     if(immediately||ctx.state!=='running'){
@@ -135,11 +176,12 @@ export function soundscape(onInterrupted,volume=100) {
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output not running')
       clearTimeout(timer)
-      await getFiles()
+      prepareBirds()
+      await getRiver()
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output interrupted')
       startRiver()
-      nextLayer=0;lastZone=0;foot=0
+      nextLayer=0;nextBird=Infinity;birdCountry=false;foot=0
       update(z,yaw,0)
       const now=ctx.currentTime
       master.gain.cancelScheduledValues(now)
@@ -167,14 +209,15 @@ export function soundscape(onInterrupted,volume=100) {
     riverGain.gain.setTargetAtTime(water*(.720+.118*bridge)*(.94+.06*Math.sin(t*.82)),t,.48)
     if(riverPan)riverPan.pan.setTargetAtTime(side*.59,t,.23)
     air((.017+.036*summit)*airFlow,.21*Math.sin(t*.22-yaw))
-    birdsGain.gain.setTargetAtTime(forest,t,.19)
-    if(forest>.39&&lastZone<=.39)nextBird=t+2.5+Math.random()*2
-    if(forest>.39&&t>=nextBird&&files){
-      const pan=(Math.random()<.5?-1:1)*(.19+.57*Math.random())*Math.cos(yaw*.52)
-      birdGroup(t+.045,pan)
-      nextBird=t+10+Math.random()*9
-    }
-    lastZone=forest
+    if(activeBird&&t>=activeBird.until)activeBird=null
+    if(activeBird?.pan)activeBird.pan.pan.setTargetAtTime(
+      Math.sin(activeBird.azimuth-yaw)*.68,t,.31)
+    const was=birdCountry
+    birdCountry=forest>(was?.22:.37)
+    if(!birdCountry)nextBird=Infinity
+    else if(!was)nextBird=t+1.58+1.24*Math.random()
+    if(birdCountry&&t>=nextBird&&!activeBird&&birdBank)
+      nextBird=birdCall(t+.046,yaw,forest)
   }
   function setVolume(percent){
     level.gain.setTargetAtTime(gainFor(percent),ctx.currentTime,.052)
