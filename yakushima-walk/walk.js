@@ -1,3 +1,4 @@
+import {tuneDisplay} from './display-budget.js?v=20261219.1'
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
 import {createRenderer} from './renderer.js?v=20261218.3'
 import {soundscape} from './sound.js?v=7'
@@ -16,7 +17,7 @@ let renderer,started=false,slides=false,automatic=false,stage=-1,look=null,stick
 const paces=[1,2,4]
 let pace=0
 let along=0,side=0,clock=0,last=0,prevDraw=-1,phase=0,activeUntil=0
-let sound=null,audible=false,requested=false,audioAttempt=0,photoUrl='',timer,quality=1,slowFrames=0,samples=0
+let sound=null,audible=false,requested=false,audioAttempt=0,photoUrl='',timer,quality=1,slowFrames=0,lateFrames=0,samples=0,settled=0
 
 function announce(name,note=''){
   clearTimeout(timer)
@@ -357,10 +358,12 @@ function frame(now) {
   if(moving&&dt>0&&dt<.245){
     samples++
     if(dt>.043)slowFrames++
+    if(dt>.031)lateFrames++
     if(samples>=55){
-      if(slowFrames>18&&quality>.59)quality=Math.max(.58,quality*.81)
-      else if(slowFrames<2&&quality<1)quality=Math.min(1,quality+.06)
-      renderer.quality(quality);samples=slowFrames=0
+      const retina=devicePixelRatio>1.5&&canvas.width*canvas.height>1_245_000&&matchMedia('(pointer: fine)').matches
+      const revised=tuneDisplay(quality,settled,samples,slowFrames,lateFrames,retina)
+      if(revised.scale!==quality){quality=revised.scale;renderer.quality(quality)}
+      settled=revised.settled;samples=slowFrames=lateFrames=0
     }
   }
   const interval=moving?0:reduced?1000:view.z<132?58:121

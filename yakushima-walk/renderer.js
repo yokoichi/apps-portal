@@ -1,3 +1,4 @@
+import {fullSampleSurface} from './display-budget.js?v=20261219.1'
 import {buildRouteTile,preloadNext} from './route-mesh.js?v=20261218.3'
 import {airRoomAt,packAir,airVertex,airFragment} from './forest-air.js?v=20261218.3'
 import {canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank} from './canopy-bank.js?v=20261218.3'
@@ -380,7 +381,7 @@ export function createRenderer(canvas) {
     ms=null
   }
   function beginMS(w,h,low){
-    if(blockedMS||low||scale<.87||w*h>1700000){
+    if(blockedMS||!fullSampleSurface(w,h,low,scale)){
       dropMS()
       return false
     }
