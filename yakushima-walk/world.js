@@ -1,3 +1,4 @@
+import {cliffSprig} from './cliff-sprigs.js'
 import {summitChips,summitRemnants} from './summit-weathering.js'
 import {mossFibrils} from './moss-fibrils.js'
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
@@ -580,6 +581,30 @@ function shallowGravel(m,from){
       }
     }
   }finally{m.R=cached}
+}
+
+// Camera-facing river shoulders have a few lower boughs between the
+// large conifers. Place each onto actual dry rock or the rendered soil.
+export const shelterSprigSites=Object.freeze([
+  [51.93,3.27,1.26],[56.62,4.52,1.26],[60.31,6.88,1.12],
+  [64.23,8.52,1.13],[68.10,9.36,1.47],[71.34,-9.91,1.29],
+  [75.96,-7.75,1.35],[79.90,-5.89,1.15],[84.91,-4.04,1.33],
+  [87.75,-3.11,1.26],[91.21,-4.05,1.32]
+].map(Object.freeze))
+export function shelterSprigs(m,base){
+ if(base+SPAN<50||base>=96)return
+ const dry=(x,z,pad=.17)=>z>49&&z<95&&abs(x-path(z))>2.38&&!wetBank(x-path(z),z,pad*.48)
+ for(const [z,d,size] of shelterSprigSites){
+   if(z<base||z>=base+SPAN)continue
+   const x=path(z)+d,g=groundY(x,z)
+   if(!dry(x,z,.72)||!dry(x-Math.sign(d)*.26,z,.56))continue
+   const seat=m.solidAt([x,g+.91,z],0)
+   const y=Number.isFinite(seat)?max(g,seat):g
+   if(y>g+1.69)continue
+   const n=y>g+.036?up:unit(groundY(x-.144,z)-groundY(x+.144,z),.288,groundY(x,z-.144)-groundY(x,z+.144))
+   if(n[1]<.46)continue
+   cliffSprig(m,[x,y,z],n,-Math.sign(d),size,random(Math.round(z*17353+d*6603)),dry)
+ }
 }
 function waterways(m,base){
   const here=z=>z>=base&&z<base+SPAN
@@ -1443,6 +1468,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
     forest(m,base)
     litter(m,base)
     waterways(m,base)
+    shelterSprigs(m,base)
     dressFordBank(m,base,SPAN,{path,groundY,wetBank,random})
     mossSeep(m,base,SPAN,{path,groundY,random})
   }
