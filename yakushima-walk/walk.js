@@ -226,10 +226,15 @@ $('#photo').addEventListener('click',async()=>{
   button.setAttribute('aria-busy','true')
   let timer
   try{
-    if(renderer.preparePhoto)await Promise.race([
-      renderer.preparePhoto(imageView.z),
-      new Promise(resolve=>{timer=setTimeout(resolve,630)})
-    ])
+    if(renderer.preparePhoto){
+      // Let the actual terrain and trees arrive on a direct jump to the
+      // summit, without holding ordinary trail photos or the walk itself.
+      const budget=imageView.z>525?2180:630
+      await Promise.race([
+        renderer.preparePhoto(imageView.z),
+        new Promise(resolve=>{timer=setTimeout(resolve,budget)})
+      ])
+    }
     if(slides)return
     renderer.quality(1)
     try{renderer.draw(imageView,frameClock)}finally{renderer.quality(quality)}
