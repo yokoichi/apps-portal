@@ -326,13 +326,13 @@ footer { margin-top:20px; font-size:13px; }
 }
 
 
-#audio[aria-busy="true"] svg, #photo[aria-busy="true"] svg {
+#audio[aria-busy="true"] svg, #photo[aria-busy="true"] svg, #viewPhoto[aria-busy="true"] svg {
   animation: audio-turn 1.08s linear infinite;
   transform-origin: 50% 50%;
 }
 @keyframes audio-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) {
-  #audio[aria-busy="true"] svg, #photo[aria-busy="true"] svg { animation:none; }
+  #audio[aria-busy="true"] svg, #photo[aria-busy="true"] svg, #viewPhoto[aria-busy="true"] svg { animation:none; }
 }
 
 /* Optics sits with the view controls, not the walking-speed row. */
@@ -344,4 +344,26 @@ footer { margin-top:20px; font-size:13px; }
 #lens svg { width:17px; height:17px; }
 @media (pointer:coarse) and (max-height:430px) {
   #hud .tools { flex-direction:row; gap:5px; }
+}
+
+/* A clean live view. Camera and ambient sound remain, walking rests. */
+#lookout {
+  display:none; position:absolute; left:50%; translate:-50% 0;
+  bottom:calc(var(--bottom) + 71px); white-space:nowrap;
+  min-height:44px; padding:0 17px; font-size:13px;
+}
+body.summit:not(.cover):not(.viewing):not(.slides) #lookout { display:flex; }
+#observerControls {
+  position:absolute; z-index:2; right:var(--right); bottom:var(--bottom);
+  display:flex; align-items:center; gap:8px;
+}
+#observerControls[hidden] { display:none; }
+.viewing header,.viewing #hud,.viewing #notice,.viewing .shade { display:none; }
+#endViewing { font-size:13px; padding:0 14px; }
+#viewFromHelp { border:1px solid #214d3c37; margin-top:10px; padding:0 15px; }
+#viewFromHelp:hover { background:#dce7d9; }
+#viewFromHelp span { font:11px/1.2 ui-monospace,monospace; background:#234d3316; padding:3px 5px; border-radius:4px; }
+.slides #viewFromHelp { display:none; }
+@media (pointer:coarse) and (max-width:460px) and (min-height:500px) {
+  #lookout { bottom:calc(max(5.3vh, var(--bottom)) + 108px); }
 }

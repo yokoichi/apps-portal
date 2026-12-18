@@ -101,6 +101,11 @@
       </div>
       <button id="previous" class="glass">前へ</button><button id="next" class="glass">次へ</button>
     </div>
+    <button class="glass" id="lookout" type="button" aria-controls="observerControls">景色だけ見る</button>
+    <div id="observerControls" aria-label="景色を見るモード" hidden>
+      <button class="glass circle" id="viewPhoto" type="button" aria-label="風景を撮る"><svg aria-hidden="true"><use href="#ic-photo"/></svg></button>
+      <button class="glass" id="endViewing" type="button">操作を表示</button>
+    </div>
     <p id="fallback" hidden>この環境では3Dを表示できないため、11地点の静止画でご案内します。<a href="./">再試行</a></p>
   </main>
   <dialog id="routeDialog" aria-labelledby="routeTitle">
@@ -122,6 +127,7 @@
       <dt>自然音</dt><dd>スピーカーで再生・停止。その隣の調整ボタンで音量を変えられます。音量を変えるだけでは再生しません。</dd>
       <dt>立ち止まって撮影</dt><dd>カメラボタンで、操作表示を含まない景色を保存できます。左上の地図から好きな地点へ移動できます。</dd>
     </dl>
+    <button id="viewFromHelp" type="button">景色だけ見る <span class="desktop">H</span></button>
     <p>地図と登山記録をもとに、道順を約6分に短縮・再構成しました。太鼓岩の遠景は屋久島の公開標高データを加工しています。登山案内や現在の通行情報ではありません。</p>
     <p><small lang="en" data-terrain-credit>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. / Contains modified Copernicus Sentinel data 2023</small> <small>法令または委任によりコペルニクス計画を担う機関は、Copernicus WorldDEM-30の利用について一切の責任を負いません。</small></p>
     <footer class="sources">

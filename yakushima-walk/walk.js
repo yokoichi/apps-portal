@@ -14,7 +14,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const view={z:0,offset:0,yaw:0,pitch:0,step:0,zoom:1}
 const keys=new Set(),lookPoints=new Map()
 const moves=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
-let renderer,started=false,slides=false,automatic=false,stage=-1,look=null,stick=null,pinch=null,targetLens=1
+let renderer,started=false,slides=false,viewing=false,automatic=false,stage=-1,look=null,stick=null,pinch=null,targetLens=1
 const paces=[1,2,4]
 let pace=0
 let along=0,side=0,clock=0,last=0,prevDraw=-1,phase=0,activeUntil=0
@@ -60,6 +60,7 @@ function updateStage(force=false){
   $('#travel').value=view.z
   if(stage===i&&!force)return
   stage=i
+  body.classList.toggle('summit',i===STOPS.length-1)
   const stop=STOPS[i]
   $('#route').dataset.stage=i
   $('#route').setAttribute('aria-label',stop.name+'・ルートを開く')
@@ -85,7 +86,7 @@ function jump(i){
 }
 function showSlides() {
   if(slides)return
-  slides=true;halt()
+  slides=true;halt();setViewing(false)
   renderer=null
   body.classList.add('slides')
   canvas.hidden=true;$('#still').hidden=false;$('#fallback').hidden=false
@@ -97,7 +98,7 @@ function showSlides() {
   updateStage(true)
 }
 function switchAuto(){
-  if(!started||slides)return
+  if(!canWalk())return
   if(view.z===END){jump(0);return}
   keys.clear();stopStick();auto(!automatic)
 }
@@ -241,10 +242,12 @@ $('#photo').addEventListener('click',async()=>{
   halt()
   const imageView={...view,still:true},frameClock=clock,locationName=STOPS[stage]?.name||'白谷雲水峡'
   photoPending=true
-  const button=$('#photo')
-  button.setAttribute('aria-busy','true')
-  button.title='風景を準備中'
-  button.querySelector('use').setAttribute('href','#ic-audio-loading')
+  const photoButtons=[$('#photo'),$('#viewPhoto')]
+  for(const button of photoButtons){
+    button.setAttribute('aria-busy','true')
+    button.title='風景を準備中'
+    button.querySelector('use').setAttribute('href','#ic-audio-loading')
+  }
   let timer
   try{
     if(renderer.preparePhoto){
@@ -273,18 +276,42 @@ $('#photo').addEventListener('click',async()=>{
   finally{
     clearTimeout(timer)
     photoPending=false
-    button.removeAttribute('aria-busy')
-    button.title='風景を撮る'
-    button.querySelector('use').setAttribute('href','#ic-photo')
+    for(const button of photoButtons){
+      button.removeAttribute('aria-busy')
+      button.title='風景を撮る'
+      button.querySelector('use').setAttribute('href','#ic-photo')
+    }
   }
 })
 
-function canWalk(){return started&&!slides&&!document.querySelector('dialog[open]')}
+function canLook(){return started&&!slides&&!document.querySelector('dialog[open]')}
+function canWalk(){return canLook()&&!viewing}
+function setViewing(next){
+  if(next&&!canLook())return
+  if(next===viewing)return
+  halt()
+  setVolumePanel(false)
+  viewing=next
+  body.classList.toggle('viewing',next)
+  $('#observerControls').hidden=!next
+  if(started&&!slides)canvas.focus({preventScroll:true})
+  prevDraw=-1
+}
+$('#lookout').addEventListener('click',()=>setViewing(true))
+$('#viewFromHelp').addEventListener('click',()=>{
+  $('#helpDialog').close()
+  setViewing(true)
+})
+$('#endViewing').addEventListener('click',()=>setViewing(false))
+$('#viewPhoto').addEventListener('click',()=>$('#photo').click())
 window.addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!volumePanel.hidden){
     e.preventDefault();setVolumePanel(false);volumeToggle.focus();return
   }
-  if(!canWalk()||e.metaKey||e.altKey||e.ctrlKey||e.target===volumeSlider)return
+  if(!canLook()||e.metaKey||e.altKey||e.ctrlKey||e.target===volumeSlider)return
+  if(e.code==='KeyH'&&!e.repeat){e.preventDefault();setViewing(!viewing);return}
+  if(viewing&&e.code==='Escape'){e.preventDefault();setViewing(false);return}
+  if(viewing&&(moves.includes(e.code)||e.code==='Space'&&!e.target.closest('button'))){e.preventDefault();return}
   if(e.code==='Space'&&!e.target.closest('button')){
     e.preventDefault();if(!e.repeat)switchAuto()
   }else if(moves.includes(e.code)){
@@ -316,7 +343,7 @@ function zoomFromPoint(before,after,to,r){
   setLens(to,true)
 }
 canvas.addEventListener('pointerdown',e=>{
-  if(!canWalk()||e.button!==0||lookPoints.size>=2)return
+  if(!canLook()||e.button!==0||lookPoints.size>=2)return
   if(lookPoints.size&&(e.pointerType!=='touch'||look?.type!=='touch'))return
   canvas.setPointerCapture(e.pointerId)
   canvas.focus({preventScroll:true})
@@ -347,7 +374,7 @@ canvas.addEventListener('pointermove',e=>{
   p.x=e.clientX;p.y=e.clientY
 })
 canvas.addEventListener('wheel',e=>{
-  if(!canWalk()||e.ctrlKey||e.metaKey||pinch||!e.deltaY)return
+  if(!canLook()||e.ctrlKey||e.metaKey||pinch||!e.deltaY)return
   e.preventDefault()
   const point={x:e.clientX,y:e.clientY}
   const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
