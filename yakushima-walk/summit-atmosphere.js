@@ -116,7 +116,7 @@ vec4 cloudShoulder(vec3 ray,float dist,vec3 centre,vec3 radius,float salt){
   return vec4(mixed,1.-rest);
 }
 vec3 ridgeClouds(vec3 color,vec3 dir,float dist){
-  if(openness<.46||dir.z<.12||dir.y<.014||dir.y>.47||dist<282.)return color;
+  if(openness<.46||dir.z<.12||dir.y<.014||dir.y>.72||dist<282.)return color;
   // Separate banks at the far crest and high above each side of the
   // valley. They share real terrain depth; the opening between banks
   // leaves the distant peak and the glint of the river readable.
@@ -127,7 +127,8 @@ vec3 ridgeClouds(vec3 color,vec3 dir,float dist){
   vec4 east=cloudShoulder(dir,dist,vec3(278.+time*.14,219.,1022.),
                           vec3(189.,113.,140.),.68);
   float ready=smoothstep(.46,.96,openness)*smoothstep(.014,.043,dir.y)
-    *smoothstep(.12,.37,dir.z)*smoothstep(283.,364.,dist);
+    *smoothstep(.12,.37,dir.z)*smoothstep(283.,364.,dist)
+    *(1.-smoothstep(.57,.72,dir.y));
   // On silhouettes, letting some light through reveals exactly the
   // geometry of the remaining slope instead of erasing a landmark.
   float bank=ready*(.43+.52*smoothstep(.041,.21,dir.y));

@@ -469,6 +469,26 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     vec3 shallows=mix(vec3(.272,.353,.352),vec3(.702,.724,.665),smoothstep(.29,.75,current));
     trees=mix(trees,shallows,openAnbo*(.68+.14*(1.-ridgeFog)));
   }
+  // The first few DEM rings blend into the outcrop below the lip.
+  // On the visible steep faces of that join, stone breaks through the
+  // canopy rather than stretching the forest texture down a wall.
+  if(kind==46&&dist>12.&&dist<70.&&p.y<61.&&slope.y<.78&&dir.z>.11){
+    float wall=(1.-smoothstep(.35,.77,slope.y))*(1.-smoothstep(40.,69.,dist))
+       *smoothstep(12.,19.,dist)*(1.-smoothstep(51.,61.,p.y));
+    vec2 faultPlane=vec2(p.x*.73+p.z*.35-p.y*.21,p.y+p.x*.22-p.z*.17);
+    vec2 plate=faultPlane*vec2(.052,.084);
+    float boulder=n(plate+vec2(.25,.65));
+    float joints=n(vec2(.170,.438)*faultPlane+vec2(.26*boulder,.38*forestPatch));
+    float slab=smoothstep(.26,.71,.66*boulder+.34*joints);
+    float porous=smoothstep(.29,.74,.42*boulder+.58*forestPatch);
+    float grooves=(1.-smoothstep(.027,.113,abs(joints-.523)))*(.52+.48*porous);
+    vec3 granite=mix(vec3(.141,.158,.161),vec3(.423,.418,.371),slab);
+    granite*=mix(vec3(.75,.82,.88),layer,.68)*cloudLight*(.67+.33*reliefLight);
+    granite=mix(granite,granite*vec3(.53,.67,.69),grooves*.61);
+    vec3 seamMoss=mix(vec3(.040,.064,.038),vec3(.179,.224,.139),porous);
+    granite=mix(granite,seamMoss*(.58+.42*reliefLight),grooves*porous*.72);
+    trees=mix(trees,granite,wall*(.54+.46*smoothstep(.21,.71,boulder)));
+  }
   // Wet shoulders reflect neutral sky between the varied green tree
   // species. Keep the sunny face warm but lift deep greens toward the
   // blue canopy shadows visible from Taikoiwa.

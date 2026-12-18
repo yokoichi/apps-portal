@@ -47,6 +47,67 @@ export function summitCanopy(dem){
     }
     throw Error('No support under crown')
   }
+  const horizon=new Float32Array(cols*160),looking=new Float32Array(cols*11)
+  const eye=top+1.56
+  for(let c=0;c<cols;c++){
+    let angle=-Math.PI/2,front=-Math.PI/2
+    for(let j=159;j>=0;j--){
+      const k=(j*cols+c)*stride
+      angle=Math.max(angle,Math.atan2(ground[k+1]-eye,Math.hypot(ground[k],ground[k+2]-END)))
+      horizon[j*cols+c]=angle
+    }
+    // Approximate the visible surface for planting, not for rendering.
+    // A raised crown can show over low terrain; a whole hill cannot.
+    for(let j=0;j<11;j++){
+      const k=(j*cols+c)*stride
+      const d=Math.hypot(ground[k],ground[k+2]-END)
+      const rise=Math.atan2(ground[k+1]-eye,d)
+      looking[j*cols+c]=front
+      front=Math.max(front,rise)
+    }
+  }
+  const foregroundBudget=4930
+  let rimSeed=420581
+  const rimRandom=()=>((rimSeed=(Math.imul(1664525,rimSeed)+1013904223)>>>0)/4294967296)
+  // Spaced patches of low interlocking crowns make the exposed slope
+  // continuous. Skip the backs of hills and go sparse over steeper scars.
+  // They use part of the existing budget, not a new draw or landscape mesh.
+  for(let group=0;group<254&&n+24<=foregroundBudget*3;group++){
+    const col=384+(rimRandom()-.5)*(rimRandom()>.82?482:383)
+    const row=4.45+4.8*rimRandom()**.94
+    const width=.57+.45*rimRandom(),spread=.96+2.4*rimRandom()
+    const crowns=13+Math.floor(16*rimRandom())
+    for(let tree=0;tree<crowns&&n+24<=foregroundBudget*3;tree++){
+      const az=rimRandom()*6.2831853,reach=Math.sqrt(rimRandom())*spread
+      const i=Math.floor(col+Math.cos(az)*reach*35/(row+2)),j=Math.floor(row+Math.sin(az)*reach*.43)
+      if(j<3||j>10)continue
+      const f=(j*cols+i)*6+(rimRandom()>.5?3:0)
+      const a=faces[f]*stride,b=faces[f+1]*stride,c=faces[f+2]*stride
+      const t=Math.sqrt(rimRandom()),u=1-t,v=t*rimRandom(),w=t-v
+      const x=ground[a]*u+ground[b]*v+ground[c]*w
+      const y=ground[a+1]*u+ground[b+1]*v+ground[c+1]*w
+      const z=ground[a+2]*u+ground[b+2]*v+ground[c+2]*w
+      const d=Math.hypot(x,z-END),ny=ground[a+4]*u+ground[b+4]*v+ground[c+4]*w
+      const creek=ground[a+7]*u+ground[b+7]*v+ground[c+7]*w
+      const drain=ground[a+9]*u+ground[b+9]*v+ground[c+9]*w
+      if(d<25||d>60||z<END+19||y>top-12||ny<.60||(creek>.09&&Math.abs(drain)<14))continue
+      if(Math.atan2(y+1.3-eye,d)+.024<Math.min(looking[j*cols+i],looking[j*cols+i+4],looking[j*cols+i-4]))continue
+      if(Math.atan2(y+1.4-eye,d)+.037>=horizon[(j+4)*cols+i])continue
+      const size=width*(.67+.75*rimRandom()),broad=size*(.81+.46*rimRandom())
+      const height=size*(.46+.43*rimRandom()),sides=6+Math.floor(2*rimRandom())
+      const phase=rimRandom()*6.2831853,first=used
+      tint=.91+.14*rimRandom();variant=rimRandom()
+      point(x+size*.11*Math.cos(phase),y+height,z+size*.19*Math.sin(phase),
+        ground[a+3]*.45,1,ground[a+5]*.45,1)
+      for(let k=0;k<sides;k++){
+        const az=phase+(k+.31*(rimRandom()-.5))*6.2831853/sides
+        const dx=Math.cos(az),dz=Math.sin(az),r=.84+.33*rimRandom()
+        const px=x+r*size*dx,pz=z+r*broad*dz
+        point(px,support(px,pz,j)-.105,pz,dx,.38+.39*rimRandom(),dz,0.)
+      }
+      for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
+    }
+  }
   // Alternating groups of wind-shaped large crowns and younger understory
   // give the near slopes discontinuous rims. Leave occasional open gullies.
   for(let clump=0;clump<445&&n+81<=nearBudget*3;clump++){
@@ -148,15 +209,6 @@ export function summitCanopy(dem){
   // original triangle budget, rather than widening the whole forest.
   // A rear ridge envelope prevents these trees from tracing or changing
   // the existing summit skyline, even when the walker moves laterally.
-  const horizon=new Float32Array(cols*160),eye=top+1.56
-  for(let c=0;c<cols;c++){
-    let angle=-Math.PI/2
-    for(let j=159;j>=0;j--){
-      const k=(j*cols+c)*stride
-      angle=Math.max(angle,Math.atan2(ground[k+1]-eye,Math.hypot(ground[k],ground[k+2]-END)))
-      horizon[j*cols+c]=angle
-    }
-  }
   for(let clump=0;clump<146&&n+15<=indices.length;clump++){
     const side=clump%3===0?-1:1
     const azimuth=side*(.77+random()*.62)

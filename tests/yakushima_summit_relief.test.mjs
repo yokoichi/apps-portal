@@ -74,11 +74,18 @@ test('crowns remain seated in the actual triangle across both visible shoulders'
     }
     throw Error('No rendered ground below the crown')
   }
-  let rims=0,leftShoulder=0,rightShoulder=0
+  let rims=0,leftShoulder=0,rightShoulder=0,nearLeft=0,nearRight=0
   for(let i=0;i<plants.length;i+=stride){
-    if(plants[i+8]!==0)continue
-    const [x,y,z]=plants.slice(i,i+3)
+    const [x,y,z]=plants.subarray(i,i+3)
     const angle=Math.atan2(x,z-552),d=Math.hypot(x,z-552)
+    if(plants[i+8]===1&&d<45){
+      // New low crowns must fill both sides below the summit optic
+      // while leaving the traversable strip/silhouette alone.
+      assert.ok(d>24&&z>571&&y<54)
+      if(x<-5)nearLeft++
+      if(x>5)nearRight++
+    }
+    if(plants[i+8]!==0)continue
     const lift=y-groundAt(x,z,angle,d)
     assert(lift<-.079&&lift>-.121,[i,lift])
     if(d>105&&d<268&&angle>.83)rightShoulder++
