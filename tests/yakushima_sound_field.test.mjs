@@ -131,3 +131,15 @@ test('the two visible pool lips each lift the low nearby water sound a little',(
  assert(spill(270.53).pan>0&&spill(278.39).pan>0)
  assert(spill(278.39).gain<.33)
 })
+
+test('download only the nearest real water as the walker approaches',async()=>{
+ const {upcomingWater}=await import('../yakushima-walk/sound-field.js')
+ assert.equal(upcomingWater(0),'fall')
+ assert.equal(upcomingWater(42),'fall')
+ assert.equal(upcomingWater(101),'ford')
+ assert.equal(upcomingWater(185),null)
+ assert.equal(upcomingWater(225),'seep')
+ assert.equal(upcomingWater(274),'seep')
+ assert.equal(upcomingWater(414),null)
+ assert.equal(upcomingWater(552),null)
+})

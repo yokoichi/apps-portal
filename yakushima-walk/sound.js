@@ -1,6 +1,6 @@
 // User-triggered field recording mix. No audio payloads at launch.
 import {smooth} from './trail.js?v=7'
-import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
+import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,upcomingWater,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
 import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
 // Unbroken phrases from the two credited CC0 recordings. Never repitched
@@ -47,7 +47,8 @@ export function soundscape(onInterrupted,volume=100) {
   birdTone.type='highshelf';birdTone.frequency.value=3290;birdTone.gain.value=-2.4
   birdsGain.gain.value=.93;birdsGain.connect(birdTone);birdTone.connect(limiter)
   let nextBird=Infinity,nextLayer=0,birdCountry=false,lastPhrase=-1
-  let riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
+  let riverBuffer,riverJob,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
+  const closeBuffers=new Map(),closeJobs=new Map(),failedClose=new Set()
   let intent=0,started=false,fade,releaseRoute,activeTime=0,previousZ=null,jumpedAt=-Infinity
   const stepBanks=new Map(),recentSteps=new Set()
   async function read(name,revision='',priority='auto',timeout=7000){
@@ -75,14 +76,15 @@ export function soundscape(onInterrupted,volume=100) {
       throw e
     })
   }
-  function prepareCloseWater(){
-    if(!creekJob)creekJob=read('creek-perspectives','2','auto',15500).then(raw=>{
-      const next=new Map()
-      for(const [k,range] of Object.entries(WATER_SECTIONS))next.set(k,loopBuffer(raw,range))
-      closeBuffers=next
-      return true
-    }).catch(()=>{creekJob=null;return false})
-    return creekJob
+  function prepareCloseWater(key){
+    if(!key)return Promise.resolve(true)
+    if(!closeJobs.has(key)){
+      closeJobs.set(key,read(WATER_SECTIONS[key],'1','auto',9800).then(raw=>{
+        closeBuffers.set(key,loopBuffer(raw))
+        return true
+      }).catch(()=>{failedClose.add(key);return false}))
+    }
+    return closeJobs.get(key)
   }
   function prepareWind(){
     if(!windJob)windJob=read('forest-wind','1','low',14500).then(raw=>{
@@ -152,7 +154,7 @@ export function soundscape(onInterrupted,volume=100) {
       drive(gain.gain,floor,t,fade)
     }
   }
-  const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,fieldLayer(()=>closeBuffers?.get(k)||riverBuffer)]))
+  const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,fieldLayer(()=>closeBuffers.get(k)||riverBuffer)]))
   const breeze=Object.fromEntries(['canopy','ridge'].map(k=>[k,fieldLayer(()=>windBuffers?.get(k))]))
   function birdCall(at,yaw,forest,z,position){
     const R=Math.random
@@ -264,14 +266,17 @@ export function soundscape(onInterrupted,volume=100) {
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output not running')
       clearTimeout(timer)
+      for(const key of failedClose)closeJobs.delete(key)
+      failedClose.clear()
+      const priorityWater=upcomingWater(z)??'ford'
       const essential=getRiver()
       try{await essential}catch(error){
         // A failed base recording can still start from the smaller
         // positional collection. Don't race it against the successful
         // base on a marginal connection and starve both responses.
         if(token!==intent)return
-        if(!await prepareCloseWater())throw error
-        riverBuffer=closeBuffers.get('ford')
+        if(!await prepareCloseWater(priorityWater))throw error
+        riverBuffer=closeBuffers.get(priorityWater)
       }
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output interrupted')
@@ -283,7 +288,7 @@ export function soundscape(onInterrupted,volume=100) {
       // Put the nearby river first in the enhancement queue. Recorded
       // steps can catch up, since the quiet footsteps already work;
       // bird and wind recordings are requested on approach to the trees.
-      prepareCloseWater().then(()=>{if(token===intent)prepareSteps()})
+      prepareCloseWater(upcomingWater(z)).then(()=>{if(token===intent)prepareSteps()})
     }finally{clearTimeout(timer)}
   }
   ctx.addEventListener('statechange',()=>{
@@ -302,6 +307,8 @@ export function soundscape(onInterrupted,volume=100) {
     const redirect=t-jumpedAt<.68
     const field=soundField(z,yaw,offset)
     for(const [name,driveLayer] of Object.entries(wet))driveLayer(field[name],t,redirect)
+    const nextWater=upcomingWater(z)
+    if(nextWater&&!closeJobs.has(nextWater))prepareCloseWater(nextWater)
     if(z>103&&!windJob)prepareWind()
     if(z>108&&z<520&&!birdJob)prepareBirds()
     for(const [name,driveLayer] of Object.entries(breeze))driveLayer(field[name],t,redirect)

@@ -3,11 +3,13 @@
 import {band,clamp,heading,mix,path,smooth} from './trail.js?v=7'
 import {seepBed} from './moss-seep.js?v=20261219.1'
 const BASE={brook:.54,fall:.63,ford:.73,seep:.24}
-export const WATER_SECTIONS=Object.freeze({
-  fall:Object.freeze([.24,18.70]),
-  ford:Object.freeze([19.19,37.74]),
-  seep:Object.freeze([38.23,54.23])
-})
+export const WATER_SECTIONS=Object.freeze({fall:'water-fall',ford:'water-ford',seep:'water-moss'})
+export function upcomingWater(z){
+  if(z<68)return 'fall'
+  if(z<166)return 'ford'
+  if(z>204&&z<297)return 'seep'
+  return null
+}
 export const WIND_SECTIONS=Object.freeze({
   canopy:Object.freeze([.24,26.24]),
   ridge:Object.freeze([26.73,54.73])
