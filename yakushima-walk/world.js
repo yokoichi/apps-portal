@@ -27,7 +27,7 @@ import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
 import {buildHiryu} from './cascade-sculpt.js?v=20261219.1'
 import {packKuguriTimbers,protectsCedarFooting} from './kuguri-timber.js?v=20261219.1'
 import {plank,approachZ,boardwalkAt} from './board-grain.js?v=20261219.1'
-import {packRootFlare} from './scramble-buttress.js?v=20261219.1'
+import {packRidgeCedarRoot} from './scramble-buttress.js?v=20261219.1'
 import {packEntryEnd,packEntryRailCoupling} from './entry-rail.js?v=20261219.1'
 import {bridgeStation,approachRail} from './bridge-rig.js?v=20261219.1'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
@@ -787,9 +787,11 @@ function cedar(m,p,radius,height,near) {
       if(edge<1.55)q[1]=min(q[1],floor(q[2])-.12+(j>=3?.08:0))
       return q
     })
-    m.tube(root,(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k=>k*radius),ROOT,near?8:6,bright)
-    if(p[2]>501&&p[2]<520&&radius>.47&&abs(p[0]-path(p[2]))<6)
-      packRootFlare(m,root,radius,{path,limit,groundY},bright)
+    const ridgeButtress=p[2]>501&&p[2]<520&&radius>.47&&abs(p[0]-path(p[2]))<6
+    if(ridgeButtress){
+      R() // Preserve the exact rest of the forest's seeded variation.
+      packRidgeCedarRoot(m,root,radius,{path,limit,groundY},bright)
+    }else m.tube(root,(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k=>k*radius),ROOT,near?8:6,bright)
     if(i%3===0&&k>.85){
       const fork=root[2],q=ring(fork,a+.78,k*.43,-.038),r=ring(q,a+.53,k*.36,-.087)
       for(const t of [q,r]){

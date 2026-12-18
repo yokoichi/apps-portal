@@ -49,3 +49,45 @@ export function packRootFlare(m,points,radius,{path,limit,groundY},shade){
   if(i&&j)m.cell(h-L-1,h-1,h,h-L)
  }
 }
+
+// Mature cedar grips the bank with a continuous rib, not an elevated
+// straight plank. Sample the visible earth at every point on each edge.
+export function ridgeCedarRib(points,radius,{path,limit,groundY}){
+ const result=[],segments=24,width=10
+ const seed=points[0][0]*6.23+points[0][2]*.71
+ for(let i=0;i<=segments;i++){
+  const t=i/segments,p=curve(points,t),a=curve(points,t-.022),b=curve(points,t+.022)
+  const T=unit(b[0]-a[0],0,b[2]-a[2])
+  const crownSoil=groundY(p[0],p[2])
+  const rise=max(0,p[1]-crownSoil)
+  const width0=radius*(.47*(1.-t)**.86+.052)*(1.+.09*sin(t*14+seed))
+  const fade=clamp((1.-t)/.24,0,1)
+  const top=min(rise+.25*radius*(1.-t),radius*(2.27*pow(1.-t,2.6)+.10))*fade
+  const line=[]
+  for(let k=0;k<=width;k++){
+   const u=2*k/width-1,v=u*width0*(1+.09*cos(seed+t*7.1+u*5.2))
+   const z=p[2]-T[0]*v,center=path(z),edge=limit(z)+.246
+   const raw=p[0]+T[2]*v, x=abs(raw-center)<edge?center+edge*(p[0]>path(p[2])?1:-1):raw
+   const soil=groundY(x,z)
+   const relief=pow(max(0,1.-abs(u+.084*sin(t*7.1+seed)*(1.-abs(u)))),1.13+.49*t)
+   const d=abs(x-path(z))-limit(z)
+   const space=clamp((d-.246)/.22,0,1)
+   const grain=.94+.077*sin(u*14.9+seed)+.033*cos(t*46+u*14)
+   line.push([x,soil-.062+top*relief*space*grain,z])
+  }
+  result.push(line)
+ }
+ return result
+}
+export function packRidgeCedarRoot(m,points,radius,env,shade){
+ const rows=ridgeCedarRib(points,radius,env),last=rows.length-1,L=rows[0].length
+ for(let i=0;i<rows.length;i++)for(let j=0;j<L;j++){
+  const p=rows[i][j],a=rows[i][min(L-1,j+1)],b=rows[i][max(0,j-1)]
+  const c=rows[min(last,i+1)][j],d=rows[max(0,i-1)][j]
+  const x=c[0]-d[0],y=c[1]-d[1],z=c[2]-d[2],u=a[0]-b[0],v=a[1]-b[1],w=a[2]-b[2]
+  let n=unit(y*w-z*v,z*u-x*w,x*v-y*u)
+  if(n[1]<0)n=n.map(q=>-q)
+  const h=m.point(p,n,31,shade*(.84+.09*cos(j*.59+i*.24)), -.99+.087*j,i*.129)
+  if(i&&j)m.cell(h-L-1,h-1,h,h-L)
+ }
+}

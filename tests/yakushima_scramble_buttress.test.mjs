@@ -36,3 +36,18 @@ test('the actual upper-slope timber skirts are supported and outside the walking
  }
  assert.ok(n>300&&beds>n*.19,{n,beds})
 })
+
+test('large cedar root tops blend continuously into dirt between trunk and trail',async()=>{
+ const {ridgeCedarRib}=await import('../yakushima-walk/scramble-buttress.js')
+ const p=[[2.5,1.75,514],[2.2,1.05,514.62],[1.7,.71,515.31],[1.2,.541,516.1],[.94,.35,516.7]]
+ const env={groundY:(x,z)=>.45+.09*Math.sin(z*5+x)+.12*x,path:()=>0,limit:()=>.70}
+ const rows=ridgeCedarRib(p,.72,env)
+ assert.equal(rows.length,25)
+ for(let j=0;j<rows.length;j++){
+   const row=rows[j]
+   assert(row.length===11)
+   for(const [x,y,z] of [row[0],row.at(-1)])assert(y<env.groundY(x,z)-.035)
+   if(j>11)for(const [x,y,z] of row)assert(y-env.groundY(x,z)<.38)
+   if(j===24)for(const [x,y,z] of row)assert(y<env.groundY(x,z)-.035)
+ }
+})
