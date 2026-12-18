@@ -1364,6 +1364,25 @@ void main(){
     base*=1.-pits*.18*(.26+.74*shell);
     gloss+=.10*quartz*(1.-darkBand)+.12*puddle+.079*shell;
   }
+  if((kind==0||kind==31)&&p.z>409.&&p.z<425.&&dist<18.){
+    // Compact soil around the rest clearing lets the older root ribs
+    // show through. Feather uncrossed moss and earth between the roots.
+    float feather=smoothstep(409.4,412.2,p.z)*(1.-smoothstep(420.5,425.,p.z));
+    float edge=smoothstep(1.03,1.37,abs(uv.x))*(1.-smoothstep(3.27,5.93,abs(uv.x)));
+    float swept=n(p.xz*vec2(.32,.238)+vec2(p.y*.053,.14));
+    float crushed=smoothstep(.21,.79,.46*swept+.36*coarse+.18*fine.r);
+    float floorLight=.26+.30*smoothstep(.40,.75,breakup);
+    vec3 crumb=mix(vec3(.281,.238,.182),vec3(.511,.456,.347),crushed);
+    if(kind==0){
+      float place=feather*edge*floorLight*(1.-smoothstep(10.,18.,dist));
+      base=mix(base,crumb*(.82+.29*fine.g),place*.90);
+      moss*=1.-place*.77;wetness*=1.-place*.53;
+    }else if(kind==31){
+      float top=smoothstep(.04,.87,N.y+.17*tile.r)*feather;
+      base=mix(base,vec3(.491,.428,.326)*(.72+.39*crushed),.32*top);
+      gloss*=1.-top*.54;
+    }
+  }
   if(dist<36.&&p.z>120.&&p.z<151.&&
     (kind==0||kind==1||kind==18||kind==26||kind==30||kind==43||kind==52||kind==73||kind==76)){
     // The capillary band follows the crossing's river cut, rather than

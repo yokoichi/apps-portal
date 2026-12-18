@@ -19,3 +19,18 @@ test('the named pass has a planted post and roots which remain under ankle heigh
  }
  assert.ok(bodies===4&&root>32&&rooted>5,{bodies,root,rooted})
 })
+
+test('rest benches and direction post contact uneven ground without moving the trail',async()=>{
+ const {saddleRestDressing}=await import('../yakushima-walk/tsuji-ridge.js')
+ const {random}=await import('../yakushima-walk/world.js')
+ const parts=[]
+ const m={R:random(119),box:(p,w,h,d,kind)=>parts.push({p,w,h,d,kind}),rock(){},rect(){}}
+ saddleRestDressing(m,{path,floor,groundY,limit,random})
+ const feet=parts.filter(p=>p.kind===3&&p.w>.3&&p.h>.15)
+ const post=parts.find(p=>p.kind===3&&p.h>1.6)
+ assert.equal(feet.length,4)
+ assert.ok(post)
+ for(const {p:[x,y,z],h,w,d} of [...feet,post])
+   for(const a of [-.5,.5])for(const b of [-.5,.5])
+     assert.ok(y-h*.5<groundY(x+a*w,z+b*d)-.12&&Math.abs(x+a*w-path(z+b*d))>limit(z+b*d)+.30)
+})

@@ -11,7 +11,7 @@ import {placeNamedTree,namedTreePlaque} from './named-trees.js?v=20261218.3'
 import {scrambleRibs} from './scramble-ribs.js?v=20261218.3'
 import {summitShoulder} from './taikoiwa-slab.js?v=20261218.3'
 import {summitHeath} from './summit-heath.js?v=1'
-import {rootedSaddle} from './tsuji-ridge.js?v=20261218.3'
+import {rootedSaddle,saddleRestDressing} from './tsuji-ridge.js?v=20261218.3'
 import {placeYakusugi} from './yakusugi-history.js?v=20261218.3'
 import {hutGeometry} from './shiratani-hut.js?v=20261218.3'
 import {catchment} from './hiryu-ridge.js?v=20261218.3'
@@ -1367,13 +1367,8 @@ function sights(m,base,yakusugi,named) {
   }
   if(here(414)){
     rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern})
-    for(const s of [-1,1]){
-      const p=[path(414)+s*2.6,36,414]
-      m.box(shift(p,0,.44,0),.49,.12,2.25,WOOD)
-      for(const t of [-1,1])m.box(shift(p,0,.17,t*.88),.36,.55,.19,LOG)
-    }
-    const p=[path(420)-1.86,36,420]
-    m.box(shift(p,0,.83,0),.14,1.72,.16,WOOD)
+    saddleRestDressing(m,{path,floor,groundY,limit,random})
+    const p=[path(420)-1.86,floor(420),420]
     m.box(shift(p,.24,1.46,0),1.18,.3,.12,WOOD)
     m.box(shift(p,-.14,1.12,0),1,.23,.12,WOOD)
     const face=(dx,y,w,h,s)=>m.rect(

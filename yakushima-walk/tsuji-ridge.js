@@ -1,7 +1,7 @@
 // Tsuji Pass: exposed roots wend through hard-packed soil around the
 // large trail-side cedar. Landscape reference, not a surveyed path mesh.
-const ROOT=31,ROCK=1,WOOD=3,STONE=60,SIGN=65
-const {sin,cos,min}=Math
+const ROOT=31,ROCK=1,WOOD=3,STONE=60,SIGN=65,DUFF=57,GRAVEL=52
+const {sin,cos,min,abs}=Math
 export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
   const z0=416.08,d0=2.62,x0=path(z0)+d0,y0=groundY(x0,z0)
   const R=random(90331)
@@ -51,4 +51,57 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
     m.rect([sX-.30,soil+.937,front],[sX+.30,soil+.947,front],
       [sX+.30,soil+1.17,front],[sX-.30,soil+1.177,front],SIGN,.95)
   }finally{m.R=previous}
+}
+
+
+export function saddleRestDressing(m,{path,floor,groundY,limit,random}){
+ const R=random(54017)
+ const at=(x,z,h=0)=>[x,groundY(x,z)+h,z]
+ const slab=414
+ const seat=floor(slab)+.44
+ for(const side of [-1,1]){
+   const d=side*(side<0?2.61:2.64),x=path(slab)+d
+   // Three hand-worn seat timbers are supported by embedded blocks on
+   // the actual sloped ground. No bounding box alters the walking lane.
+   for(let k=-1;k<=1;k++){
+     const dx=x+k*.174
+     m.box([dx,seat+(k===0?.008:-.012),slab-.062*k],.161,.102,2.19-.075*abs(k),WOOD,.88+.07*R(),.013*k)
+     for(const z of [slab-.82,slab+.79]){
+       const y=seat+.047+(k===0?.008:-.012)
+       m.box([dx,y,z],.034,.023,.031,STONE,.70+.21*R())
+     }
+   }
+   for(const zz of [slab-.82,slab+.79]){
+     let contact=seat-.20
+     for(const a of [-.176,.176])for(const b of [-.135,.135])
+       contact=min(contact,groundY(x+a,zz+b)-.155)
+     const cap=seat-.030
+     m.box([x,(contact+cap)*.5,zz],.359,cap-contact,.244,WOOD,.69+.056*R())
+   }
+ }
+ // Compact dry earth and flattened duff coexist at the rest area. Follow
+ // the root-side channels, with no evenly-painted gravel rectangle.
+ const mids=[[+.62,413.12,.51],[-.90,414.96,.59],[1.57,416.32,.73],
+             [-1.25,417.15,.81],[1.84,418.37,.81],[-1.09,419.68,.59]]
+ const previous=m.R;m.R=R
+ try{
+ for(const [d,z0,spread] of mids)for(let k=0;k<14;k++){
+   const u=R()*6.2831853,r=R()**.73*spread
+   const z=z0+r*sin(u),x=path(z)+d+r*cos(u)
+   if(abs(x-path(z))<limit(z)+.11)continue
+   const a=.021+.077*R()**1.75,p=at(x,z)
+   if(k%3===0)m.rock(at(x,z,-a*.31),a,a*(.44+.24*R()),a*.83,GRAVEL,.76+.23*R(),5)
+   else{
+     const yaw=R()*6.2831853
+     const xy=(t,w,h)=>at(x+t*cos(yaw)-w*sin(yaw),z+t*sin(yaw)+w*cos(yaw),h)
+     m.rect(xy(-a*.45,0,.004),xy(0,a*.29,.008),
+        xy(a*.74,a*.02,.017+.078*a),xy(a*.02,-a*.31,.006),DUFF,.85+.17*R())
+   }
+ }
+ }finally{m.R=previous}
+ const z=420,x=path(z)-1.86,top=floor(z)+1.702
+ let foot=floor(z)-.13
+ for(const d of [-.075,.075])for(const t of [-.086,.086])
+   foot=min(foot,groundY(x+d,z+t)-.145)
+ m.box([x,(foot+top)*.5,z],.14,top-foot,.16,WOOD,.86)
 }
