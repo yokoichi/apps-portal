@@ -216,7 +216,7 @@ export function soundscape(onInterrupted,volume=100) {
     const anchor=birdAnchor(z,position,azimuth,10.5+R()*6.7)
     // Keep the call a little off centre without pushing it into one ear.
     // Its timing and gain stay intact as the walker leaves this habitat.
-    const strength=(.62+.16*R())*(.49+.51*Math.sqrt(forest))
+    const strength=(.62+.16*R())*(.49+.51*Math.sqrt(forest))*(z<122?.70:1)
     voice.gain.setValueAtTime(0,at)
     voice.gain.linearRampToValueAtTime(strength,first)
     voice.gain.setValueAtTime(strength,end-.225)
@@ -373,7 +373,7 @@ export function soundscape(onInterrupted,volume=100) {
       if(takeRetry('wind/'+key,t))windJobs.delete(key)
       if(!windJobs.has(key))prepareWind(key)
     }
-    if(z>108&&z<520){
+    if(z>86&&z<520){
       if(takeRetry('birds',t))birdJob=null
       if(!birdJob)prepareBirds()
     }
@@ -387,11 +387,11 @@ export function soundscape(onInterrupted,volume=100) {
     if(activeBird&&t>=activeBird.until)activeBird=null
     if(activeBird?.pan)drive(activeBird.pan.pan,birdBalance(z,offset,yaw,activeBird.anchor),t,.33,.012)
     const was=birdCountry
-    birdCountry=field.forest>(was?.22:.33)
+    birdCountry=field.birdCover>(was?.22:.33)
     if(!birdCountry)nextBird=Infinity
     else if(!was)nextBird=t+1.55+1.45*Math.random()
     if(birdCountry&&t>=nextBird&&!activeBird&&birdBank)
-      nextBird=birdCall(t+.047,yaw,field.forest,z,offset)
+      nextBird=birdCall(t+.047,yaw,field.birdCover,z,offset)
   }
   function setVolume(percent){level.gain.setTargetAtTime(gainFor(percent),ctx.currentTime,.052)}
   return {play,stop,update,setVolume}

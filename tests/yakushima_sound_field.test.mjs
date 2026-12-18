@@ -162,3 +162,13 @@ test('ridge wind is prefetched separately instead of loading it at the entrance'
  assert.deepEqual(upcomingWind(475),['canopy','ridge'])
  assert.deepEqual(upcomingWind(552),['ridge'])
 })
+
+test('the grove after the bridge can have a faint call without adding birds to the loud water or the summit',()=>{
+ const at=z=>soundField(z,0).birdCover
+ assert.equal(at(36),0)
+ assert.equal(at(76),0)
+ assert(at(101)>.38&&at(101)<.61)
+ assert.equal(at(133),0)
+ assert(at(276)>.90)
+ assert.equal(at(552),0)
+})

@@ -35,6 +35,9 @@ export function soundField(z,yaw,offset=0){
   const brookReach=1-smooth(84,126,z)
   const seepReach=band(251.6,266.2,276.4,290.2,z)
   const forest=band(145,216,436,510,z)
+  // A small canopy opens beyond Satsuki before the river crossing.
+  // Let a quiet, off-path caller live here without bleeding into the falls.
+  const birdCover=Math.max(forest,.52*band(89,99,111,121,z))
   const exposed=smooth(503,549,z)
   const creekX=mix(-4.75,5.9,smooth(48,94,z))+.75*sin(z*.17-1)-offset*.07
   const nearBank=clamp(1-.064*(hypot(creekX-offset,1)-4.75),.73,1.20)
@@ -53,7 +56,7 @@ export function soundField(z,yaw,offset=0){
     seep:channel(z,absolute,offset,rippleZ,rippleX,BASE.seep*seepReach*seepNear*(.82+.22*crest),5080+510*crest,1430,.66),
     canopy:{gain:.146*forest,hz:1940,pan:.105*sin(.33+z*.02-absolute)},
     ridge:{gain:.178*exposed,hz:1620,pan:.143*sin(.77-absolute)},
-    forest,exposed,wind:mix(.019,.059,exposed)
+    forest,birdCover,exposed,wind:mix(.019,.059,exposed)
   }
 }
 
