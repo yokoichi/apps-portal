@@ -333,12 +333,15 @@ vec3 fieldGrade(vec3 c,float amount){
   float cool=amount*smoothstep(.03,.34,foliage)*(1.-smoothstep(.22,.49,y));
   // The field photos separate wet, saturated, dark moss from the
   // neutral warm highlights seen through the brighter side of leaves.
-  vec3 c0=c*value*vec3(1.-.251*.83*cool,1.+.035*cool,1.+.43*.80*cool);
+  // Ambient water and the wet materials already contribute blue.
+  // Leave headroom for this grade rather than tinting those surfaces twice.
+  float room=1.-.61*smoothstep(.49,.92,c.b/max(.025,c.g));
+  vec3 c0=c*value*vec3(1.-.251*.83*cool*room,1.+.035*cool,1.+.43*.80*cool*room);
   float verdant=amount*smoothstep(.052,.34,foliage);
   float bright=verdant*smoothstep(.258,.601,y);
   float deep=verdant*(1.-smoothstep(.141,.355,y))*smoothstep(.042,.101,y);
   return c0*vec3(1.-.136*.97*deep+.15*1.12*bright,1.+.078*1.10*bright,
-                 1.+.12*.97*deep-.15*1.12*bright);
+                 1.+.12*.97*deep*room-.15*1.12*bright);
 }
 `;var ridgeWindows=Object.freeze([[-197,935,127,116,.89],[-323,1084,126,172,.68],[152,845,94,101,.56],[308,1168,164,141,.77]].map(Object.freeze));var ridgeLightGLSL=`
 float ridgeWindow(vec3 p,float distance){
@@ -1853,9 +1856,9 @@ void main(){
     vec2 at=vec2(uv.x*3.7+p.z*.034,uv.y*.87+p.x*.14);
     float orange=smoothstep(.21,.74,.58*n(at*.58)+.27*n(at*2.48)+.15*fine.b);
     float grain=smoothstep(.51,.79,n(at*vec2(3.8,1.56)));
-    vec3 under=mix(vec3(.296,.128,.067),vec3(.666,.315,.139),orange);
+    vec3 under=mix(vec3(.289,.141,.083),vec3(.584,.309,.172),orange);
     vec3 peel=mix(vec3(.160,.088,.057),vec3(.474,.311,.225),fine.r);
-    base=mix(under,peel,kind==71?.77:grain*.31);
+    base=mix(under,peel,kind==71?.77:grain*.43);
     float mossLine=smoothstep(.67,.87,coarse+.096*tile.b)*(1.-smoothstep(.55,3.2,p.y-eye.y));
     base=mix(base,vec3(.143,.242,.097),mossLine*.37);
     gloss=kind==71?.086:.36;

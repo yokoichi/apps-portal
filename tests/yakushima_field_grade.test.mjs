@@ -16,3 +16,11 @@ test('forest luminance grading opens midlights without clipping sky or coloring 
  assert.ok(leaves[1]>.22&&leaves[0]<leaves[1])
  assert.ok(leaves.every(v=>v>=0&&v<=1))
 })
+
+test('already cool reflections do not get the same blue boost as moss',()=>{
+ const amount=.78, leaf=.41
+ const from=[.103,.213,.11], wet=[.103,.213,.201]
+ const grade=(c)=>{const out=fieldGrade(c,amount,leaf);return out[2]/out[1]/(c[2]/c[1])}
+ assert.ok(grade(from) > 1.13)
+ assert.ok(grade(wet) < grade(from)-.065)
+})

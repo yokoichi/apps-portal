@@ -961,9 +961,9 @@ void main(){
     vec2 at=vec2(uv.x*3.7+p.z*.034,uv.y*.87+p.x*.14);
     float orange=smoothstep(.21,.74,.58*n(at*.58)+.27*n(at*2.48)+.15*fine.b);
     float grain=smoothstep(.51,.79,n(at*vec2(3.8,1.56)));
-    vec3 under=mix(vec3(.296,.128,.067),vec3(.666,.315,.139),orange);
+    vec3 under=mix(vec3(.289,.141,.083),vec3(.584,.309,.172),orange);
     vec3 peel=mix(vec3(.160,.088,.057),vec3(.474,.311,.225),fine.r);
-    base=mix(under,peel,kind==71?.77:grain*.31);
+    base=mix(under,peel,kind==71?.77:grain*.43);
     float mossLine=smoothstep(.67,.87,coarse+.096*tile.b)*(1.-smoothstep(.55,3.2,p.y-eye.y));
     base=mix(base,vec3(.143,.242,.097),mossLine*.37);
     gloss=kind==71?.086:.36;
