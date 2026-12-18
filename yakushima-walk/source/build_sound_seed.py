@@ -18,8 +18,8 @@ p=p.parse_args()
 if p.javascript:
     packed=p.brook.read_bytes()
     assert len(packed)<39000 and packed[4:8]==b'ftyp'
-    p.out.write_text("""// Generated short two-channel AA C starter; decoded only after an explicit click.
-""".replace('AA C','AAC')+"export const WATER_SEED='"+base64.b64encode(packed).decode()+"'\n")
+    comment="// Generated short two-channel AAC starter; decoded only after an explicit click.\n"
+    p.out.write_text(comment+"export const WATER_SEED='"+base64.b64encode(packed).decode()+"'\n")
     sys.exit()
 R=24000
 def read(path,at):

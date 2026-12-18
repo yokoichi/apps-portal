@@ -143,3 +143,11 @@ test('download only the nearest real water as the walker approaches',async()=>{
  assert.equal(upcomingWater(414),null)
  assert.equal(upcomingWater(552),null)
 })
+
+test('ridge wind is prefetched separately instead of loading it at the entrance',async()=>{
+ const {upcomingWind}=await import('../yakushima-walk/sound-field.js')
+ assert.deepEqual(upcomingWind(50),[])
+ assert.deepEqual(upcomingWind(230),['canopy'])
+ assert.deepEqual(upcomingWind(475),['canopy','ridge'])
+ assert.deepEqual(upcomingWind(552),['ridge'])
+})

@@ -10,10 +10,12 @@ export function upcomingWater(z){
   if(z>204&&z<297)return 'seep'
   return null
 }
-export const WIND_SECTIONS=Object.freeze({
-  canopy:Object.freeze([.24,26.24]),
-  ridge:Object.freeze([26.73,54.73])
-})
+export const WIND_SECTIONS=Object.freeze({canopy:'wind-canopy',ridge:'wind-ridge'})
+export function upcomingWind(z){
+  if(z>442&&z<514)return ['canopy','ridge']
+  if(z>=514)return ['ridge']
+  return z>103?['canopy']:[]
+}
 const {sin,cos,hypot,sqrt,PI}=Math
 function localSource(z,offset,yaw,sx,sz,span=.66){
   const dx=sx-path(z)-offset,dz=sz-z,side=dx*cos(yaw)-dz*sin(yaw)

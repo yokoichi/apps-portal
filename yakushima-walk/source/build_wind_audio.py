@@ -7,6 +7,7 @@ import numpy as np
 
 p=argparse.ArgumentParser()
 for k in ('canopy','ridge','output'):p.add_argument(k,type=Path)
+p.add_argument('--split-dir',type=Path)
 a=p.parse_args()
 R=32000
 def wav(path):
@@ -46,3 +47,14 @@ for start,data in (
 with wave.open(str(a.output),'wb') as w:
     w.setparams((1,2,R,0,'NONE','not compressed'))
     w.writeframes(np.round(frames*32767).astype('<i2').tobytes())
+
+
+if a.split_dir:
+    a.split_dir.mkdir(parents=True,exist_ok=True)
+    for key,lo,hi in [('canopy',.24,26.24),('ridge',26.73,54.73)]:
+        clip=frames[round(lo*R):round(hi*R)]
+        n=round(len(clip)*24000/R)
+        cut=np.interp(np.arange(n)*R/24000,np.arange(len(clip)),clip)
+        with wave.open(str(a.split_dir/('wind-'+key+'.wav')),'wb') as o:
+            o.setparams((1,2,24000,0,'NONE','not compressed'))
+            o.writeframes(np.round(cut*32767).astype('<i2').tobytes())

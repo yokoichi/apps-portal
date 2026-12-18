@@ -1,7 +1,7 @@
 // User-triggered field recording mix. No audio payloads at launch.
 import {smooth} from './trail.js?v=7'
 import {WATER_SEED} from './sound-seed.js?v=20261219.1'
-import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,upcomingWater,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
+import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,upcomingWater,upcomingWind,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
 import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
 // Unbroken phrases from the two credited CC0 recordings. Never repitched
@@ -48,7 +48,8 @@ export function soundscape(onInterrupted,volume=100) {
   birdTone.type='highshelf';birdTone.frequency.value=3290;birdTone.gain.value=-2.4
   birdsGain.gain.value=.93;birdsGain.connect(birdTone);birdTone.connect(limiter)
   let nextBird=Infinity,nextLayer=0,birdCountry=false,lastPhrase=-1
-  let riverBuffer,riverJob,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
+  let riverBuffer,riverJob,birdBank,birdJob,activeBird,stepJob,realSteps
+  const windJobs=new Map(),windBuffers=new Map(),windArrived=new Map()
   const closeBuffers=new Map(),closeJobs=new Map(),failedClose=new Set()
   let seedJob,seedMain,seedFall
   let intent=0,started=false,fade,releaseRoute,activeTime=0,previousZ=null,jumpedAt=-Infinity
@@ -104,15 +105,13 @@ export function soundscape(onInterrupted,volume=100) {
     }
     return closeJobs.get(key)
   }
-  function prepareWind(){
-    if(!windJob)windJob=read('forest-wind','1','low',14500).then(raw=>{
-      const next=new Map()
-      for(const [kind,range] of Object.entries(WIND_SECTIONS))next.set(kind,loopBuffer(raw,range))
-      windBuffers=next;windArrived=ctx.currentTime
-    }).catch(()=>false)
+  function prepareWind(key){
+    if(!windJobs.has(key))windJobs.set(key,read(WIND_SECTIONS[key],'1','low',12000).then(raw=>{
+      windBuffers.set(key,loopBuffer(raw));windArrived.set(key,ctx.currentTime)
+    }).catch(()=>false))
   }
   function prepareSteps(){
-    if(!stepJob)stepJob=read('steps-field','1','low').then(raw=>{
+    if(!stepJob)stepJob=read('steps-field','2','low',11200).then(raw=>{
       const spans=recordedStepSpans(raw.sampleRate,raw.length)
       if(spans.length!==18)throw Error('Incomplete recorded footsteps')
       const next=new Map()
@@ -173,7 +172,7 @@ export function soundscape(onInterrupted,volume=100) {
     }
   }
   const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,fieldLayer(()=>closeBuffers.get(k)||(k==='fall'?seedFall:null)||riverBuffer||seedMain)]))
-  const breeze=Object.fromEntries(['canopy','ridge'].map(k=>[k,fieldLayer(()=>windBuffers?.get(k))]))
+  const breeze=Object.fromEntries(['canopy','ridge'].map(k=>[k,fieldLayer(()=>windBuffers.get(k))]))
   function birdCall(at,yaw,forest,z,position){
     const R=Math.random
     const i=lastPhrase<0?Math.floor(CALLS.length*R()):
@@ -331,10 +330,12 @@ export function soundscape(onInterrupted,volume=100) {
     for(const [name,driveLayer] of Object.entries(wet))driveLayer(field[name],t,redirect)
     const nextWater=upcomingWater(z)
     if(nextWater&&!closeJobs.has(nextWater))prepareCloseWater(nextWater)
-    if(z>103&&!windJob)prepareWind()
+    for(const key of upcomingWind(z))if(!windJobs.has(key))prepareWind(key)
     if(z>108&&z<520&&!birdJob)prepareBirds()
     for(const [name,driveLayer] of Object.entries(breeze))driveLayer(field[name],t,redirect)
-    const textured=smooth(0,2.1,t-windArrived)*Math.max(field.forest,field.exposed)
+    const ridgeIn=smooth(0,2.1,t-(windArrived.get('ridge')??Infinity))
+    const canopyIn=smooth(0,2.1,t-(windArrived.get('canopy')??Infinity))
+    const textured=Math.max(canopyIn*field.forest,ridgeIn*field.exposed)
     const phase=t-activeTime,breath=.62+.23*Math.sin(phase*.51)+.105*Math.sin(phase*1.26+.4)+.045*Math.sin(phase*.127+1.5)
     air(field.wind*breath*(1-.61*textured),t)
     leaves((.0025+.0055*field.forest+.005*field.exposed)*(.61+.39*breath)*(1-.69*textured),t)
