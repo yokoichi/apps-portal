@@ -4,6 +4,7 @@ import {forestTreadGLSL} from './forest-tread.js?v=20261218.3'
 import {riverMistGLSL} from './river-mist.js?v=20261218.3'
 import {diffuseGLSL} from './diffuse-field.js?v=20261218.3'
 import {leafMotionGLSL} from './leaf-motion.js?v=20261218.3'
+import {grovePenumbraGLSL} from './grove-penumbra.js'
 import {fieldGradeGLSL} from './field-grade.js?v=20261218.3'
 import {beamPathGLSL,beamIntegrationGLSL} from './beam-paths.js?v=20261218.3'
 import {ridgeLightGLSL} from './ridge-light.js?v=20261218.3'
@@ -152,16 +153,22 @@ uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix;
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}
 
-float visibleSun(vec3 p,vec3 normal){
+${grovePenumbraGLSL}
+float visibleSun(vec3 p,vec3 normal,float soft){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
   float weight=1.-smoothstep(.402,.495,max(abs(q.x-.5),abs(q.y-.5)));
   if(weight<.01)return .35;
   q.z-=.00036;
-  vec2 d=vec2(shadowStep*(.65+.47*smoothstep(4.,18.,length(p-eye))),0.);
-  float v=.25*(texture(shade,q+vec3(d.xy,0.))+texture(shade,q-vec3(d.xy,0.))
+  float tight=shadowStep*(.65+.47*smoothstep(4.,18.,length(p-eye)));
+  // Same four to eight taps as before. Reuse the existing cross/ring
+  // to average canopy gaps over a physical, world-space penumbra.
+  float wide=mix(tight,.00490,soft*.88);
+  vec2 d=vec2(tight,0.),e=vec2(wide,0.);
+  float v=.25*(texture(shade,q+vec3(e.xy,0.))+texture(shade,q-vec3(e.xy,0.))
                +texture(shade,q+vec3(d.yx,0.))+texture(shade,q-vec3(d.yx,0.)));
   if(fineTier>.5&&v>.045&&v<.955){
-    vec2 a=vec2(.73,.42)*d.x,b=vec2(-.41,.84)*d.x;
+    float rim=mix(tight,wide,.83);
+    vec2 a=vec2(.73,.42)*rim,b=vec2(-.41,.84)*rim;
     v=mix(v,.25*(texture(shade,q+vec3(a,0.))+texture(shade,q-vec3(a,0.))
                 +texture(shade,q+vec3(b,0.))+texture(shade,q-vec3(b,0.))),.56);
   }
@@ -1467,9 +1474,19 @@ void main(){
     wetness*=.48;rough=max(.49,rough);
     gloss*=.70;
   }
-  float beam=visibleSun(p,N);
+  float broadFloor=grovePenumbra(p,original,kind,uv);
+  float beam=visibleSun(p,N,broadFloor);
   const vec3 skylightDirection=normalize(vec3(-.37,.71,-.58));
-  float treeGap=dist<58.?lightPools(p.xz+vec2(.41,.35)*min(6.,dist*.12)):0.;
+  float treeGap=dist<58.?lightPools(p.xz+vec2(.41,.35)*min(6.,dist*.12)*(1.-broadFloor)):0.;
+  // Leaves retain the good bright edge response; exposed mineral and
+  // earth receive the softer average through the upper canopy openings.
+  float indirectFloor=0.;
+  if(broadFloor>.012){
+    float width=kind==0?uv.x:p.x-(4.*sin(p.z*.071)-1.65*sin(p.z*.139)+6.*sin(p.z*.034));
+    indirectFloor=groveFloorBounce(p.z,width,(coarse-.5)*2.);
+  }
+  float gladeFill=.15*smoothstep(.15,.74,treeGap)+.044;
+  beam=mix(beam,beam*.64+gladeFill*.33+indirectFloor*.145,broadFloor*.78);
   float skyBounce=max(0.,dot(N,skylightDirection));
   float face=leaf?.095+.905*abs(dot(N,sun)):max(0.,dot(N,sun));
   float top=.5+.5*N.y,canopy=(.59+.41*beam)*(1.-openness)+openness;
@@ -1511,6 +1528,8 @@ void main(){
 
   vec3 daylight=mix(vec3(2.94,2.417,1.64),vec3(3.24,2.57,1.694),rockGrove*.71);
   daylight=mix(daylight,vec3(2.73,2.675,2.492),openness*.74);
+  daylight=mix(daylight,vec3(2.73,2.486,1.985),broadFloor*(.71-.20*indirectFloor));
+  fill+=vec3(.093,.105,.084)*broadFloor*(1.-beam*.71)*(.37+.37*treeGap+.19*indirectFloor);
   vec3 direct=daylight*face*beam;
   direct*=1.+treeGap*(.40+.15*(leaf?1.:0.))*(1.-openness);
   vec2 nearWindow=(p.xz-vec2(1.12,296.4))*vec2(.245,.16);
