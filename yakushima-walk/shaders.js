@@ -1,3 +1,4 @@
+import {leafMotionGLSL} from './leaf-motion.js?v=1'
 import {fieldGradeGLSL} from './field-grade.js?v=1'
 import {beamPathGLSL} from './beam-paths.js?v=1'
 import {ridgeLightGLSL} from './ridge-light.js?v=1'
@@ -91,6 +92,7 @@ out vec3 world,normal;
 out vec2 uv;
 out float lightness;
 flat out int kind;
+${leafMotionGLSL}
 void main(){
   uv=props.zw;kind=int(props.x+.5);
   normal=norm;lightness=props.y;
@@ -101,6 +103,11 @@ void main(){
     float tip=clamp((fract(uv.y*2.)*384.-8.5)/367.,0.,1.);
     // The fern tip shivers in forest air; the base stays on its stem.
     p.xz+=vec2(.0058,.0041)*sin(time*1.27+p.z*.73+p.x*.82)*tip*tip;
+  }
+  if(kind==54||kind==58){
+    vec3 flex=leafFlex(p,uv.y,time);
+    p+=flex;
+    normal=normalize(norm+vec3(flex.x*.85,flex.y*.57,flex.z*.83));
   }
   world=p;
   ${depth?'gl_Position=vec4(lightSpace(p),1.);':`
@@ -302,13 +309,19 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   // The cloud-free observation contributes native variations in canopy
   // and mineral exposure. Scale out the photographed lighting, then
   // light the actual DEM here, leaving no seam at the scan perimeter.
-  float scan=0.;
+  float scan=0.,reliefLight=1.;
   if(valleyMix>.01&&dist>42.){
     vec2 uvLand=valleyLandUV(p.xz);
     float margin=min(min(uvLand.x,uvLand.y),min(1.-uvLand.x,1.-uvLand.y));
     scan=smoothstep(.001,.155,margin)*smoothstep(44.,114.,dist)*valleyMix;
     if(scan>.004){
-      vec3 tileLand=texture(valleyLand,uvLand).rgb;
+      vec4 observation=texture(valleyLand,uvLand);
+      vec3 tileLand=observation.rgb;
+      // Atlas alpha stores elevation-ray transmittance, not opacity.
+      // Deep topographic shade changes colors even where mean albedo
+      // would otherwise show the same bright forest on both sides.
+      float sunVisibility=smoothstep(.07,.96,observation.a);
+      reliefLight=mix(1.,sunVisibility,scan*.68);
       float lumaShift=smoothstep(.085,.62,tileLand.r);
       float realMineral=smoothstep(.24,.82,tileLand.b)*(1.-.34*tileLand.g);
       float conifers=smoothstep(.48,.92,tileLand.g);
@@ -323,7 +336,8 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   float window=ridgeWindow(p,dist);
   float lateral=smoothstep(.10,.72,strike);
   float ridgeBreak=window*(.31+.69*lateral)*(.59+.41*hill);
-  trees*=mix(vec3(.88,.94,1.04),vec3(1.39,1.25,1.04),ridgeBreak);
+  trees*=mix(vec3(.88,.94,1.04),vec3(1.39,1.25,1.04),ridgeBreak*reliefLight);
+  trees*=mix(vec3(.72,.86,.99),vec3(1.),reliefLight)*(.73+.27*reliefLight);
   float canopySpark=textureFade*ridgeBreak*(smoothstep(.36,.76,crown)*.18);
   trees+=vec3(.053,.062,.025)*canopySpark;
   float aerial=1.-exp(-dist*.00106);
@@ -370,14 +384,26 @@ void main(){
     return;
   }
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
-  bool leaf=cutout||kind==19||kind==28||kind==49||kind==50||kind==54;
+  bool leaf=cutout||kind==19||kind==28||kind==49||kind==50||kind==54||kind==58;
   if(cutout&&leafMask(uv,kind)<.375)discard;
   if((kind>=18&&kind<=23)||kind==28||kind==56||kind==57){
     float grainFade=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     if(smoothstep(detailFade.x,detailFade.y,length(ray.xz))>grainFade)discard;
   }
   vec2 st=vec2(p.x+p.y*.59,p.z-p.y*.77);
-  vec3 axes=N*N;
+  // On steep sculpted boulders, a blended vertex normal can select
+  // an axis that is edge-on to the actual face. That projection streaks
+  // moss horizontally. Correct the texture frame without flattening
+  // the directional lighting of neighbouring rounded faces.
+  vec3 dpdx=dFdx(p),dpdy=dFdy(p);
+  vec3 faceNormal=cross(dpdx,dpdy);
+  faceNormal*=inversesqrt(max(dot(faceNormal,faceNormal),1e-12));
+  if(dot(faceNormal,N)<0.)faceNormal=-faceNormal;
+  bool stoneFace=kind==1||kind==8||kind==10||kind==23||kind==26||
+    kind==35||kind==36||kind==41||kind==52;
+  float misaligned=stoneFace?(1.-smoothstep(.23,.86,dot(N,faceNormal))):0.;
+  vec3 planar=mix(N,faceNormal,misaligned*.92);
+  vec3 axes=planar*planar;
   axes=axes*axes;
   axes/=max(dot(axes,vec3(1.)),.001);
   vec4 tile=texture(grain,p.zy*.116)*axes.x+texture(grain,p.xz*.116)*axes.y+texture(grain,p.xy*.116)*axes.z;
@@ -392,7 +418,6 @@ void main(){
   float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=1.;
   float bladeRib=0.,bladeWet=0.,bladeAge=0.;
   float channel=kind==0?clamp(uv.y,0.,1.):kind==30?1.:0.;
-  vec3 dpdx=dFdx(p),dpdy=dFdy(p);
   float strength=kind==0?.036:.071;
   vec3 warp=vec3(tile.r-.5,coarse-.5,tile.b-.5)*strength;
   vec3 warpX=dFdx(warp),warpY=dFdy(warp);
@@ -636,7 +661,7 @@ void main(){
       float detail=(1.-smoothstep(2.8,9.,dist))*leafInk;
       N=normalize(N-(t*dxLeaf+b*dyLeaf)*detail*1.30);
     }
-  } else if(kind==54){
+  } else if(kind==54||kind==58){
     if(dot(N,dir)>0.)N=-N;
     float rib=1.-smoothstep(.014,.052,abs(uv.x-.5));
     float vein=1.-smoothstep(.022,.19,abs(fract(uv.y*10. + abs(uv.x-.5)*2.4)-.5));
@@ -645,7 +670,13 @@ void main(){
                    smoothstep(.37,.72,coarse)),smoothstep(.40,.85,age));
     base=shade*(.87+.13*uv.y)+vec3(.041,.062,.013)*vein;
     base=mix(base,vec3(.363,.477,.148),rib*.63);
-    gloss=.17;rough=.35+.20*breakup;wetness=.58;
+    if(kind==58){
+      float serration=smoothstep(.30,.50,abs(uv.x-.5))*
+        smoothstep(.52,.79,fine.b)*smoothstep(.14,.62,uv.y);
+      base=mix(base*vec3(1.04,1.09,.81),vec3(.331,.465,.111),serration*.31);
+    }
+    gloss=.175;rough=(kind==58?.29:.33)+.19*breakup;wetness=.58;
+
   } else if(kind==51){
     float stalk=.39*coarse+.36*fine.r+.25*tile.b;
     base=mix(vec3(.059,.068,.036),vec3(.282,.244,.093),smoothstep(.27,.77,stalk));
@@ -699,6 +730,17 @@ void main(){
     wet=mix(wet,vec3(.90,.934,.921),(cascade?.97:.85)*foam);
     wet+=.75*vec3(.69,.84,1.)*pow(max(0.,dot(reflect(dir,N),sun)),35.);
     base=wet;gloss=.24;
+  } else if(kind==55){
+    // The nurse log opening is an annular shell; the fitted grain is
+    // darkest deeper inside, and lighter along torn fibres on the lip.
+    float pore=n(vec2(uv.x*13.8,uv.y*.53)+vec2(.057*tile.r,.13));
+    float split=smoothstep(.37,.71,.65*pore+.35*tile.r);
+    float depth=smoothstep(.03,.77,uv.y);
+    vec3 bark=mix(vec3(.081,.048,.029),vec3(.363,.249,.152),split);
+    base=bark*(.91-.59*depth)*(.88+.24*fine.r);
+    rough=.76+.12*coarse;
+    wetness=.21+.37*split*depth;
+    gloss=.046+.08*split;
   } else if(kind==53){
     // Decayed Cryptomeria: narrow raised latewood follows the exposed
     // endgrain rather than the world axes. Sapwood is warm but never polished.
@@ -791,6 +833,18 @@ void main(){
       float gray=dot(mat.tint,vec3(.3,.59,.11));
       mat.tint=mix(vec3(gray)*vec3(1.09,1.034,.937),mat.tint,.16+.43*wetness);
       mat.tint*=.81+.24*season;
+      // Cedar grain is visible at walking distance, but filters away
+      // toward the other bank. Fine cracks follow rather than cross it.
+      float id=floor(p.z*4.+.51),crosscut=fract(p.z*4.+.51);
+      float grainAmp=1.-smoothstep(.017,.076,length(fwidth(p.xz)));
+      float knots=n(vec2(p.x*.78+id*.13,id*.113+2.));
+      float seam=smoothstep(.22,.78,crosscut)*smoothstep(.19,.61,1.-crosscut);
+      float fibre=n(vec2(p.x*2.1+season*3.,(crosscut+.098*knots)*5.9+id*.386));
+      float crack=smoothstep(.54,.83,fibre)*smoothstep(.45,.71,knots)*seam;
+      float patina=smoothstep(.45,.75,n(vec2(p.x*1.9,p.z*.54+id*.021)));
+      mat.tint*=mix(vec3(1.),vec3(.73,.79,.74),.70*patina+.28*(1.-seam));
+      mat.tint*=1.-crack*.45*grainAmp;
+      wetness=max(wetness,patina*.48);
     }else if(kind==14||kind==31||kind==37||kind==42||kind==44){
       // Along-axis UVs are transported by the rings of limbs and logs.
       // Derivatives keep the photographed relief in that same tangent frame.
@@ -995,7 +1049,7 @@ void main(){
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
-  if(leaf)r=kind==54?rough:kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
+  if(leaf)r=(kind==54||kind==58)?rough:kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
   bool mature=kind==44||kind==47;
   float barkWet=smoothstep(.52,.77,coarse*.57+.43*tile.b);
   if(mature)r=max(r,.77-.22*barkWet);
@@ -1043,7 +1097,7 @@ void main(){
   if(kind==4||kind==24||kind==27)c=mix(c,base*base,(kind==24||kind==27)?.79:.67);
   if(kind==15)c+=vec3(.1,.17,.16)*(.23+.54*(1.-tile.r));
   vec3 col=tone(c);
-  if(dist<25.&&forestMood>.04&&(kind==18||kind==43||kind==49||kind==54)){
+  if(dist<25.&&forestMood>.04&&(kind==18||kind==43||kind==49||kind==54||kind==58)){
     // Cool reflected light in the near shadows; preserve the contrast
     // between leaf surfaces, deep hollows and rain-dark wood.
     float pocket=1.-smoothstep(.13,.51,col.g);

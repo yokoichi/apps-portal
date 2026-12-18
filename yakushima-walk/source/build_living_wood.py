@@ -256,8 +256,37 @@ for i in range(2):
 
 graph=bpy.context.evaluated_depsgraph_get()
 packs=[]
+def bake_indirect(group):
+    verts=[];tris=[]
+    for obj in group.objects:
+        evaluated=obj.evaluated_get(graph)
+        me=evaluated.to_mesh()
+        me.calc_loop_triangles()
+        n=len(verts)
+        verts.extend(v.co.copy() for v in me.vertices)
+        tris.extend(tuple(n+v for v in f.vertices) for f in me.loop_triangles)
+        evaluated.to_mesh_clear()
+    return BVHTree.FromPolygons(verts,tris,all_triangles=True)
+def local_lighting(bvh,position,normal,kind,seed):
+    # Cosine-weighted ambient visibility, baked from the actual volume
+    # of this authored tree. This models its self-occlusion only, not a
+    # global illumination solver for arbitrary movement or all the forest.
+    n=normal.normalized()
+    tangent=n.cross(Vector((0,0,1)) if abs(n.z)<.88 else Vector((0,1,0))).normalized()
+    bitangent=n.cross(tangent)
+    length=1.48 if kind==BARK else .44 if kind==MOSS else .56
+    origin=position+n*.011
+    total=0.
+    for i in range(14):
+        r=math.sqrt((i+.54)/14.)
+        angle=i*2.399963+seed*.573
+        ray=n*math.sqrt(1-r*r)+tangent*(r*math.cos(angle))+bitangent*(r*math.sin(angle))
+        hit,N,I,dist=bvh.ray_cast(origin,ray,length)
+        total+=(max(.15,min(1.,dist/length))**.77) if hit is not None else 1.
+    return total/14.
 for g in groups:
-    verts=[];inds=[]
+    verts=[];inds=[];ao_total=0.;ao_min=1.
+    shell=bake_indirect(g)
     for obj in g.objects:
         data=obj.evaluated_get(graph)
         me=data.to_mesh()
@@ -273,6 +302,9 @@ for g in groups:
             uv=uv_lookup.get(v.index,(.5,.48+.34*min(.8,max(0.,p.z))))
             wob=.10*math.sin(p.x*5.72+p.z*9.32+p.y*3.44)+.09*math.sin(p.y*8.77-p.x*8.3)
             shade=(.82+wob if kind==WOOD else .83+wob if kind==BARK else .77+wob)
+            visibility=local_lighting(shell,p,n,kind,v.index%17)
+            ao_min=min(ao_min,visibility);ao_total+=visibility
+            shade*=.69+.31*visibility
             us,vs=(uv[0],uv[1])
             verts.append(struct.pack('<hhhhhhBBHH',*(round(a*1000) for a in (p.x,p.z,p.y)),
               *(round(k*32767) for k in (n.x,n.z,n.y)),kind,round(255*min(.98,max(.38,shade))),
@@ -283,8 +315,8 @@ for g in groups:
         data.to_mesh_clear()
     assert len(verts)<12000 and len(inds)<22500, (g.name,len(verts),len(inds))
     packs.append(struct.pack('<II',len(verts),len(inds))+b''.join(verts)+struct.pack('<'+'H'*len(inds),*inds))
-    print(g.name,len(verts),len(inds)//3)
-(out/'living-wood.ykg').write_bytes(struct.pack('<4sHH',b'YKG3',len(packs),18)+b''.join(packs))
+    print(g.name,len(verts),len(inds)//3,"visibility min/mean",round(ao_min,4),round(ao_total/len(verts),4))
+(out/'living-wood.ykg').write_bytes(struct.pack('<4sHH',b'YKG4',len(packs),18)+b''.join(packs))
 # Offset editable motifs for a clean overview; export above uses local space.
 for i,g in enumerate(groups):
     for ob in g.objects:ob.location.x=8.65*i

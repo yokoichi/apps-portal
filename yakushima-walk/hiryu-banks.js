@@ -2,7 +2,7 @@
 // Use terrain coordinates only; none of these faces touches the water
 // sheets or affects the original current field or walking surface.
 import {path,limit} from './trail.js?v=7'
-import {Mesh,groundY,wetBank,random} from './world.js?v=19'
+import {Mesh,groundY,wetBank,random} from './world.js?v=20'
 const {sin,cos,hypot,PI}=Math
 const TAU=PI*2
 const families=[

@@ -14,7 +14,7 @@ export const livingSites=Object.freeze(layout.map(([z,d,kind,a,s])=>Object.freez
 export const livingNear=z=>livingSites.some(site=>Math.abs(z-site.z)<23)
 export function decodeLivingWood(bytes) {
   const v=new DataView(bytes)
-  if(v.byteLength<36||v.byteLength>395000||v.getUint32(0)!==0x594b4733||
+  if(v.byteLength<36||v.byteLength>395000||v.getUint32(0)!==0x594b4734||
     v.getUint16(4,true)!==2||v.getUint16(6,true)!==18)throw Error('Living woodland header')
   const data=[];let p=8
   for(let j=0;j<2;j++) {
@@ -56,7 +56,7 @@ export function placeLivingWood(pack,site,groundY){
 }
 export async function loadLivingWood(){
   try{
-    const r=await fetch(new URL('./flora/living-wood.ykg?v=2',import.meta.url))
+    const r=await fetch(new URL('./flora/living-wood.ykg?v=3',import.meta.url))
     return r.ok?decodeLivingWood(await r.arrayBuffer()):null
   }catch{return null}
 }

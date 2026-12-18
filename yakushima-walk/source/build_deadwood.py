@@ -22,7 +22,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 TAU = math.tau
-BARK, WOOD, MOSS, GRANITE = 42, 53, 43, 41
+BARK, WOOD, MOSS, GRANITE, INNER, SHOOT = 42, 53, 43, 41, 55, 54
 groups = []
 mats = {}
 for k,label,rgb,rough in [
@@ -30,6 +30,8 @@ for k,label,rgb,rough in [
     (WOOD,'Exposed cedar • darkened splinters',(.36,.205,.094),.77),
     (MOSS,'Saturated moss • raised colonies',(.109,.235,.055),.89),
     (GRANITE,'Weathered Yakushima granite',(.29,.28,.243),.74),
+    (INNER,'Damp cryptomeria cavity wood',(.17,.102,.051),.81),
+    (SHOOT,'Evergreen shoots in sheltered wood',(.105,.31,.076),.41),
 ]:
     mat=bpy.data.materials.new(label)
     mat.diffuse_color=(*rgb,1)
@@ -174,13 +176,86 @@ for i,(x,y,z) in enumerate([(.53,.12,.37),(.44,-.22,.48),(-.63,.18,.57),(.17,.62
     cushion(stump,(x*.87,y*.91,z-.038),(.187+.038*(i%3),.12,.046+.01*(i%4)),192+i)
 
 log=collection('01 • snapped nurse log and sapwood')
-log_shell=axial(log,'Fallen trunk',[(.04,1.51,.35),(-.04,.99,.44),(-.16,.43,.53),(-.09,-.25,.54),(.06,-.84,.48),(.16,-1.34,.41)],
-      [.33,.40,.48,.51,.49,.43],BARK,37,36,True)
+def cavity(group):
+    sides=34
+    nr=13
+    rings=[]
+    for internal in (False,True):
+        verts=[];uv=[];quads=[]
+        for i in range(nr):
+            t=i/(nr-1)
+            y=-1.42+t*2.91
+            x=.14-.33*math.sin(t*math.pi*.92)
+            h=.47+.066*math.sin(t*math.pi*1.66)
+            base=.46+.066*math.sin(t*math.pi*1.49)
+            for j in range(sides):
+                s=j*math.tau/sides
+                twist=.061*math.sin(s*5-1.52*t)+.078*math.cos(s*3+.31*t)+.024*math.sin(s*13+.21*i)
+                radius=base*(1+twist)
+                if internal:radius*=.69-.06*t+.028*math.cos(s*3-.55)
+                # Two months of asymmetrical splinters and dark cores at
+                # the open lip; no face exists across its centre.
+                end=((1-t)**5)*(.071*math.sin(s*7+.95)+.041*math.cos(s*13))
+                verts.append((x+math.cos(s)*radius,y-end,h+math.sin(s)*radius))
+                uv.append((j/(sides-1),t))
+                if i:
+                    q=(i-1)*sides+j;n=(i-1)*sides+(j+1)%sides
+                    face=(q,n,n+sides,q+sides)
+                    quads.append(face if internal else face[::-1])
+        if internal:
+            quads.append(tuple((nr-1)*sides+j for j in range(sides)))
+        else:
+            quads.append(tuple((nr-1)*sides+j for j in range(sides-1,-1,-1)))
+        obj=mesh(group,'Hollow rot chamber' if internal else 'Riven bark cylinder',
+           verts,quads,INNER if internal else BARK,uv)
+        if not internal:shell=obj
+        rings.append(verts[:sides])
+    pts=[];uv=[];faces=[]
+    for k in range(4):
+        for j in range(sides):
+            t=k/3.
+            at=Vector(rings[0][j]).lerp(Vector(rings[1][j]),t)
+            at.y-=math.sin(math.pi*t)*(.028+.017*math.sin(j*5.4))
+            pts.append(at);uv.append((j/(sides-1),t))
+            if k:
+                q=(k-1)*sides+j;n=(k-1)*sides+(j+1)%sides
+                faces.append((q,q+sides,n+sides,n))
+    mesh(group,'Broken growth rings around the opening',pts,[q[::-1] for q in faces],WOOD,uv)
+    return shell
+
+def cavity_leaf(group,base,angle,length,width,tint):
+    A=Vector((math.cos(angle),math.sin(angle),0))
+    B=Vector((-A.y,A.x,0))
+    coords=[];faces=[];uv=[]
+    for i in range(6):
+        k=i/5
+        w=(.025+.975*math.sin(k*math.pi)**.78)*width
+        mid=base+A*(length*k)+Vector((0,0,length*(.46*math.sin(2.16*k)-.11*k)))
+        for j in (-1,0,1):
+            v=mid+B*(w*j)
+            v.z-=.19*w*abs(j)*(1+.34*tint)
+            coords.append(v);uv.append(((j+1)*.5,k))
+        if i:
+            p=(i-1)*3
+            for j in range(2):faces.append((p+j,p+j+3,p+j+4,p+j+1))
+    mesh(group,'Small shoots at the base of the opening',coords,faces,SHOOT,uv)
+
+log_shell=cavity(log)
+for i in range(10):
+    rng=random.Random(77801+i)
+    s=i*2.399963
+    ox=.093+rng.uniform(-.23,.23);oy=-1.18+rng.uniform(-.19,.51)
+    z=.21+rng.uniform(-.079,.16)
+    root=Vector((ox,oy,z))
+    stem=root+Vector((math.cos(s)*.072,math.sin(s)*.067,.075+rng.random()*.16))
+    axial(log,'Living growth on the inner wall',[root,root.lerp(stem,.58),stem],
+      [.013,.008,.003],INNER,5,778+i)
+    cavity_leaf(log,stem,s,.065+rng.random()*.14,.026+rng.random()*.020,rng.random())
 for i,(x,y,h) in enumerate([(.43,.03,.69),(-.60,-.26,.79),(.20,.67,.98)]):
     axial(log,'Old branch fracture',[(x*.46,y,.47),(x*.84,y-.15,.55),(x,y-.24,h)],[.156,.114,.058],BARK,12,10+i,True)
 bpy.context.view_layer.update()
 log_skin=BVHTree.FromObject(log_shell,bpy.context.evaluated_depsgraph_get())
-for i in range(18):
+for i in range(10):
     r=random.Random(i+22)
     y=-1.32+i*.149
     x=(-.07+.21*math.sin(i*2.72))*r.uniform(.61,1.8)
@@ -237,6 +312,8 @@ for g in groups:
             uv=uv_lookup.get(v.index,(.5,.48+.34*min(.8,max(0.,p.z))))
             wob=.10*math.sin(p.x*5.72+p.z*9.32+p.y*3.44)+.09*math.sin(p.y*8.77-p.x*8.3)
             shade=(.82+wob if kind==WOOD else .83+wob if kind==BARK else .77+wob)
+            if obj.name.startswith('Riven bark cylinder'):
+                shade*=.88
             us,vs=(uv[0],uv[1])
             verts.append(struct.pack('<hhhhhhBBHH',*(round(a*1000) for a in (p.x,p.z,p.y)),
               *(round(k*32767) for k in (n.x,n.z,n.y)),kind,round(255*min(.98,max(.38,shade))),
@@ -245,7 +322,7 @@ for g in groups:
             a,b,c=f.vertices
             inds.extend((base+a,base+c,base+b))
         data.to_mesh_clear()
-    assert len(verts)<65536 and len(inds)<15000
+    assert len(verts)<65536 and len(inds)<15000,(g.name,len(verts),len(inds))
     packs.append(struct.pack('<II',len(verts),len(inds))+b''.join(verts)+struct.pack('<'+'H'*len(inds),*inds))
     print(g.name,len(verts),len(inds)//3)
 (out/'deadwood.ykd').write_bytes(struct.pack('<4sHH',b'YKD1',len(packs),18)+b''.join(packs))

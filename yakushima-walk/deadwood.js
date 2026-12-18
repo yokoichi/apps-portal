@@ -7,6 +7,7 @@ const motifs=[
   [183.5,-2.74,0,-.46,.91],
   [276.3,-2.78,2,-.26,.91],
   [284.1, 2.86,0, .15,1.09],
+  [297.15, -2.94,1,.88,1.02],
   [309.6,-2.60,1, .68,.94],
   [352.8, 3.10,1,-.53,1.07],
   [431.6,-2.92,0, .73,.95],
@@ -34,7 +35,7 @@ export function decodeDeadwood(array){
       const x=v.getInt16(p+6,true),y=v.getInt16(p+8,true),z=v.getInt16(p+10,true),d=Math.hypot(x,y,z)
       if(d<10000)throw Error('Deadwood normals')
       const material=v.getUint8(p+12)
-      if(material!==53&&material!==41&&material!==42&&material!==43)throw Error('Deadwood materials')
+      if(material!==53&&material!==41&&material!==42&&material!==43&&material!==55&&material!==54)throw Error('Deadwood materials')
       vertices.set([x/d,y/d,z/d,material,v.getUint8(p+13)/255,v.getUint16(p+14,true)/65535,v.getUint16(p+16,true)/65535],a+3)
       p+=18
     }
@@ -59,14 +60,14 @@ export function bedDeadwood(geometry,site,groundY){
     // the underside of each branch/rock inherits the exact heightfield.
     const w=site.kind===0?.94-.30*Math.min(1,Math.max(0,y)):1
     const h=groundY(a,b)
-    bed.set([a,rootY+(h-rootY)*w+y*site.s-.06,b,c*nx-s*nz,ny,s*nx+c*nz],i)
+    bed.set([a,rootY+(h-rootY)*w+y*site.s-(site.kind===1?.132:.06),b,c*nx-s*nz,ny,s*nx+c*nz],i)
   }
   return {vertices:bed,indices}
 }
 
 export async function loadDeadwood(){
   try{
-    const r=await fetch(new URL('./hero/deadwood.ykd?v=2',import.meta.url))
+    const r=await fetch(new URL('./hero/deadwood.ykd?v=4',import.meta.url))
     return r.ok?decodeDeadwood(await r.arrayBuffer()):null
   }catch{return null}
 }

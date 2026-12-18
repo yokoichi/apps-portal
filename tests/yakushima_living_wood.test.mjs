@@ -30,3 +30,18 @@ test('irregular old-growth sculptures stay anchored, preserve the walk and are f
   }
   assert.ok(livingSites.length>=5)
 })
+
+test('native cedar bake separates crevices and exposed timber rather than shading them uniformly',async()=>{
+ const file=await readFile(new URL('../yakushima-walk/flora/living-wood.ykg',import.meta.url))
+ assert.equal(file.toString('ascii',0,4),'YKG4', 'requires the occlusion-baked revision')
+ const data=decodeLivingWood(Uint8Array.from(file).buffer)
+ for(const {vertices} of data){
+  const low=[],high=[]
+  for(let j=0;j<vertices.length;j+=10)if(vertices[j+6]===42){
+    if(vertices[j+1]<1.6)low.push(vertices[j+7])
+    if(vertices[j+1]>2.7)high.push(vertices[j+7])
+  }
+  const variance=a=>{const avg=a.reduce((x,y)=>x+y,0)/a.length;return a.reduce((x,y)=>x+(y-avg)**2,0)/a.length}
+  assert.ok(variance(low)>.004&&variance(high)>.0015,JSON.stringify({low:variance(low),high:variance(high)}))
+ }
+})

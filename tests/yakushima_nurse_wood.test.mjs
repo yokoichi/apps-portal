@@ -33,3 +33,17 @@ test('scoped terrain bakes retain trail clearance and connect at the base',async
   assert(below>10);assert(above>90);assert(indices.length>900)
  }
 })
+
+test('the fern nurse log has a real hollow instead of a cap painted black',async()=>{
+ const bytes=await readFile(file)
+ const geom=decodeDeadwood(Uint8Array.from(bytes).buffer)[1]
+ let shell=0,shoots=0,lo=Infinity,hi=-Infinity,fill=0
+ for(let i=0;i<geom.vertices.length;i+=10){
+   const [x,y,z,,,,kind]=geom.vertices.subarray(i,i+7)
+   if(kind===55){shell++;lo=Math.min(lo,z);hi=Math.max(hi,z)}
+   if(kind===54)shoots++
+   if((kind===42||kind===53)&&z< -1.2&&Math.hypot(x-.16,y-.47)<.17)fill++
+ }
+ assert.ok(shell>400&&shoots>80&&lo< -1.2&&hi> -.28)
+ assert.ok(fill<6,'opening stays clear of a solid front cap')
+})

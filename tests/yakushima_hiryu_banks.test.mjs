@@ -25,3 +25,17 @@ test('Hiryu Otoshi shelves join the real slope and do not cross the trail or the
     assert.equal(type(a),type(c))
   }
 })
+
+test('the large rounded protrusion opposite the lower cascade is keyed to the visible bank face',async()=>{
+ const {Mesh}=await import('../yakushima-walk/world.js')
+ const a=[-3.9233774,3.4561313,29.8865538],m=new Mesh(13)
+ m.rock(a,1.5429499,1.0936252,1.4142503,1,1.07,7,0,'bankface')
+ let visible=0,max=-Infinity,grounded=0
+ for(let i=0;i<m.n*10;i+=10){
+   const [x,y,z]=m.v.subarray(i,i+3),g=y-groundY(x,z)
+   if(g>.095)visible++
+   if(g<-.085)grounded++
+   max=Math.max(max,g)
+ }
+ assert.ok(visible>=2&&grounded>11&&max<.81,{cause:{visible,grounded,max}})
+})

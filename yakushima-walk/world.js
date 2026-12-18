@@ -4,6 +4,7 @@ import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, 
 import {paintAncientGrove} from './ancient-grove.js?v=2'
 import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
 import {buildHiryu} from './cascade-sculpt.js?v=2'
+import {plank,approachZ} from './board-grain.js?v=1'
 import {bridgeStation} from './bridge-rig.js?v=1'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27
@@ -64,6 +65,10 @@ export class Mesh {
     const t=this.f
     t[this.m++]=a;t[this.m++]=b;t[this.m++]=d
     t[this.m++]=b;t[this.m++]=c;t[this.m++]=d
+  }
+  tri(a,b,c) {
+    if(this.m+3>this.f.length){let f=new Uint32Array(this.f.length*2);f.set(this.f);this.f=f}
+    this.f[this.m++]=a;this.f[this.m++]=b;this.f[this.m++]=c
   }
   rect(a,b,c,d,kind,l=1,U=1,V=1) {
     const N=cross(sub(b,a),sub(d,a)),i=this.n
@@ -126,7 +131,7 @@ export class Mesh {
     // the existing lower profile instead of lowering the walking surface.
     const bed=seat==='attached'||kind===FIXING||kind===CROWN?null:groundY(x,z)
     const buried=seat==='outcrop'?max(0,y-ry-bed+.065):0
-    const bankRock=seat==='rockbank'
+    const bankFace=seat==='bankface',bankRock=seat==='rockbank'||bankFace
     if(bed!==null&&seat!=='outcrop')y=min(y,bed+ry*.72-.026)
     const seed=this.R()*8,rough=kind===STEP?.14:.21
     const a0=this.R()*.72-.36
@@ -154,6 +159,10 @@ export class Mesh {
           const g=groundY(p[0],p[2])
           if(f<-.10)p[1]=min(p[1],g-.088)
           else if(f<.20)p[1]=min(p[1],g+.08+.48*ry*smooth(-.11,.20,f))
+          // The opposite waterfall wall is unusually steep. A rounded
+          // rock touching only its hidden corner appears to hang there.
+          // Weld its visible face into the bank and cap the exposed crown.
+          if(bankFace&&f>=-.10)p[1]=min(p[1],g+.39+.25*ry*smooth(.01,.81,f))
         }
         const n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
         this.point(p,n,kind,shade*(.70+.3*f),seed,f)
@@ -802,11 +811,12 @@ function forest(m,base) {
         // boulder where its visible side hangs out over a deep cut.
         if(baseHeight-foot>max(.59,size*.81))pivot=min(pivot,foot+h*.48)
       }
-      const fixed=size>.54&&D>2.2&&!wetBank(d,z,.48)&&
-        ((z>266&&z<315)||(z>426&&z<532)||(z>25&&z<48&&d<-7.1))
+      const dry=size>.54&&D>2.2&&!wetBank(d,z,.48)
+      const fixed=dry&&((z>266&&z<315)||(z>426&&z<532))
+      const exposedBank=dry&&z>25&&z<48&&d<-7.0
       // Only shape the large dry bank rocks off the walking corridor.
       const first=m.m,y=m.rock([point[0],pivot,z],size,h,reach,ROCK,.76+.38*R(),
-        D<6&&size>.3?8:5,rim,fixed?'rockbank':'ground')
+        D<6&&size>.3?8:5,rim,exposedBank?'bankface':fixed?'rockbank':'ground')
       if(i%8===0&&D<8&&!wetBank(d,z,.27)){
         const p=[point[0],y+h*.89,z],scale=.25+.38*R()
         const seat=m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
@@ -879,7 +889,7 @@ function footway(m,base) {
       const width=suspension?1.46:1.83
       const wobble=.008*sin(z*19.4)+.004*cos(z*27.6)
       const grade=(floor(z+.13)-floor(z-.13))*.07+.006*sin(z*8.2)
-      m.box([centre,height-.053+wobble,z],width+R()*.055,.106,.218+.011*R(),BOARD,.77+.25*R(),grade)
+      plank(m,{x:centre,y:height+wobble,z,w:width+R()*.055,d:.218+.011*R(),shade:.77+.25*R(),bend:grade,span:suspension})
       if(s%4===0){
         if(suspension)bridgeStation(m,z,{path,floor,groundY})
         else for(let sign of [-1,1]){
@@ -928,10 +938,11 @@ function footway(m,base) {
             [.081,.047,.016],ROOT,6,.83+R()*.25)
         }else{
           const giant=R()<.46,px=giant?.65+R()*.39:.31+R()*.36
-          m.rock([centre+d,height-(giant?.208:.234),z],px,k,.25+R()*.24,STEP,.77+.29*R(),giant?9:7)
+          const base=approachZ(z)?groundY(centre+d,z)-k*.97:height-(giant?.208:.234)
+          m.rock([centre+d,base,z],px,k,.25+R()*.24,STEP,.77+.29*R(),giant?9:7)
           if(!giant||R()<.65){
             const x=centre-Math.sign(d)*(.45+R()*.35)
-            m.rock([x,height-.159,z+.19],.23+R()*.42,k*.76,.26+R()*.16,STEP,.62+.39*R(),8)
+            m.rock([x,approachZ(z)?groundY(x,z+.19)-k*.72:height-.159,z+.19],.23+R()*.42,k*.76,.26+R()*.16,STEP,.62+.39*R(),8)
           }
         }
       }

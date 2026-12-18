@@ -1,16 +1,19 @@
+import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './evergreen.js?v=1'
+import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted-rock.js?v=1'
+import {alphaMipmaps} from './leaf-alpha.js?v=1'
 import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=1'
-import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=1'
-import {hiryuBanks,mergeBanks} from './hiryu-banks.js?v=1'
+import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=2'
+import {hiryuBanks,mergeBanks} from './hiryu-banks.js?v=2'
 import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=1'
-import {addDuff} from './forest-duff.js?v=1'
-import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=2'
+import {addDuff} from './forest-duff.js?v=2'
+import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=3'
 import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=2'
 import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=4'
-import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=2'
-import {canopyTile,canopyVisible} from './forest-sides.js?v=8'
+import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=5'
+import {canopyTile,canopyVisible} from './forest-sides.js?v=9'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=19'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=29'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=20'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=31'
 import {loadMaterials,surfaceDetailNear} from './materials.js?v=7'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
@@ -226,15 +229,25 @@ export function createRenderer(canvas) {
   const mossSize=128
   gl.texImage2D(T,0,gl.RGBA,mossSize,mossSize,0,gl.RGBA,gl.UNSIGNED_BYTE,mossMicroTile(mossSize))
   gl.generateMipmap(T)
-  texture(1)
-  gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,plants())
-  gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-  gl.generateMipmap(T)
-  texture(12)
-  gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,crownPattern())
-  gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-  gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
-  gl.generateMipmap(T)
+  function uploadFoliage(unit,canvas,grid){
+    const tex=texture(unit)
+    try{
+      const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+      const levels=alphaMipmaps(pixels,canvas.width,grid)
+      for(const [level,{size,data}] of levels.entries())
+        gl.texImage2D(T,level,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+      if(gl.getError()!==gl.NO_ERROR)throw Error('Canopy mips')
+    }catch{
+      gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas)
+      gl.generateMipmap(T)
+    }
+    gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+    gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+    gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+    return tex
+  }
+  uploadFoliage(1,plants(),2)
+  uploadFoliage(12,crownPattern(),1)
   texture(3)
   const sign=document.createElement('canvas');sign.width=512;sign.height=256
   const s=sign.getContext('2d')
@@ -359,7 +372,16 @@ export function createRenderer(canvas) {
           // Unit 10 is the water depth in the separate optics program,
           // rebound below. A view at the summit needs no extra sampler slot.
           tex=texture(10)
-          gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+          const colour=gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL)
+          const premul=gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL)
+          try{
+            gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
+            gl.texImage2D(T,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img)
+          }finally{
+            gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,colour)
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premul)
+          }
           gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
           gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
           gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
@@ -369,7 +391,7 @@ export function createRenderer(canvas) {
           scanTexture=tex;scanAt=performance.now();resolve(true)
         }catch{if(tex)gl.deleteTexture(tex);resolve(false)}
       }
-      img.src=new URL('./terrain/valley-land-scan.webp?v=2',import.meta.url)
+      img.src=new URL('./terrain/valley-land-scan.webp?v=3',import.meta.url)
     })
     return scanTask
   }
@@ -536,7 +558,7 @@ export function createRenderer(canvas) {
       deadwood.set(site,upload(mesh));anchor=null
     }
   }
-  // Both original Blender vegetation layers share lazy, bounded meshes.
+  // Nearby authored meshes share lazy, bounded rendering and shadow tiles.
   function plantLayer(sites,near,load,place,span) {
     let task=null,geometry=null
     const tiles=new Map()
@@ -573,7 +595,9 @@ export function createRenderer(canvas) {
   const understory=plantLayer(understorySites,understoryNear,loadUnderstory,placeUnderstory,8)
   const midstory=plantLayer(midstorySites,midstoryNear,loadMidstory,placeMidstory,11)
   const living=plantLayer(livingSites,livingNear,loadLivingWood,placeLivingWood,12)
-  const plantLayers=[understory,midstory,living]
+  const stone=plantLayer(rockSites,rockNear,loadSculptedRocks,placeSculptedRock,9)
+  const evergreen=plantLayer(evergreenSites,evergreenNear,loadEvergreen,placeEvergreen,8)
+  const plantLayers=[understory,midstory,living,stone,evergreen]
   function prepare(z,low){
     prepareDeadwood(z)
     for(const layer of plantLayers)layer.prepare(z)
@@ -837,6 +861,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,detailsReady,mossReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,detailsReady,mossReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
