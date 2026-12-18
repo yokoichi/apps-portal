@@ -1,4 +1,5 @@
 import {rillDropGLSL} from './rill-drops.js?v=1'
+import {hiryuPlungeGLSL} from './hiryu-plunge-water.js?v=20261219.1'
 import {seepOpticsGLSL} from './moss-seep.js?v=20261219.1'
 import {rippleFieldGLSL} from './ripple-field.js?v=20261218.3'
 import {bedLightGLSL} from './bed-light.js?v=20261218.3'
@@ -16,6 +17,7 @@ ${bedLightGLSL}
 ${rippleFieldGLSL}
 ${seepOpticsGLSL}
 ${rillDropGLSL}
+${hiryuPlungeGLSL}
 float sceneDepth(vec2 p){return .059995/max(.000021,1.000021-texture(beforeDepth,p).r);}
 vec3 eyeRay(vec2 p){
   vec2 ndc=p*2.-1.;
@@ -190,6 +192,10 @@ void main(){
     droplets=rainAfterStorm(world.xz)*(1.-smoothstep(8.,13.,distanceToWater));
     slope+=droplets.xy*(.15+.07*rillStill);
   }
+  vec2 plungeRipple;
+  vec4 plunge=kind==4?plungePocket(world.xz,time,plungeRipple):vec4(0.);
+  if(plunge.w>.002)
+    slope+=plungeRipple*(1.-smoothstep(10.,24.,distanceToWater))*(.58+.42*solved);
   vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(seep?mix(.78,.46,rillStill):cascade?(sideFall?.56:.98):1.06));
   vec3 P=screen(world);vec2 original=clamp(P.xy,vec2(.001),vec2(.999));
   float zBed=sceneDepth(original);
@@ -210,9 +216,13 @@ void main(){
   float canyon=(!cascade&&!seep&&!ford)?smoothstep(43.,61.,world.z)*(1.-smoothstep(96.,112.,world.z)):0.;
   vec3 attenuation=mix(vec3(.96,.51,.395),vec3(.86,.410,.333),solved);
   attenuation=mix(attenuation,vec3(1.006,.535,.431),canyon*.77);
+  float plungeDeep=plunge.x*smoothstep(.09,.58,mix(thickness,field.b,.51*solved));
+  float plungeEdge=plunge.y*smoothstep(.052,.171,thickness)*(1.-smoothstep(.47,1.03,thickness));
+  attenuation=mix(attenuation,vec3(1.53,.395,.291),.92*plungeDeep);
   if(seep)attenuation=mix(vec3(1.18,.856,.709),vec3(1.02,.728,.665),rillStill);
   vec3 extinction=exp(-attenuation*underwaterRay);
   vec3 scattered=mix(vec3(.035,.108,.098),vec3(.024,.080,.063),solved*.79)*(1.+.20*n(flow*.73));
+  scattered=mix(scattered,vec3(.021,.150,.131),.87*plungeDeep);
   if(seep)scattered*=vec3(.65,.61,.48);
   float shadeValue=sunlight(world,N);
   float shiver=mix(n(crossflow*vec2(2.37,1.35)+slope*.24),surge,solved*.88);
@@ -233,7 +243,9 @@ void main(){
   float spread=.98+caustic*mix(.26,.38,solved)+.12*quiet;
   vec3 paleBed=bed*spread*(1.+vec3(.85,.94,.78)*fineBed*.82)
     +vec3(.018,.029,.020)*fineBed;
+  paleBed*=vec3(1.)+plungeEdge*vec3(.203,.141,.112);
   vec3 transmitted=paleBed*extinction+scattered*(1.-extinction);
+  transmitted*=mix(vec3(1.),vec3(.71,.91,.91),plungeDeep*.54);
   // The river on the bridge look-down has luminous shallow stones, but
   // the narrow slot below the shaded bank is deep and desaturated.
   float poolShade=smoothstep(.18,.97,thickness)*canyon;
@@ -279,6 +291,12 @@ void main(){
     +shortFoam*(cascade?.065:.018+.028*movingBank);
   float inherit=cascade?.33*drop:0.;
   float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
+  if(plunge.z>.01){
+    // Small foam breaks are anchored to the toe but carried with the
+    // existing local current. They cannot paint white on dry stones.
+    float bubbles=plunge.z*smoothstep(.035,.16,bankDepth)*(.42+.58*shortFoam);
+    foam+=bubbles*(.28+.29*aeration)*(1.-quiet*.54);
+  }
   if(seep){
     float arm=seepSplit(world.xz);
     float ledge=smoothstep(.032,.21,1.-normal0.y);

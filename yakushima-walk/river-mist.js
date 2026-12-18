@@ -4,6 +4,9 @@
 export const mistPockets=Object.freeze([
  [-3.86,1.40,37.87,1.26,.36,1.38,.137,0],
  [-3.10,1.29,35.60,1.36,.29,1.74,.104,0],
+ // The small plume at the real landing fades before obscuring the
+ // neighboring black moss or turning the entire channel milky.
+ [-3.22,1.63,38.14,.53,.44,.85,.119,0],
  [-5.77,3.80,41.02,.65,.34,.84,.124,0],
  [-2.32,-1.25,64.61,1.92,.39,6.08,.027,1],
  [1.13,-2.91,76.40,3.31,.51,7.31,.025,1],
