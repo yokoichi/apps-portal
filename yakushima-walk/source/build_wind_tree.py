@@ -48,10 +48,11 @@ def spline(points,t):
 def tube(name,source,radii,sides,rows,kind,tone,grain=.15,spiral=.1):
     pts=tuple(map(Vector,source))
     phase=R.uniform(0,tau)
+    bark=name=="風向きに傾いた主幹"
     coords=[];indices=[];uvs=[]
     previous=None;arc=0
     for j in range(rows+1):
-        t=j/rows
+        t=(j/rows)**(1.32 if bark else 1.)
         O=spline(pts,t)
         T=(spline(pts,t+.006)-spline(pts,t-.006)).normalized()
         if previous is not None:arc+=(O-previous).length
@@ -66,6 +67,16 @@ def tube(name,source,radii,sides,rows,kind,tone,grain=.15,spiral=.1):
         for i in range(sides+1):
             a=(i%sides)*tau/sides+spiral*t
             rr=rad*(1.+grain*(.42*math.sin(a*5.0+.69*phase+t*3.13)+.56*math.cos(a*11+.63*t+phase)+.35*math.cos(a*17-t*8)))
+            if bark:
+                # Interrupt the weathered ribs longitudinally. Denser
+                # samples are placed where a standing walker can see them.
+                groove=a+.116*math.sin(t*14+a*2.3)+.049*math.sin(t*31-a*3.4)
+                strip=groove*2.228+.31*math.cos(a*1.13)+.045*math.sin(t*25+phase)
+                face=(strip-math.floor(strip))
+                bevel=pow(max(0,1.-abs(face-.57)*4.6),.57)
+                notch=pow(max(0,1.-abs(face-.18)*5.4),1.47)
+                age=(1.-t*.89)*(.55+.45*math.sin(t*9-a*2.4)**2)
+                rr*=1.+age*(.147*bevel-.127*notch)
             if kind in ('trunk','dry') and t>.035:
                 rr*=1+.045*noise_vector((O.x+math.cos(a),O.y+math.sin(a),.56*O.z),noise_basis='PERLIN_ORIGINAL').x
             coords.append(O+rr*(math.cos(a)*N+math.sin(a)*B))
@@ -85,7 +96,7 @@ def tube(name,source,radii,sides,rows,kind,tone,grain=.15,spiral=.1):
 # short dead leader is offset uphill, with a dark recessed tear below it.
 main=[(0.,0.,-.65),(.03,-.02,.52),(.06,-.19,1.55),(-.27,-.02,2.51),
       (-.72,.39,3.65),(-1.20,.58,4.67),(-1.48,.44,5.68),(-1.39,.24,6.85),(-1.61,.33,7.49)]
-tube('風向きに傾いた主幹',main,[.39,.354,.284,.245,.201,.145,.102,.061,.012],22,34,'trunk',.83,.22,.26)
+tube('風向きに傾いた主幹',main,[.39,.354,.284,.245,.201,.145,.102,.061,.012],34,22,'trunk',.83,.22,.26)
 leader=[(-.29,.02,2.73),(.22,.24,3.16),(.57,.39,3.82),(.65,.73,4.53),(.73,.53,5.13),(.86,.57,5.42),(.83,.63,5.51)]
 tube('片側に残った折れ幹',leader,[.206,.172,.151,.121,.099,.070,.028],13,18,'dry',.78,.23,.21)
 for i in range(4):
