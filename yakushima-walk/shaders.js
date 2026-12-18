@@ -1,3 +1,4 @@
+import {fordFinishGLSL} from './ford-finish.js?v=1'
 import {mossTreadGLSL} from './moss-tread.js?v=1'
 import {ravineGlazeGLSL} from './ravine-profile.js?v=20261218.3'
 import {forestVolumeGLSL,volumeUpsampleGLSL} from './forest-volume.js?v=20261218.3'
@@ -162,6 +163,7 @@ ${entryDeckRainGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}
+${fordFinishGLSL}
 float visibleSun(vec3 p,vec3 normal,float soft){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
   float weight=1.-smoothstep(.402,.495,max(abs(q.x-.5),abs(q.y-.5)));
@@ -1599,7 +1601,7 @@ void main(){
     }
   }
   if(dist<36.&&p.z>120.&&p.z<151.&&
-    (kind==0||kind==1||kind==18||kind==26||kind==30||kind==43||kind==52||kind==73||kind==76)){
+    (kind==0||kind==1||kind==8||kind==18||kind==26||kind==30||kind==43||kind==52||kind==73||kind==76)){
     // The capillary band follows the crossing's river cut, rather than
     // painting every rock beside the trail equally. Water geometry and
     // transparency are unchanged.
@@ -1617,6 +1619,16 @@ void main(){
     rough=mix(rough,.31,flood*.76*rockSkin);
     gloss=max(gloss,.27*flood*rockSkin);
     wetness=max(wetness,.83*flood*rockSkin);
+    if(dist<28.&&p.z>123.&&p.z<143.&&(kind==1||kind==8||kind==26||kind==76)){
+      float here=fordStoneWeight(p.z,dist)*(1.-.84*moss);
+      float chips,pores;
+      vec3 mineral=mineralFord(p,N,fine,tile,coarse,freeboard,chips,pores);
+      float ledge=smoothstep(.18,.91,N.y);
+      base=mix(base,mineral,here*(.62-.23*ledge));
+      base*=1.-chips*.136*here;
+      gloss*=1.-here*(.32+.22*pores)*(1.-chips*.5);
+      rough=mix(rough,.66+.17*pores,here*.27*(1.-chips));
+    }
   }
   // In drizzle the shaded south of a woody root reads as rich humus and
   // oxidized bark, not the saturated green of the exposed leaf above.
