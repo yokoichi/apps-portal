@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {path,floor,limit} from '../yakushima-walk/trail.js'
 import {groundY,Mesh,packLayers,SPAN} from '../yakushima-walk/world.js'
-import {mossSeep,seepActive,seepBed,seepDepth,carveSeep} from '../yakushima-walk/moss-seep.js'
+import {mossSeep,seepActive,seepBed,seepDepth,carveSeep,seepEddyStones,seepOpticsGLSL} from '../yakushima-walk/moss-seep.js'
 test('small rainwater bed stays outside the route, with a continuously descending centre and grounded shelves',()=>{
  let total=0,down=0
  for(let z=262;z<296;z+=.10){
@@ -46,4 +46,23 @@ test('two off-trail pools contain a bounded shallow bed without floating gravel'
  assert(gravel.every(n=>n>360))
  assert(seated.every(n=>n>280))
  assert(indices.length/3<14000,'bound the fully dressed stream triangle count')
+})
+
+
+test('each rill wake starts at a stone outside the route and fully seated in the water bed',()=>{
+  const stones=[]
+  const m=new Mesh(8721),rock=m.rock.bind(m)
+  m.rock=(p,rx,ry,rz,...args)=>{
+    if(seepEddyStones.some(e=>e.x===p[0]&&e.z===p[2]))stones.push({p,rx,ry})
+    return rock(p,rx,ry,rz,...args)
+  }
+  mossSeep(m,264,24,{path,groundY,random:s=>()=>((s=s*16807%2147483647)/2147483647)})
+  assert.equal(stones.length,seepEddyStones.length)
+  for(const {x,z,d,level,radius} of seepEddyStones){
+    const {p,ry}=stones.find(s=>s.p[2]===z)
+    assert.ok(d-radius>limit(z)+1.7)
+    assert.ok(p[1]-ry<groundY(x,z)-.16)
+    assert.ok(p[1]+ry>level+.065)
+    assert.ok(seepOpticsGLSL.includes(`vec2(${x.toFixed(6)},${z.toFixed(6)})`))
+  }
 })

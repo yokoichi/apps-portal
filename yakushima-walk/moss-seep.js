@@ -1,3 +1,4 @@
+import {path as trailCenter} from './trail.js?v=7'
 // An off-trail ribbon of rainwater, inspired by the small streams in
 // Shiratani photographs. It is not a named ford or another route.
 const {sin,cos,abs,min,max,hypot}=Math
@@ -21,6 +22,15 @@ export function seepBed(z){
     +.26*smooth(277.97,278.81,z)+.30*smooth(279.93,280.81,z)
   return {x,width,fade,level}
 }
+// a few tiny emerging stones split the current where the scene's
+// water sheet actually runs. Their downstream wakes share these coordinates.
+export const seepEddyStones=Object.freeze([
+  [268.78,-.35,.29],[270.22,.37,.22],
+  [276.38,-.46,.31],[278.06,.38,.26],
+].map(([z,across,radius])=>{
+  const {x,width,level}=seepBed(z),d=x+across*width
+  return Object.freeze({x:trailCenter(z)+d,z,d,radius,level})
+}))
 export function seepDepth(d,z){
   if(!seepActive(z))return 0
   const {x,width,fade}=seepBed(z)
@@ -115,6 +125,14 @@ export function mossSeep(m,base,span,{path,groundY,random}){
      }
    }
  }
+ for(const {x,z,radius,level} of seepEddyStones){
+   if(z<begin||z>=end)continue
+   const g=groundY(x,z),height=level-g+.114
+   // The pale crown breaks the sheet; physical rim and sides descend
+   // into the same submerged floor, not a separate floating pebble.
+   if(height>.08&&height<.86)
+     m.rock([x,g-.035,z],radius,height,radius*.80,26,.79,9,0,'outcrop')
+ }
  const small=random(893471+base*2153)
  for(const [mid,spread,skew] of [[268.9,1.53,-.17],[276.85,1.45,.26]]){
    if(mid<begin||mid>=end)continue
@@ -138,10 +156,28 @@ float rillPause(float terrainZ){
   float second=smoothstep(273.5,275.8,terrainZ)*(1.-smoothstep(277.95,280.22,terrainZ));
   return max(first,second);
 }
+float rillVee(vec2 here,vec2 centre,float radius,float salt){
+  vec2 q=here-centre;
+  // The negative-z current leaves oblique ripple arms on both sides.
+  float reach=-q.y;
+  if(reach<-.2||reach>1.34)return 0.;
+  float bank=abs(q.x-.15*reach);
+  float path=radius*.66+.38*max(0.,reach);
+  float pair=1.-smoothstep(.015,.113,abs(bank-path));
+  float trim=smoothstep(.022,.16,reach)*(1.-smoothstep(.61,1.30,reach));
+  vec2 trace=vec2(abs(q.x)*4.1,reach*2.97-time*.54+salt);
+  float riffle=smoothstep(.49,.793,n(trace)+.19*n(trace*2.87+.05));
+  return pair*trim*riffle;
+}
+float seepSplit(vec2 plane){
+  float ribbon=0.;
+  ${seepEddyStones.map(({x,z,radius},i)=>`ribbon=max(ribbon,rillVee(plane,vec2(${x.toFixed(6)},${z.toFixed(6)}),${radius.toFixed(3)},${(.15+.19*i).toFixed(3)}));`).join('\n')}
+  return ribbon;
+}
 float seepMovement(vec2 uv,float clear,float run){
   vec2 trace=vec2(uv.x*2.9+.17*sin(uv.y*2.3),uv.y*.88+time*.62);
   float flow=.58*n(trace)+.42*n(trace*vec2(2.12,1.12)+vec2(.052*time,.33*time));
   float lips=smoothstep(.50,.83,flow);
-  return (.005+.059*lips+.42*run*lips)*clear*(1.-smoothstep(.48,.94,abs(uv.x)));
+  return (.005+.042*lips+.34*run*lips)*clear*(1.-smoothstep(.48,.94,abs(uv.x)));
 }
 `

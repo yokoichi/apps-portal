@@ -270,7 +270,11 @@ void main(){
     +shortFoam*(cascade?.065:.018+.028*movingBank);
   float inherit=cascade?.33*drop:0.;
   float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
-  if(seep)foam=foam*.17+seepMovement(uv,clear,smoothstep(.028,.113,1.-normal0.y));
+  if(seep){
+    float arm=seepSplit(world.xz);
+    float ledge=smoothstep(.032,.21,1.-normal0.y);
+    foam=foam*.09+seepMovement(uv,clear,ledge)+arm*clear*(.18+.22*ledge);
+  }
   if(!cascade&&edgeCurl>.015){
     float shape=.63*shortFoam+.37*sweep;
     float broken=smoothstep(.48,.83,shape)*smoothstep(.23,.76,surge);
