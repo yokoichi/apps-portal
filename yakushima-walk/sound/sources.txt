@@ -1,20 +1,27 @@
 白谷雲水峡 3D FIELD WALK — 環境音の出典
 
-水音と鳥の声は以下のCC0録音の抜粋を編集・合成し、散策のために配置しました。屋久島で録音した音ではありません。
+■ 小鳥の声（標準）
+屋久島で録音されたヤマガラとメジロのさえずりを使用しています。白谷雲水峡内の録音とは限りません。
+出典：濱尾章二. 2025. 鳥類音声データベース. 国立科学博物館.
+https://www.kahaku.go.jp/research/db/zoology/birdsong/ (参照 2026-12-18).
+https://www.kahaku.go.jp/research/db/zoology/birdsong/data_usage.html
+ライセンス：クリエイティブ・コモンズ 表示 4.0 国際（CC BY 4.0）
+https://creativecommons.org/licenses/by/4.0/
+使用した録音：VT_YAK32、VT_YAK12、VT_YAK18（ヤマガラ）、Zj_YAK01、Zj_YAK33、Zj_YAK25（メジロ）。
+前後の余白を調整し、帯域と音量を整えて圧縮しました。さえずり内部の順序・間・音程は変更していません。
+聞こえる場所・方向は作品内での演出です。原資料を提供する博物館が本作品を制作・推奨したものではありません。
 
+■ 基材・予備音（CC0 1.0）
+以下は白谷雲水峡の現地録音ではありません。
 • 水音: pepasystem, “Small Brook Flowing Around Rocks”
   https://freesound.org/people/pepasystem/sounds/819768/
-• 鳥の声: florianreichelt, “singing birds in the forest”
+• 鳥の予備音: florianreichelt, “singing birds in the forest”
   https://freesound.org/people/florianreichelt/sounds/440604/
-• 鳥の声: warukunai, “Japanese bush warbler (uguisu) in a city ambiance”
+• 鳥の予備音: warukunai, “Japanese bush warbler (uguisu) in a city ambiance”
   https://freesound.org/people/warukunai/sounds/524526/
-
-素材のライセンス: Creative Commons CC0 1.0
 https://creativecommons.org/publicdomain/zero/1.0/
 
-鳥のさえずりは上記の録音から一続きのフレーズを6つ選び、元の音程と間を残したまま、周囲の雑音と前後の音量だけを整えています。
-
-風と予備の足音はこの作品のために合成しています。
+素材が読み込めないときは、合成した弱い風と短い足音で代替します。
 
 最初は沢音の軽量版から再生し、ほかの音はその後に読み込みます。
 ブラウザで再生するときは圧縮音源の端を外し、短く重ねて切り返しを滑らかにします。

@@ -4,8 +4,8 @@ import {WATER_SEED} from './sound-seed.js?v=20261219.1'
 import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,upcomingWater,upcomingWind,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
 import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
-// Unbroken phrases from the two credited CC0 recordings. Never repitched
-// and never retriggered across their own tail.
+// The local CC BY bank and CC0 fallback share protected slot boundaries.
+// Both contain whole, unpitched phrases with quiet edges.
 const CALLS=[
   [.20000,2.70000], [3.16499,3.19000], [6.61998,3.55000], [10.43497,3.14000],
   [13.83995,1.70000], [15.80494,1.70000]
@@ -52,12 +52,15 @@ export function soundscape(onInterrupted,volume=100) {
   const windJobs=new Map(),windBuffers=new Map(),windArrived=new Map()
   const closeBuffers=new Map(),closeJobs=new Map(),failedClose=new Set()
   const retryAt=new Map(),retries=new Set()
+  function recoverable(error) {
+    const status=error?.status
+    return error instanceof TypeError||error?.name==='TimeoutError'||
+      error?.name==='AbortError'||status===429||status>=500
+  }
   function allowRetry(key,error) {
     // One opportunistic retry on a transient connection, not a new
     // request every audio tick or an endless retry for a missing asset.
-    const status=error?.status
-    if(!retries.has(key)&&(error instanceof TypeError||error?.name==='TimeoutError'||
-      error?.name==='AbortError'||status===429||status>=500))retryAt.set(key,ctx.currentTime+5.8)
+    if(!retries.has(key)&&recoverable(error))retryAt.set(key,ctx.currentTime+5.8)
   }
   function takeRetry(key,t) {
     const after=retryAt.get(key)
@@ -147,10 +150,20 @@ export function soundscape(onInterrupted,volume=100) {
     }).catch(()=>{stepJob=null})
   }
   function prepareBirds(){
-    if(!birdJob)birdJob=read('birds-phrases','','low',11000).then(buffer=>{
+    function complete(buffer) {
       if(buffer.duration<CALL_END-.004)throw Error('Incomplete bird recording')
-      birdBank=buffer
-    }).catch(error=>{allowRetry('birds',error);return false})
+      return buffer
+    }
+    if(!birdJob)birdJob=read('birds-yakushima','1','low',11000).then(complete)
+      .catch(error=>{
+        // Retry one interrupted transfer when still in bird habitat.
+        // The older compatible recording can also cover a missing or
+        // unsupported primary file, without truncating a phrase.
+        if(recoverable(error)&&!retries.has('birds'))throw error
+        return read('birds-phrases','','low',9400).then(complete)
+      })
+      .then(buffer=>{birdBank=buffer})
+      .catch(error=>{allowRetry('birds',error);return false})
   }
   function fieldLayer(resolve){
     const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
