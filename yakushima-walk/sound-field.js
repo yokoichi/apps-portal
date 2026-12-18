@@ -1,6 +1,7 @@
 // Listener-space placements. Coordinates describe this compressed scene,
 // not a measured recording of the real trail. No artwork is needed at boot.
 import {band,clamp,heading,mix,path,smooth} from './trail.js?v=7'
+import {seepBed} from './moss-seep.js?v=20261219.1'
 const BASE={brook:.54,fall:.63,ford:.73,seep:.24}
 export const WATER_SECTIONS=Object.freeze({
   fall:Object.freeze([.24,18.70]),
@@ -32,12 +33,18 @@ export function soundField(z,yaw,offset=0){
   const creekX=mix(-4.75,5.9,smooth(48,94,z))+.75*sin(z*.17-1)-offset*.07
   const nearBank=clamp(1-.064*(hypot(creekX-offset,1)-4.75),.73,1.20)
   const sheltered=1-.22*bridge-.21*fallReach
-  const seepNear=clamp((4.5/hypot(4.2-offset,(z-271)*.22,1.3))**.76,.69,1.19)
+  // The two visually shallow basins have quiet faces and a brighter
+  // lip. Follow the rendered channel, with a continuous blend as the
+  // walker leaves the lower spill and approaches the upper one.
+  const upper=smooth(271.5,277.4,z)
+  const rippleZ=mix(270.53,278.39,upper),rippleX=seepBed(rippleZ).x
+  const seepNear=clamp((4.44/hypot(rippleX-offset,(z-rippleZ)*.28,1.36))**.72,.65,1.21)
+  const crest=Math.max(0,1-Math.abs(z-rippleZ)/2.95)
   return {
     brook:channel(z,absolute,offset,z+2.4,creekX,BASE.brook*brookReach*nearBank*sheltered,3760,980),
     fall:channel(z,absolute,offset,37.4,-7.1,BASE.fall*fallReach*(1-.084*offset),2550,720),
     ford:channel(z,absolute,offset,134.1,-1.15,BASE.ford*fordReach*(1-.055*offset),4920,1250),
-    seep:channel(z,absolute,offset,271.35,4.20,BASE.seep*seepReach*seepNear,5550,1650,.66),
+    seep:channel(z,absolute,offset,rippleZ,rippleX,BASE.seep*seepReach*seepNear*(.82+.22*crest),5080+510*crest,1430,.66),
     canopy:{gain:.146*forest,hz:1940,pan:.105*sin(.33+z*.02-absolute)},
     ridge:{gain:.178*exposed,hz:1620,pan:.143*sin(.77-absolute)},
     forest,exposed,wind:mix(.019,.059,exposed)

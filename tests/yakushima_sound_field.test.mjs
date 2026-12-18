@@ -121,3 +121,13 @@ test('foley contacts coincide with the bottom of the camera gait, including afte
  assert(seen.length===7)
  assert(seen.every((t,i)=>!i||Math.abs(t-seen[i-1]-Math.PI)<.12))
 })
+
+test('the two visible pool lips each lift the low nearby water sound a little',()=>{
+ const spill=z=>soundField(z,0).seep
+ assert(spill(270.53).gain>spill(264.5).gain)
+ assert(spill(278.39).gain>spill(282).gain)
+ assert(spill(270.53).hz>spill(264.5).hz)
+ assert(spill(278.39).hz>spill(282).hz)
+ assert(spill(270.53).pan>0&&spill(278.39).pan>0)
+ assert(spill(278.39).gain<.33)
+})
