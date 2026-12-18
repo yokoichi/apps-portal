@@ -1,3 +1,4 @@
+import {mossFibrils} from './moss-fibrils.js'
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
 import {dressFordBank} from './ford-bedrock.js?v=1'
@@ -225,33 +226,13 @@ export class Mesh {
         const [at,n]=etched[i]
         if(kind===STEP&&abs(at[0]-path(at[2]))<.61)continue
         const size=(.034+R()*.105)*rim*(kind===STEP?.62:1)
-        this.tuft(shift(at,n[0]*.005,n[1]*.005,n[2]*.005),n,size,shade*.88,Math.floor(R()*12342117))
+        this.tuft(shift(at,n[0]*.005,n[1]*.005,n[2]*.005),n,size,shade*.88,Math.floor(R()*12342117),kind===ROCK||kind===WET_STONE||kind===STEP||kind===GRANITE)
       }
     }
     return y
   }
-  // The fibres hug the actual vertices of a boulder, not a guessed ground height.
-  tuft(p,n,scale,shade,seed){
-    const R=random(seed),B=cross(n,abs(n[1])>.9?across:up),A=cross(B,n)
-    const size=scale*(.47+.62*R())
-    const xyz=(x,y,z)=>[0,1,2].map(i=>p[i]+x*A[i]+y*B[i]+z*n[i])
-    const c=xyz(0,0,size*.25),turn=TAU*R()
-    for(let j=0;j<5;j++){
-      const a=TAU*j/5+turn+R()*.17,b=a+1.25
-      const w=size*(.51+.58*R())
-      const l=xyz(cos(a)*w,sin(a)*w,-size*.11),r=xyz(cos(b)*w,sin(b)*w,-size*.09)
-      const top=xyz(cos(a+.61)*w*.62,sin(a+.61)*w*.72,size*(.19+.29*R()))
-      const s=shade*(.73+.44*R())
-      this.rect(c,l,top,r,FIBRE,s)
-      if(j<4){
-        const v=w*(.33+.51*R()),x=cos(a)*v,y=sin(a)*v
-        const f=size*(.037+.077*R())
-        const root=xyz(x,y,size*.15),right=xyz(x+sin(a)*f,y-cos(a)*f,size*.12)
-        const tip=xyz(x+cos(a+.11)*f*2.,y+sin(a+.11)*f*2.,size*(.47+R()*.44))
-        const bow=xyz(x-cos(a)*f*.6,y-sin(a)*f*.6,size*.32)
-        this.rect(root,right,tip,bow,FIBRE,s*1.12)
-      }
-    }
+  tuft(p,n,scale,shade,seed,stony=false){
+    mossFibrils(this,p,n,scale,shade,random(seed),stony)
   }
   // Curved leaf cards. Alpha masks are hand drawn at startup in renderer.js.
   spray(p,angle,length,width,rise,kind,shade,bend=0) {

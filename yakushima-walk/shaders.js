@@ -460,7 +460,7 @@ void main(){
   }
   bool underside=dot(N,dir)>0.;
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
-  bool leaf=cutout||kind==19||kind==28||kind==49||kind==50||kind==54||kind==58;
+  bool leaf=cutout||kind==19||kind==49||kind==50||kind==54||kind==58;
   float leafCoverage=1.;
   if(cutout){
     float mask=leafMask(uv,kind);
@@ -775,7 +775,15 @@ void main(){
     base*=.93+.14*fine.g;
     if(N.y<.28)base*=.72+.2*tile.r;
     gloss=.038+.065*tiny;
-    if(kind==28)base*=mix(.54,1.07,uv.y)*(1.0-.16*smoothstep(.55,.91,fine.g));
+    if(kind==28){
+      // Fibres lie on a larger colony, not opaque silhouettes of fern
+      // leaves. Their olive tips subtly match the moss body behind them.
+      float edge=smoothstep(.19,.96,uv.y);
+      float small=smoothstep(.32,.79,.59*fine.g+.41*tile.b);
+      vec3 felt=mix(vec3(.109,.202,.087),vec3(.385,.464,.192),small);
+      base=mix(base,felt,.51+.21*edge)*(1.01+.12*edge);
+      gloss=.031+.048*edge;rough=.82;wetness=.31;
+    }
     if(kind==43)base*=mix(vec3(.79,.92,.67),vec3(.99,1.07,.96),smoothstep(.26,.81,uv.x));
     if(kind==69){
       base=mix(vec3(.074,.141,.066),vec3(.276,.379,.124),tiny)*
@@ -1335,7 +1343,8 @@ void main(){
     float tint=smoothstep(.15,.75,micro.b);
     vec3 tip=mix(vec3(.59,.715,.55),vec3(1.33,1.21,.956),tint);
     tip=mix(tip,mix(vec3(.60,.75,.68),vec3(1.17,1.22,1.05),tint),rockGrove);
-    vec2 flex=(micro.rg-.5)*1.15*rim;
+    float grainBend=kind==28?.42:1.15;
+    vec2 flex=(micro.rg-.5)*grainBend*rim;
     vec3 slope=tangent==0?vec3(0.,flex.y,flex.x):
       tangent==1?vec3(flex.x,0.,flex.y):vec3(flex.x,flex.y,0.);
     if(bakedMoss>.04&&dist<12.&&max(blend.x,max(blend.y,blend.z))<.94){
@@ -1347,7 +1356,7 @@ void main(){
       vec2 dxB=secondary==0?dpdx.zy:secondary==1?dpdx.xz:dpdx.xy;
       vec2 dyB=secondary==0?dpdy.zy:secondary==1?dpdy.xz:dpdy.xy;
       vec4 second=textureGrad(mossMicro,uvB*scale+vec2(.19,.37),dxB*scale,dyB*scale);
-      vec2 b=(second.rg-.5)*1.15*rim;
+      vec2 b=(second.rg-.5)*grainBend*rim;
       vec3 normalB=secondary==0?vec3(0.,b.y,b.x):secondary==1?vec3(b.x,0.,b.y):vec3(b.x,b.y,0.);
       float wB=(secondary==0?w.x:secondary==1?w.y:w.z)/max(.01,w.x+w.y+w.z);
       slope=mix(slope,normalB,wB*bakedMoss);
@@ -1356,7 +1365,7 @@ void main(){
     float fineGreen=smoothstep(.32,.66,micro.b);
     vec3 leafDark=vec3(.64,.79,.64),leafVeil=vec3(1.27,1.18,.91);
     tip=mix(tip,mix(leafDark,leafVeil,fineGreen),bakedMoss*.69);
-    base*=mix(vec3(1.),tip,.90*rim);
+    base*=mix(vec3(1.),tip,(kind==28?.46:.90)*rim);
     N=normalize(N+(slope-N*dot(slope,N)));
     dew=mix(micro.a,max(0.,micro.a-.168)*1.36,bakedMoss)*rim;
   }
