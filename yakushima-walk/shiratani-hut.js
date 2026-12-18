@@ -1,6 +1,6 @@
 // A weathered shelter in the woods. The official photograph is a
 // visual reference, not a texture. This is exterior-only artwork.
-const WOOD=3,ROOF=11,IRON=22,CONCRETE=60,PLASTER=61,GLASS=62,SIGN=63,SOFFIT=78
+const WOOD=3,ROOF=11,IRON=22,CONCRETE=60,PLASTER=61,GLASS=62,SIGN=63,SOFFIT=78,ALUMINUM=81
 const width=5.6,depth=4.32,s=.5224,c=.8527
 export function hutGeometry(m,{path,floor,groundY}){
   const z=222.75,x=path(z)+6.20,base=floor(z)-.055
@@ -47,9 +47,19 @@ export function hutGeometry(m,{path,floor,groundY}){
   box(-1.30,1.13,front-.092,.034,.17,.039,IRON,.93)
   // A rain-worn two-pane window and a narrower second pane.
   for(const [u,w,h,y] of [[1.07,2.35,1.04,1.49]]){
-    box(u,y,front+.105,w-.046,h-.051,.039,GLASS,.64)
+    // Both dark wired panes are behind the outer seal. The different
+    // seats are in the original window recess, not an extension.
+    box(u-w*.245,y,front+.106,w*.472,h-.051,.033,GLASS,.55)
+    box(u+w*.245,y,front+.080,w*.472,h-.051,.033,GLASS,.62)
     for(const t of [-.5,0,.5])box(u+t*w,y,front-.008,.041,h+.087,.16,IRON,.84)
     for(const t of [-.5,.5])box(u,y+t*h,front-.014,w+.047,.038,.181,IRON,.89)
+    for(const t of [-.5,0,.5]){
+      const rail=u+t*w
+      box(rail,y,front-.094,t===0?.029:.037,h+.053,.015,ALUMINUM,.86)
+      if(t)box(rail-(t<0?-.021:.021),y,front-.086,.009,h+.035,.014,ALUMINUM,.70)
+    }
+    for(const t of [-.5,.5])
+      box(u,y+t*h,front-.097,w+.022,.029,.012,ALUMINUM,t>0?.78:.94)
     box(u,y-h*.54,front-.042,w+.155,.070,.27,CONCRETE,.96)
   }
   // Low concrete roof slab, dark trim, rainwater drip line and the

@@ -526,7 +526,7 @@ void main(){
   float breakup=.53*tile.r+.29*fine.r+.18*fine.g;
   float facing=max(.0,dot(dir,sun));
   float gloss=.0;
-  vec3 base;
+  vec3 base,windowReflection=vec3(0.);
   float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=leafCoverage,graniteSeam=1.;
   float bladeRib=0.,bladeWet=0.,bladeAge=0.,leafDew=0.,seamShade=1.,leafTransmission=.52;
   float channel=kind==0?clamp(uv.y,0.,1.):kind==30?1.:0.;
@@ -1127,19 +1127,31 @@ void main(){
     base=mix(finish,exposed,lost)*(1.-.21*lip);
     rough=.80+.15*lost;wetness=.17+.21*lost;gloss=.043;
   } else if(kind==61){
-    // Flat-moist masonry with wide runs under the roof and fine white
-    // calcium marks, rather than wood grain pasted onto a wall.
-    vec2 at=vec2(p.x*.59+p.z*.44,p.y);
-    float streak=smoothstep(.48,.75,n(at*vec2(3.8,.29)+vec2(.026*fine.g,.15)));
-    float pale=smoothstep(.34,.72,.53*fine.r+.47*tile.g);
-    float damp=(1.-smoothstep(15.91,17.43,p.y))*(.47+.53*streak);
-    base=mix(vec3(.606,.577,.484),vec3(.744,.703,.596),pale);
-    float runMix=.58*n(at*vec2(8.6,.303)+.11)+.42*n(at*vec2(1.37,.58)+.27);
-    float trails=smoothstep(.45,.74,runMix)*(1.-smoothstep(16.68,18.36,p.y));
-    base*=1.-.24*damp-.10*streak-.18*trails;
-    base=mix(base,vec3(.54,.49,.37),.17*trails);
-    base=mix(base,vec3(.257,.329,.195),smoothstep(.68,.90,tile.r+.16*damp)*.17);
-    wetness=damp*.39;rough=.86;gloss=.037;
+    // Limewashed cement: rain runs under the eaves, beads at the sill
+    // and then fans out on the lower splash skirt. Work in house space,
+    // so thin runs align instead of jumping at each wall panel.
+    vec2 q=p.xz-vec2(12.26036,222.75);
+    vec2 horizontal=vec2(dot(q,vec2(.5224,-.8527)),dot(q,vec2(.8527,.5224)));
+    float h=p.y-15.945;
+    float front=1.-smoothstep(.073,.186,abs(horizontal.y+2.165));
+    float along=mix(horizontal.y,horizontal.x,smoothstep(.19,.82,abs(dot(N.xz,vec2(.8527,.5224)))));
+    float longGrain=n(vec2(along*.57+.22,h*.70+1.80));
+    float run=n(vec2(along*10.1+.049*(fine.g-.5),h*.41+.19));
+    float thin=n(vec2(along*25.7,h*.29+longGrain*.50));
+    float wash=smoothstep(.46,.77,.40*run+.60*longGrain);
+    float splash=(1.-smoothstep(.28,.78+.088*sin(along*3.71),h))*(.50+.50*wash);
+    float algae=smoothstep(.31,.68,.41*tile.g+.47*wash+.12*thin)*splash;
+    float roof=smoothstep(2.24,2.63,h)*smoothstep(.32,.70,.55*longGrain+.45*run);
+    float sill=min(abs(horizontal.x+.105),abs(horizontal.x-2.245));
+    float drips=(1.-smoothstep(.022,.21+.061*longGrain,sill+.028*(thin-.5)))
+      *front*smoothstep(.30,.75,h)*(1.-smoothstep(.927,1.007,h));
+    float mortar=smoothstep(.26,.77,.59*fine.r+.41*tile.g);
+    base=mix(vec3(.647,.621,.554),vec3(.772,.739,.650),mortar);
+    base*=1.-.14*wash-.245*splash-.24*roof;
+    base=mix(base,vec3(.271,.306,.164),.57*algae);
+    base=mix(base,vec3(.459,.359,.269),.55*drips);
+    base+=vec3(.078,.071,.051)*smoothstep(.65,.83,thin)*wash*(1.-splash)*.42;
+    wetness=.17+.39*splash+.20*drips;rough=.86;gloss=.039;
   } else if(kind==72){
     vec2 cut=vec2(p.x*.76+p.z*.49,p.z*.84-p.x*.41);
     float grainBand=n(cut*vec2(1.61,.46)+p.y*.59);
@@ -1155,20 +1167,40 @@ void main(){
     layer=0.;scale=.71;scan=.49;
   } else if(kind==62){
     float facingGlass=clamp(abs(dot(dir,N)),0.,1.);
-    float drip=smoothstep(.48,.79,n(vec2(uv.x*11.27,uv.y*1.11+.063*tile.g)));
-    float haze=smoothstep(.32,.82,.53*tile.r+.33*fine.r+.14*coarse);
-    float veil=haze*.62+.38*drip;
+    vec2 w=vec2(dot(p.xz-vec2(12.26036,222.75),vec2(.5224,-.8527)),p.y-15.945);
+    float drip=smoothstep(.50,.79,n(w*vec2(18.1,.83)+vec2(.032*tile.g,.15)));
+    float haze=smoothstep(.31,.78,.46*tile.r+.37*fine.r+.17*coarse);
+    float veil=haze*.63+.37*drip;
     vec3 R=reflect(dir,N);
-    vec3 transmitted=mix(vec3(.021,.026,.018),vec3(.097,.130,.113),.34*veil+.38*lightness);
-    vec3 capture=probe(R,1.96+veil*2.4);
-    vec3 reflected=capture/(.97+.66*capture);
-    // The window stays dark head-on. At angles the blue-grey sky and
-    // surrounding leaves are just visible through patches of dirty glass.
-    float glancing=.072+.63*pow(1.-facingGlass,4.);
-    vec3 darkGlass=transmitted*(1.-.39*drip);
-    base=mix(darkGlass,mix(darkGlass,reflected,probeMix),glancing);
-    base+=vec3(.022,.031,.022)*veil;
-    gloss=.31+.16*glancing;wetness=.18+.15*drip;rough=.32+.27*veil;
+    vec3 transmitted=mix(vec3(.022,.030,.021),vec3(.089,.115,.093),.36*veil+.28*lightness);
+    vec3 capture=probe(R,1.62+veil*2.3);
+    vec3 reflected=capture/(.98+.81*capture);
+    // Dark wired glazing, not an open rectangle. Only very low-contrast
+    // foliage and sky appear in the glass. The crossed embedded wire
+    // fades when it is too small to reproduce, rather than shimmering.
+    float glancing=.084+.52*pow(1.-facingGlass,4.1);
+    vec3 darkGlass=transmitted*(1.-.32*drip);
+    vec3 forest=mix(vec3(.108,.143,.131)*(.61+.39*max(R.y,0.)),reflected,probeMix*.64);
+    base=mix(darkGlass,forest,glancing);
+    float down=(.32+.68*smoothstep(.05,.46,R.y));
+    float leafLine=n(R.xz*7.2+vec2(.06,.54));
+    float crown=.45+.55*smoothstep(.35,.65,leafLine+.24*R.y);
+    windowReflection=forest*forest*down*crown*(.045+.27*glancing)*(1.-.37*veil);
+    windowReflection+=vec3(.010,.015,.012)*smoothstep(.15,.62,R.y)*(.31+.69*crown)*glancing;
+    vec2 lattice=vec2(w.x+w.y,w.x-w.y)*24.61;
+    vec2 cell=abs(fract(lattice)-.5),px=fwidth(lattice);
+    vec2 wires=(vec2(1.)-smoothstep(vec2(.036),vec2(.036)+min(vec2(.34),px*.54),cell))
+      *(vec2(1.)-smoothstep(vec2(.19),vec2(.53),px));
+    base+=mix(vec3(.018,.024,.022),vec3(.057,.065,.061),veil)*.58*max(wires.x,wires.y);
+    gloss=.31+.17*glancing;wetness=.19+.16*drip;rough=.34+.24*veil;
+  } else if(kind==81){
+    // Slim, oxidized aluminum glazing bead. It sits proud of the
+    // dark rubber stops, keeping the pane readable from the trail.
+    float abrasion=smoothstep(.31,.74,.62*tile.g+.38*fine.r);
+    float oxide=smoothstep(.47,.82,.51*coarse+.49*n(vec2(p.z*2.5,p.y*.84)));
+    vec3 metal=mix(vec3(.374,.399,.367),vec3(.651,.704,.667),abrasion);
+    base=mix(metal,vec3(.332,.346,.296),oxide*.55);
+    gloss=.47;wetness=.10+.27*oxide;rough=.34+.25*oxide;
   } else if(kind==63||kind==65||kind==67||kind==68){
     float slot=kind==63?2.:kind==65?3.:kind==67?4.:5.;
     float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(slot+1.-uv.y)/6.)).a;
@@ -1599,7 +1631,7 @@ void main(){
   float windows=max(exp(-dot(nearWindow,nearWindow)),.76*exp(-dot(farWindow,farWindow)));
   float falling=smoothstep(22.,31.,p.y)*(1.-smoothstep(35.,43.,p.y));
   vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
-  if(kind==61||kind==78)fill+=vec3(.17,.162,.115)*(.63+.37*top);
+  if(kind==61||kind==78||kind==81)fill+=vec3(.17,.162,.115)*(.63+.37*top);
   // Side-facing old wood gets a neutral reflected tone rather than
   // borrowing the saturated green coat of ground moss or young needles.
   bool timberWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71||kind==79;
@@ -1611,7 +1643,7 @@ void main(){
     base=mix(base,reflectedWood,graphite*side*(.18+.25*rockGrove)*(1.-smoothstep(17.,29.,dist)));
   }
   float gradeLight=kind==24&&lightness>1.10?.99:lightness;
-  vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*gradeLight*gradeLight;
+  vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*gradeLight*gradeLight+windowReflection;
   bool porous=kind==18||kind==28||kind==43||kind==45||kind==69;
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);

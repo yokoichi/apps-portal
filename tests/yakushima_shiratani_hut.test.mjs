@@ -50,3 +50,22 @@ test('porous entry screen has real openings, and both eaves carry separate soffi
  assert.ok(hit(.608,-2.772),'solid crossmember is present')
  assert.ok(!hit(.697,-2.772),'light travels through the adjacent opening')
 })
+
+test('silver glazing rebates and two dark panes fit the existing exterior opening',()=>{
+ const m=new Mesh(43);hutGeometry(m,{path,floor,groundY})
+ const {vertices:v}=m.pack()
+ const z0=222.75,x0=path(z0)+6.20,h0=floor(z0)-.055
+ const panels=new Set()
+ let seen=0
+ for(let i=0;i<v.length;i+=STRIDE){
+   const [x,y,z,nx,ny,nz,kind,grade]=v.subarray(i,i+STRIDE)
+   const u=.5224*(x-x0)-.8527*(z-z0),along=.8527*(x-x0)+.5224*(z-z0)
+   if(kind===62&&nx*.8527+nz*.5224<-.99&&u>-.15&&y>h0+.94&&y<h0+2.04)panels.add(Math.round(100*grade))
+   if(kind!==81)continue
+   assert.ok(u>-.158&&u<2.30&&along< -2.204&&along> -2.267)
+   assert.ok(y>h0+.927&&y<h0+2.066)
+   seen++
+ }
+ assert.deepEqual([...panels].sort(),[55,62])
+ assert.ok(seen>=120)
+})
