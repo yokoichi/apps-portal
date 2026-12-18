@@ -1,11 +1,15 @@
+import {hiryuBanks,mergeBanks} from './hiryu-banks.js?v=1'
+import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=1'
+import {addDuff} from './forest-duff.js?v=1'
+import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=2'
 import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=1'
 import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=3'
 import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=2'
-import {canopyTile,canopyVisible} from './forest-sides.js?v=5'
+import {canopyTile,canopyVisible} from './forest-sides.js?v=7'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=18'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=19'
-import {loadMaterials} from './materials.js?v=6'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=19'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=24'
+import {loadMaterials,surfaceDetailNear} from './materials.js?v=7'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
 import {floraNear,loadFlora,packFloraTile,FLORA_SPAN,bedding} from './flora-fit.js?v=1'
@@ -179,7 +183,7 @@ export function createRenderer(canvas) {
   const phone=matchMedia('(pointer: coarse)').matches||innerWidth<700
   const edge=phone?1024:2048
   const maxArea=phone?960000:1980000
-  let developed=Infinity,lit=Infinity
+  let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null
   const loaded=loadMaterials(gl,phone)
   const surfaces=loaded.surfaces.then(ok=>{
     if(ok)developed=performance.now()
@@ -341,6 +345,32 @@ export function createRenderer(canvas) {
   let mountains=null,anchor=null,scale=1,lowest=null
   let summitTask=null,summitData=null,summitIsTerrain=false,canopyTexture=null
   let summitCrownData=null,summitTrees=null
+  let scanTexture=null,scanTask=null,scanAt=Infinity
+  function valleyReady(){
+    if(!scanTask)scanTask=new Promise(resolve=>{
+      const img=new Image()
+      img.onerror=()=>resolve(false)
+      img.onload=()=>{
+        if(img.naturalWidth!==LAND_SIZE||img.naturalHeight!==LAND_SIZE||gl.isContextLost())return resolve(false)
+        let tex=null
+        try{
+          // Unit 10 is the water depth in the separate optics program,
+          // rebound below. A view at the summit needs no extra sampler slot.
+          tex=texture(10)
+          gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+          gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+          gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+          gl.generateMipmap(T)
+          if(gl.getError()!==gl.NO_ERROR)throw Error('Summit color upload failed')
+          scanTexture=tex;scanAt=performance.now();resolve(true)
+        }catch{if(tex)gl.deleteTexture(tex);resolve(false)}
+      }
+      img.src=new URL('./terrain/valley-land-scan.webp?v=2',import.meta.url)
+    })
+    return scanTask
+  }
   const putCanopy=pixels=>{
     const mode=gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL)
     const last=canopyTexture
@@ -540,7 +570,8 @@ export function createRenderer(canvas) {
   }
   const understory=plantLayer(understorySites,understoryNear,loadUnderstory,placeUnderstory,8)
   const midstory=plantLayer(midstorySites,midstoryNear,loadMidstory,placeMidstory,11)
-  const plantLayers=[understory,midstory]
+  const living=plantLayer(livingSites,livingNear,loadLivingWood,placeLivingWood,12)
+  const plantLayers=[understory,midstory,living]
   function prepare(z,low){
     prepareDeadwood(z)
     for(const layer of plantLayers)layer.prepare(z)
@@ -556,11 +587,12 @@ export function createRenderer(canvas) {
       dispose(mesh);cache.delete(i)
     }
     for(const [i,tiles] of forest)if(!cache.has(i)||Math.abs(i-center)>2){
-      for(const {mesh} of tiles)dispose(mesh)
+      for(const {mesh,shadow} of tiles){dispose(mesh);if(shadow)dispose(shadow)}
       forest.delete(i)
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)if(!cache.has(i)){
-      const shapes=chunk(i,floraPack)
+      const original=chunk(i,floraPack)
+      const shapes=i===1?mergeBanks(original,hiryuBanks()):original
       cache.set(i,{...upload(shapes),stems:shapes.stems})
     }
     // Build the supplemental strips only once per stop/section, not on a
@@ -570,7 +602,8 @@ export function createRenderer(canvas) {
       const sides=[]
       for(const side of [-1,1]){
         const tile=canopyTile(i,side,stems)
-        if(tile)sides.push({bounds:tile.bounds,mesh:upload(tile)})
+        if(tile)sides.push({bounds:tile.bounds,mesh:upload(tile),
+          shadow:tile.shadow.indices.length?upload(tile.shadow):null})
       }
       forest.set(i,sides)
     }
@@ -599,7 +632,7 @@ export function createRenderer(canvas) {
       dispose(mesh);detail.delete(i)
     }
     for(const i of tiles)if(!detail.has(i)){
-      const shapes=closeDetail(i,low,floraPack)
+      const shapes=addDuff(closeDetail(i,low,floraPack),i,low)
       detail.set(i,shapes.indices.length?upload(shapes):null)
     }
   }
@@ -633,6 +666,8 @@ export function createRenderer(canvas) {
     use(depth,time)
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.1,2)
     for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paint(mesh)
+    for(const [i,tiles] of forest)if(Math.abs(i*SPAN+SPAN/2-local)<32)
+      for(const {shadow} of tiles)if(shadow)paint(shadow)
     for(const [i,mesh] of detail)if(mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17))paint(mesh)
     if(hero&&Math.abs(HERO_Z-local)<31)paint(hero)
     for(const layer of plantLayers)for(const [tile,mesh] of layer.tiles)
@@ -642,8 +677,17 @@ export function createRenderer(canvas) {
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
+  function detailsReady(){
+    if(!detailJob)detailJob=loaded.details().then(ok=>{
+      if(ok)surfaceDetailed=performance.now()
+      return ok
+    })
+    return detailJob
+  }
   function draw(view,time) {
     const {z,offset,step,yaw,pitch}=view
+    if(surfaceDetailNear(z))detailsReady()
+    if(valleyLandNear(z))valleyReady()
     const low=phone||scale<.735
     prepare(z,low)
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight)
@@ -674,10 +718,14 @@ export function createRenderer(canvas) {
     gl.bindVertexArray(null)
     viewUniforms(terrain)
     gl.uniform3fv(terrain.u.eye,eye)
+    gl.uniform1i(terrain.u.valleyLand,10)
+    gl.uniform1f(terrain.u.valleyMix,summitIsTerrain&&scanTexture?smooth(0,620,performance.now()-scanAt):0)
+    if(scanTexture){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(T,scanTexture)}
     gl.uniform1f(terrain.u.shadowStep,1/edge);gl.uniform1f(terrain.u.garden,moss)
     gl.uniform2f(terrain.u.detailFade,low?7:11,low?10:20)
     gl.uniform1f(terrain.u.materialMix,smooth(0,410,performance.now()-developed))
     gl.uniform1f(terrain.u.fineTier,low?0:1)
+    gl.uniform1f(terrain.u.surfaceDetail,smooth(0,510,performance.now()-surfaceDetailed))
     gl.uniform1f(terrain.u.probeMix,smooth(0,410,performance.now()-lit))
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
     const water=[]
@@ -717,6 +765,7 @@ export function createRenderer(canvas) {
     gl.depthMask(true);gl.depthFunc(gl.LESS)
     if(water.length){
       if(captureWater(width,height)){
+        gl.activeTexture(gl.TEXTURE10);gl.bindTexture(T,backdrop.depth)
         viewUniforms(optics)
         gl.uniform3fv(optics.u.eye,eye)
         gl.uniform1f(optics.u.reflectionTier,low?0:1)
@@ -742,6 +791,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,summitReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,detailsReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

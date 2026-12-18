@@ -1,6 +1,9 @@
 // The publisher's exact attribution accompanies the displayed terrain
 // and summit JPEGs; the image pixels and framing are unchanged.
-export const terrainAttribution='produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.'
+import {scanAttribution} from './valley-land.js?v=1'
+export const elevationAttribution='produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.'
+
+export const terrainAttribution=elevationAttribution+" / "+scanAttribution
 
 export function withTerrainAttribution(jpeg) {
   const note=new TextEncoder().encode(terrainAttribution)

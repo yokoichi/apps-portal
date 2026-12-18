@@ -1,3 +1,4 @@
+import {bedLightGLSL} from './bed-light.js?v=1'
 import {currentGLSL} from './flow-grid.js?v=1'
 // Water reads copies of opaque colour and depth; it never samples from the
 // framebuffer it writes to. Coordinates share the renderer's camera basis.
@@ -8,6 +9,7 @@ uniform sampler2D probeMap;
 uniform highp sampler2DShadow shade;
 uniform float probeMix, reflectionTier;
 ${currentGLSL}
+${bedLightGLSL}
 float sceneDepth(vec2 p){return .059995/max(.000021,1.000021-texture(beforeDepth,p).r);}
 vec3 eyeRay(vec2 p){
   vec2 ndc=p*2.-1.;
@@ -185,7 +187,21 @@ void main(){
   float shiver=mix(n(crossflow*vec2(2.37,1.35)+slope*.24),surge,solved*.88);
   float caustic=(1.-smoothstep(.011,.074,abs(shiver-.519)))*smoothstep(.18,.83,shadeValue)
                 *smoothstep(.078,.29,thickness)*(1.-smoothstep(.50,1.31,thickness))*(1.-aeration*.49);
-  vec3 paleBed=bed*(.98+caustic*mix(.28,.49,solved)+.18*quiet);
+  // Light lenses are allowed only on a continuous shallow bed under
+  // the refracted ray. In this shaded valley they are sparse, not pool-blue.
+  float webWeight=cascade?0.:bedLightWeight(thickness,shadeValue,distanceToWater,aeration);
+  float fineBed=0.;
+  if(webWeight>.012&&distanceUnder>.07){
+    vec2 bedUV=mix(original,shift,accept);
+    float reproject=sceneDepth(bedUV);
+    vec3 hit=eye+eyeRay(bedUV)*reproject;
+    vec2 advection=direction*(.11*sin(time*.72)+.17*cos(time*.28));
+    fineBed=bladeWeb(hit.xz-advection,time,
+      .041+.044*smoothstep(.23,1.1,thickness))*webWeight;
+  }
+  float spread=.98+caustic*mix(.26,.38,solved)+.12*quiet;
+  vec3 paleBed=bed*spread*(1.+vec3(.85,.94,.78)*fineBed*.82)
+    +vec3(.018,.029,.020)*fineBed;
   vec3 transmitted=paleBed*extinction+scattered*(1.-extinction);
   vec3 reflectRay=reflect(dir,N);
   vec3 reflected=reflectionProbe(reflectRay,cascade?2.9:1.5);

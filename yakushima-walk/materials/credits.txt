@@ -22,3 +22,9 @@ Greg Zaal, Mossy Forest HDRI — https://polyhaven.com/a/mossy_forest （CC0）
 
 【水の流れ】
 白谷川・飛流おとし・渡渉に描画している水面・川底・岩から、この作品固有の流れと水深を計算しています。着想の一つは Rehan Sheikh の Sierra Water（https://patch.gg/rehan/sierra-water）。ソースコードや素材の転載はしていません。登山時の水位や渡渉の安全性を示すものではありません。
+
+【高精細な岩・土・樹皮】
+上記6種のPoly Haven素材について、同じ撮影素材の1K Roughness・AO・Displacementを追加。ブラウザでは形状を変更せず、歩行目線に近い面の凹凸や反射を描き分けています。
+
+【老杉の立体素材】
+曲がった幹、地面につながる根、個別の枝葉と樹皮上の苔をBlender 4.5 LTSで制作。この作品のための造形です。

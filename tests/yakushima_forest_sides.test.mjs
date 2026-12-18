@@ -44,3 +44,17 @@ test('the same tiles are retained on camera edges and rotate with the player',()
   assert(!seen([0,15,5,1,1,1]))
   assert(seen([0,8,5,1,1,1]))
 })
+test('supplemental crowns cast compact shadows from the real foliage geometry',()=>{
+  for (const i of [5,11,12,13,18,20]) for (const side of [-1,1]){
+    const mesh=canopyTile(i,side,chunk(i).stems)
+    if(!mesh)continue
+    assert.ok(mesh.shadow.indices.length>0)
+    assert.ok(mesh.shadow.indices.length<mesh.indices.length*.36)
+    assert.ok(mesh.shadow.indices.length/3<1600)
+    const real=new Set(Array.from({length:mesh.vertices.length/10},(_,z)=>z*10).map(z=>
+      Array.from(mesh.vertices.subarray(z,z+3)).join(',')))
+    for(let i=0;i<mesh.shadow.vertices.length;i+=10){
+      assert.ok(real.has(Array.from(mesh.shadow.vertices.subarray(i,i+3)).join(',')))
+    }
+  }
+})

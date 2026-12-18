@@ -803,7 +803,7 @@ function forest(m,base) {
         if(baseHeight-foot>max(.59,size*.81))pivot=min(pivot,foot+h*.48)
       }
       const fixed=size>.54&&D>2.2&&!wetBank(d,z,.48)&&
-        ((z>266&&z<315)||(z>426&&z<532))
+        ((z>266&&z<315)||(z>426&&z<532)||(z>25&&z<48&&d<-7.1))
       // Only shape the large dry bank rocks off the walking corridor.
       const first=m.m,y=m.rock([point[0],pivot,z],size,h,reach,ROCK,.76+.38*R(),
         D<6&&size>.3?8:5,rim,fixed?'rockbank':'ground')

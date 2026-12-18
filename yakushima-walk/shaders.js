@@ -1,9 +1,10 @@
+import {valleyLandGLSL} from './valley-land.js?v=1'
 import {sceneLight} from './scene-light.js?v=1'
 // Sky, opaque surfaces and a cached directional depth map. Render in
 // scene-linear light, then compress highlights for ordinary sRGB screens.
 import {SCRAMBLE_START,SCRAMBLE_END} from './trail.js?v=7'
 import {summitAtmosphere} from './summit-atmosphere.js?v=3'
-import {waterOptics} from './optics.js?v=13'
+import {waterOptics} from './optics.js?v=14'
 import {materialLight,contactLight} from './lighting.js?v=8'
 import {cloudVolume,cloudFormation} from './atmosphere.js?v=8'
 const camera = `
@@ -128,7 +129,7 @@ uniform float shadowStep, garden;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas;
-uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk;
+uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail;
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}
 
 float visibleSun(vec3 p,vec3 normal){
@@ -172,25 +173,33 @@ struct Surface {
 vec4 mapped(sampler2DArray map,vec2 site,vec2 dx,vec2 dy,float layer){
   return textureGrad(map,vec3(site,layer),dx,dy);
 }
-Surface sampledSurface(vec3 p,vec3 w,vec3 dx,vec3 dy,float layer){
+vec2 reliefUV(vec2 st,vec2 dx,vec2 dy,float layer,vec2 ray,float facing,float amplitude){
+  if(amplitude<.0008)return st;
+  vec2 slide=clamp(ray/max(.32,abs(facing)),vec2(-2.4),vec2(2.4))*amplitude;
+  float first=mapped(surfaceRelief,st,dx,dy,layer).a;
+  vec2 mid=st+slide*(first-.70);
+  float second=mapped(surfaceRelief,mid,dx,dy,layer).a;
+  return st+slide*(mix(first,second,.67)-.70);
+}
+Surface sampledSurface(vec3 p,vec3 w,vec3 dx,vec3 dy,float layer,vec3 ray,float amplitude){
   Surface mat=Surface(vec3(0.),vec3(0.),0.);
   // Skip axes which contribute nothing, which is most fragments on paths.
   if(w.x>.065){
-    vec2 st=p.zy+vec2(.16,.38);
+    vec2 st=reliefUV(p.zy+vec2(.16,.38),dx.zy,dy.zy,layer,ray.zy,ray.x,amplitude);
     mat.tint+=mapped(surfaceColor,st,dx.zy,dy.zy,layer).rgb*w.x;
     vec3 d=mapped(surfaceRelief,st,dx.zy,dy.zy,layer).rgb;
     mat.slope+=vec3(0.,-.5+d.g,.5-d.r)*w.x;
     mat.rough+=d.b*w.x;
   }
   if(w.y>.065){
-    vec2 st=p.xz+vec2(.45,.17);
+    vec2 st=reliefUV(p.xz+vec2(.45,.17),dx.xz,dy.xz,layer,ray.xz,ray.y,amplitude);
     mat.tint+=mapped(surfaceColor,st,dx.xz,dy.xz,layer).rgb*w.y;
     vec3 d=mapped(surfaceRelief,st,dx.xz,dy.xz,layer).rgb;
     mat.slope+=vec3(.5-d.r,0.,-.5+d.g)*w.y;
     mat.rough+=d.b*w.y;
   }
   if(w.z>.065){
-    vec2 st=p.xy+vec2(.75,.62);
+    vec2 st=reliefUV(p.xy+vec2(.75,.62),dx.xy,dy.xy,layer,ray.xy,ray.z,amplitude);
     mat.tint+=mapped(surfaceColor,st,dx.xy,dy.xy,layer).rgb*w.z;
     vec3 d=mapped(surfaceRelief,st,dx.xy,dy.xy,layer).rgb;
     mat.slope+=vec3(.5-d.r,-.5+d.g,0.)*w.z;
@@ -230,6 +239,9 @@ vec3 mountains(vec3 p,vec3 N,vec3 dir,float dist){
   vec3 blue=vec3(.534,.689,.872);
   return mix(val,blue,min(.92,aerial*(.94+.14*smoothstep(-.26,.09,dir.y))));
 }
+uniform sampler2D valleyLand;
+uniform float valleyMix;
+${valleyLandGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
 vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
@@ -282,6 +294,25 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   float warmStand=(1.-sheltered)*smoothstep(.37,.71,vegetation)*pow(strike,.68);
   trees*=mix(vec3(1.),vec3(.78,.91,1.11),coolStand*.62);
   trees*=mix(vec3(1.),vec3(1.17,1.09,.84),warmStand*.65);
+  // The cloud-free observation contributes native variations in canopy
+  // and mineral exposure. Scale out the photographed lighting, then
+  // light the actual DEM here, leaving no seam at the scan perimeter.
+  float scan=0.;
+  if(valleyMix>.01&&dist>42.){
+    vec2 uvLand=valleyLandUV(p.xz);
+    float margin=min(min(uvLand.x,uvLand.y),min(1.-uvLand.x,1.-uvLand.y));
+    scan=smoothstep(.001,.155,margin)*smoothstep(44.,114.,dist)*valleyMix;
+    if(scan>.004){
+      vec3 tileLand=texture(valleyLand,uvLand).rgb;
+      float lumaShift=smoothstep(.085,.62,tileLand.r);
+      float realMineral=smoothstep(.24,.82,tileLand.b)*(1.-.34*tileLand.g);
+      float conifers=smoothstep(.48,.92,tileLand.g);
+      vec3 realTone=mix(vec3(.57,.70,.83),vec3(1.39,1.36,1.10),lumaShift);
+      realTone=mix(realTone,realTone*vec3(.78,.95,.87),conifers*.64);
+      trees*=mix(vec3(1.),realTone,scan*.79);
+      trees=mix(trees,vec3(.398,.384,.308)*layer,scan*realMineral*.61);
+    }
+  }
   float aerial=1.-exp(-dist*.00098);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
   float hazeRay=.85+.18*smoothstep(-.28,.14,dir.y);
@@ -294,7 +325,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     float ripples=n(p.xz*vec2(.46,.70)+vec2(time*.014,-time*.009));
     float shine=smoothstep(.37,.73,.58*pools+.42*ripples)+.17*(1.-smoothstep(1.8,4.3,spine));
     vec3 river=mix(vec3(.101,.205,.193),vec3(.516,.659,.693),clamp(shine,0.,1.));
-    trees=mix(trees,river,wet*(.46+.43*shine)*(1.-ridgeFog*.44));
+    trees=mix(trees,river,wet*(.46+.43*shine)*(1.-ridgeFog*.44)*(1.-.60*scan));
   }
   if(altitude<.0025)trees=mix(vec3(.081,.196,.251),trees,smoothstep(.0002,.0025,altitude));
   return overGorge(mix(trees,blue,ridgeFog),dir,dist);
@@ -328,7 +359,7 @@ void main(){
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
   bool leaf=cutout||kind==19||kind==28||kind==49||kind==50||kind==54;
   if(cutout&&leafMask(uv,kind)<.375)discard;
-  if((kind>=18&&kind<=23)||kind==28){
+  if((kind>=18&&kind<=23)||kind==28||kind==56||kind==57){
     float grainFade=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     if(smoothstep(detailFade.x,detailFade.y,length(ray.xz))>grainFade)discard;
   }
@@ -681,6 +712,16 @@ void main(){
     base*=.63+.48*latewood+.19*tile.g;
     base=mix(base,base*vec3(.51,.57,.57),smoothstep(.63,.76,fine.r)*.77);
     gloss=.073;
+  } else if(kind==56||kind==57){
+    float vein=(1.-smoothstep(.016,.10,abs(uv.x-.50)))*(1.-.47*uv.y);
+    float lace=(1.-smoothstep(.05,.20,abs(fract(uv.y*8.+abs(uv.x-.5)*2.05)-.50)));
+    float rot=smoothstep(.35,.78,.54*tile.r+.46*fine.g);
+    float edge=smoothstep(.43,.90,abs(uv.x-.5)*1.93+.24*fine.b);
+    vec3 umber=mix(vec3(.105,.057,.030),vec3(.451,.287,.107),.48*lightness+.52*rot);
+    vec3 faded=mix(vec3(.154,.080,.035),vec3(.608,.399,.148),.62*lightness+.38*fine.g);
+    base=(kind==56?umber:faded)*(.97+.13*lace+.20*vein-.20*edge);
+    float wet=1.-smoothstep(.34,.71,fine.b+.14*vein);
+    wetness=.15+.47*wet;rough=.57+.23*rot;gloss=.076+.082*wet;
   } else if(kind==17||kind==21){
     float autumn=.8*coarse+.2*tile.r;
     base=mix(vec3(.153,.064,.029),vec3(.613,.393,.170),smoothstep(.24,.72,autumn));
@@ -732,7 +773,7 @@ void main(){
       float board=floor(p.z*4.+.51);
       float season=fract(sin(board*.918+9.69)*4372.183);
       vec3 site=p.zyx*scale+vec3(season*.729,0.,season*.339);
-      mat=sampledSurface(site,weights.zyx,dpdx.zyx*scale,dpdy.zyx*scale,layer);
+      mat=sampledSurface(site,weights.zyx,dpdx.zyx*scale,dpdy.zyx*scale,layer,dir.zyx,0.);
       mat.slope=mat.slope.zyx;
       float gray=dot(mat.tint,vec3(.3,.59,.11));
       mat.tint=mix(vec3(gray)*vec3(1.09,1.034,.937),mat.tint,.16+.43*wetness);
@@ -759,7 +800,10 @@ void main(){
       vec3 drift=warp;
       if(kind==1||kind==8||kind==20||kind==23||kind==26||kind==35||kind==41)
         drift+=vec3(.133,.049,.089)*uv.x;
-      mat=sampledSurface(p*scale+drift,weights,dpdx*scale+warpX,dpdy*scale+warpY,layer);
+      float nearRelief=(1.-smoothstep(4.2,11.5,dist))*surfaceDetail;
+      float relief=(kind==0?.059:kind==35?.042:kind==1||kind==26||kind==36?.075:.051)*
+        scale*nearRelief*(.54+.46*fineTier)*(1.-.55*moss);
+      mat=sampledSurface(p*scale+drift,weights,dpdx*scale+warpX,dpdy*scale+warpY,layer,dir,relief);
     }
     vec3 tint=mat.tint;
     if(kind==10||kind==23||(kind==0&&p.z>545.&&layer<.5)){
@@ -793,7 +837,11 @@ void main(){
       base=mix(base,rainClay,grove*.51);
     }
     vec3 tangent=mat.slope-N*dot(N,mat.slope);
-    N=normalize(N+tangent*((kind==3||kind==29)?.68:kind==2?.89:kind==14?.69:1.02)*alive);
+    float tactile=surfaceDetail*(1.-smoothstep(9.,22.,dist))*(1.-.5*moss);
+    float reliefPower=(kind==3||kind==29)?.68:kind==2?.89:kind==14?.69:1.02;
+    N=normalize(N+tangent*reliefPower*alive*(1.+.32*tactile));
+    if(kind==1||kind==26||kind==36||kind==41)wetness=max(wetness,
+      tactile*.57*smoothstep(.28,.71,1.-mat.rough)*(.44+.56*riverAir)*(1.-.68*moss));
     rough=mix(rough,mat.rough,alive);
   }
   if(kind==10&&p.z>549.){

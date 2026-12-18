@@ -1,7 +1,7 @@
 // A pair of thin forest strips, not a forest painted over the entire valley.
 // Three staggered bands are visible from the trail in either direction.
 import {path,floor,limit} from './trail.js?v=7'
-import {Mesh,SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=18'
+import {Mesh,SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=19'
 
 export const SIDE_SPAN=SPAN
 const BARK=2,LOG=14,ROOT=31,LEAF=6,NEEDLE=25,BROAD=40
@@ -35,7 +35,7 @@ function clearBranch(a,b,r){
   return true
 }
 
-function tree(m,p,r,h,layer){
+function tree(m,p,r,h,layer,casters){
   const R=m.R,az=R()*TAU,lean=(R()-.22)*h*.117
   const leafy=R()<.54,light=.64+.34*R(),sides=layer===0?7:5
   const bend=shift(p,az,lean*.23,h*(layer===0?.23:.29)), fork=shift(p,az+.32,lean*.54,h*.56)
@@ -68,14 +68,20 @@ function tree(m,p,r,h,layer){
       const angle=a+(i%2?1:-1)*(.54+.85*R())
       const run=h*(.115+.092*R()),rise=run*(-.3+.6*R())
       if(!clearBranch(s,shift(s,angle,run,rise),run*.38))continue
-      m.spray(s,angle,run,run*(leafy?.83:.68),rise,leafy?(i%3===0?LEAF:BROAD):NEEDLE,
-        light*(.89+.44*R()),layer===0?run*.12:0)
+      const kind=leafy?(i%3===0?LEAF:BROAD):NEEDLE
+      const branchTint=light*(.89+.44*R()),curve=layer===0?run*.12:0
+      m.spray(s,angle,run,run*(leafy?.83:.68),rise,kind,branchTint,curve)
+      // Same vertices and UV mask, only a sparse subset (one or two
+      // planes per bough) is sent to the depth-only pass.
+      if((i===0&&layer<2)||(i===1&&layer===0&&k%2===0))
+        casters.spray(s,angle,run,run*(leafy?.83:.68),rise,kind,branchTint,curve)
     }
   }
   for(let j=0;j<5;j++){
     const run=h*(.094+.053*R())
-    m.spray(crown,az+j*2.39996,run,run*.76,(R()-.28)*run,
-      leafy?BROAD:NEEDLE,light*(.96+.29*R()))
+    const rise=(R()-.28)*run,tint=light*(.96+.29*R()),angle=az+j*2.39996,kind=leafy?BROAD:NEEDLE
+    m.spray(crown,angle,run,run*.76,rise,kind,tint)
+    if(j%2===0&&layer<2)casters.spray(crown,angle,run,run*.76,rise,kind,tint)
   }
 }
 
@@ -96,6 +102,7 @@ function hangingSpray(m,p,bend,a,r,h,light,leafy){
 
 export function canopyTile(i,side,stems=[]){
   const z0=i*SPAN,trees=[]
+  const casters=new Mesh(i*17+side,2500)
   if(z0+SPAN<=93||z0>=540)return null
   const m=new Mesh((i*128917)^(side>0?95071:53861),4200),R=random((i*721189)^(side>0?87501:35183))
   for(let layer=0;layer<3;layer++){
@@ -112,7 +119,7 @@ export function canopyTile(i,side,stems=[]){
       const a=groundY(x,z)
       const y=min(a,groundY(x-r,z),groundY(x+r,z),groundY(x,z-r),groundY(x,z+r))-.08
       trees.push({x,y,z,r,layer})
-      tree(m,[x,y,z],r,h,layer)
+      tree(m,[x,y,z],r,h,layer,casters)
     }
   }
   if(trees.length<3)return null
@@ -123,7 +130,7 @@ export function canopyTile(i,side,stems=[]){
   }
   // Bounds include a small allowance for wind deformation in the shader.
   const bounds=lo.map((a,k)=>(a+hi[k])*.5).concat(lo.map((a,k)=>(hi[k]-a)*.5+.38))
-  return {...mesh,bounds,trees}
+  return {...mesh,bounds,trees,shadow:casters.pack()}
 }
 
 // Conservative AABB-vs-camera planes, retaining edge foliage during pitch,
