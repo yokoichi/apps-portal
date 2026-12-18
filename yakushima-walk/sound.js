@@ -256,8 +256,8 @@ export function soundscape(onInterrupted,volume=100) {
     pan.pan.value=p;pan.connect(stepGain)
     return pan
   })
-  function step(t,z){
-    const s=footSurface(z),recorded=realSteps?.get(s),total=recorded?.length??footVariants[s]
+  function step(t,z,offset){
+    const s=footSurface(z,offset),recorded=realSteps?.get(s),total=recorded?.length??footVariants[s]
     const previous=lastStep.get(s)
     const i=(previous===undefined?Math.floor(Math.random()*total):
       (previous+1+Math.floor(Math.random()*(total-1)))%total)
@@ -352,7 +352,7 @@ export function soundscape(onInterrupted,volume=100) {
   })
   function update(z,yaw,offset=0,contact=false){
     const t=ctx.currentTime
-    if(contact)step(t,z)
+    if(contact)step(t,z,offset)
     if(t<nextLayer)return
     nextLayer=t+.11
     // Walking never covers this distance between sound updates. A

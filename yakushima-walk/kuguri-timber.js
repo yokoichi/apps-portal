@@ -15,6 +15,19 @@ export const timberStations=Object.freeze([
  [162.74,.01,1.34,.201,-.09], [163.12,-.15,1.31,.193,.07],
  [163.62,.01,1.46,.179,.06], [164.02,-.030,1.31,.165,-.08]
 ].map(Object.freeze))
+// Detect only the exposed central face. Between the buried pieces,
+// the same walking cadence should sound like nearby wet earth.
+export function onKuguriTimber(z,x,path){
+ if(z<157.1||z>164.38)return false
+ for(const [at,d,w,depth,a] of timberStations){
+  const dz=z-at
+  if(Math.abs(dz)>.28)continue
+  const dx=x-path(at)-d,c=cos(a),s=sin(a)
+  const u=dx*c+dz*s,v=-dx*s+dz*c
+  if(Math.abs(u)<w*.452&&Math.abs(v)<depth*.436)return true
+ }
+ return false
+}
 export const protectsCedarFooting=z=>z>=158.68&&z<=163.15
 const subtract=(a,b)=>a.map((x,i)=>x-b[i])
 const norm=(a,b)=>{

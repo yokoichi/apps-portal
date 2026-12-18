@@ -4,6 +4,7 @@ import {band,clamp,heading,mix,path,smooth} from './trail.js?v=7'
 import {seepBed} from './moss-seep.js?v=20261219.1'
 import {boardwalkAt} from './board-grain.js?v=20261219.1'
 import {stoneTreadAt} from './kusugawa-stonework.js?v=20261219.1'
+import {onKuguriTimber} from './kuguri-timber.js?v=1'
 const BASE={brook:.54,fall:.63,ford:.73,seep:.24}
 export const WATER_SECTIONS=Object.freeze({fall:'water-fall',ford:'water-ford',seep:'water-moss'})
 export function upcomingWater(z){
@@ -74,8 +75,8 @@ export function stitchLoop(data,from,to,overlap){
   }
   return f
 }
-export function footSurface(z){
-  if(boardwalkAt(z))return 'wood'
+export function footSurface(z,offset=0){
+  if(boardwalkAt(z)||onKuguriTimber(z,path(z)+offset,path))return 'wood'
   // Ten water-crossing treads are centred between 130.5 and 136.9.
   // Don't reuse wet, open gravel throughout the approach to the river.
   if(stoneTreadAt(z)||(z>130.13&&z<137.34)||z>=548)return 'stone'

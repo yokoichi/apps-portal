@@ -172,3 +172,13 @@ test('the grove after the bridge can have a faint call without adding birds to t
  assert(at(276)>.90)
  assert.equal(at(552),0)
 })
+
+test('footstep timber notes line up with the added treads under Kuguri, not nearby earth',()=>{
+ assert.equal(footSurface(157.51,-.13),'wood')
+ assert.equal(footSurface(159.30,-.10),'wood')
+ assert.equal(footSurface(162.74,.01),'wood')
+ assert.equal(footSurface(164.02,-.03),'wood')
+ assert.equal(footSurface(162.74,.87),'soil')
+ assert.equal(footSurface(157.73,0),'soil')
+ assert.equal(footSurface(165.15,0),'soil')
+})
