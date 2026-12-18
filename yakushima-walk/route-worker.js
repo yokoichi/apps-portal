@@ -1,4 +1,4 @@
-import {buildRouteTile,routeMeshBuffers} from './route-mesh.js?v=1'
+import {buildRouteTile,routeMeshBuffers} from './route-mesh.js?v=20261218.3'
 let epoch=-1,flora=null,rooted=null,named=null
 self.onmessage=({data})=>{
  if(data.type==='set'){

@@ -56,7 +56,7 @@ export function placeLivingWood(pack,site,groundY){
 }
 export async function loadLivingWood(){
   try{
-    const r=await fetch(new URL('./flora/living-wood.ykg?v=3',import.meta.url))
+    const r=await fetch(new URL('./flora/living-wood.ykg?v=20261218.3',import.meta.url))
     return r.ok?decodeLivingWood(await r.arrayBuffer()):null
   }catch{return null}
 }

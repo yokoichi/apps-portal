@@ -1,5 +1,5 @@
 import {path} from './trail.js?v=7'
-import {decodeMidstory} from './midstory.js?v=1'
+import {decodeMidstory} from './midstory.js?v=20261218.3'
 // Bushier evergreen shapes seen *between* the existing tall, straight
 // sugi. Pick pockets from the walking camera rather than fill the world.
 const placements=[
@@ -34,7 +34,7 @@ export function placeCanopyBank(pack,site,groundY){
 }
 export async function loadCanopyBank(){
  try{
-   const r=await fetch(new URL('./flora/bank-canopy.ykm?v=1',import.meta.url))
+   const r=await fetch(new URL('./flora/bank-canopy.ykm?v=20261218.3',import.meta.url))
    return r.ok?decodeMidstory(await r.arrayBuffer()):null
  }catch{return null}
 }

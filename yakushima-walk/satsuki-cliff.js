@@ -1,6 +1,6 @@
 // Broken granite outcrops inside the view cone from the bridge. All meshes
 // overlap the terrain, preserve the river corridor, and live in two tiles.
-import {Mesh,groundY,wetBank,random} from './world.js?v=20'
+import {Mesh,groundY,wetBank,random} from './world.js?v=20261218.3'
 import {path} from './trail.js?v=7'
 const cuts=[
   [1.51,-11.96,1.44,1.13,1.03,.13],[4.66,-12.13,2.69,2.14,1.71,-.27],

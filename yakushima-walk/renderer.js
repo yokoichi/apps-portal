@@ -1,33 +1,33 @@
-import {buildRouteTile,preloadNext} from './route-mesh.js?v=1'
-import {airRoomAt,packAir,airVertex,airFragment} from './forest-air.js?v=1'
-import {canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank} from './canopy-bank.js?v=1'
-import {himesharaSites,himesharaNear,loadHimeshara,placeHimeshara} from './himeshara.js?v=1'
-import {loadNamedTrees,namedTreesNear,namedTreesChunk} from './named-trees.js?v=1'
-import {ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa} from './ikoiwa.js?v=1'
-import {meshBounds,visibleBounds,indexedBounds} from './mesh-bounds.js?v=1'
-import {SKY_W,SKY_H,diffuseNear,loadDiffuse} from './diffuse-field.js?v=1'
-import {loadYakusugi,yakusugiNear,yakusugiChunk} from './yakusugi-history.js?v=1'
-import {mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough} from './moss-bough.js?v=1'
-import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './evergreen.js?v=1'
-import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted-rock.js?v=1'
-import {alphaMipmaps} from './leaf-alpha.js?v=1'
-import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=1'
-import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=2'
-import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=1'
-import {addDuff} from './forest-duff.js?v=2'
-import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=3'
-import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=2'
-import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=4'
-import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=5'
-import {canopyVisible} from './forest-sides.js?v=9'
+import {buildRouteTile,preloadNext} from './route-mesh.js?v=20261218.3'
+import {airRoomAt,packAir,airVertex,airFragment} from './forest-air.js?v=20261218.3'
+import {canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank} from './canopy-bank.js?v=20261218.3'
+import {himesharaSites,himesharaNear,loadHimeshara,placeHimeshara} from './himeshara.js?v=20261218.3'
+import {loadNamedTrees,namedTreesNear,namedTreesChunk} from './named-trees.js?v=20261218.3'
+import {ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa} from './ikoiwa.js?v=20261218.3'
+import {meshBounds,visibleBounds,indexedBounds} from './mesh-bounds.js?v=20261218.3'
+import {SKY_W,SKY_H,diffuseNear,loadDiffuse} from './diffuse-field.js?v=20261218.3'
+import {loadYakusugi,yakusugiNear,yakusugiChunk} from './yakusugi-history.js?v=20261218.3'
+import {mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough} from './moss-bough.js?v=20261218.3'
+import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './evergreen.js?v=20261218.3'
+import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted-rock.js?v=20261218.3'
+import {alphaMipmaps} from './leaf-alpha.js?v=20261218.3'
+import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=20261218.3'
+import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=20261218.3'
+import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=20261218.3'
+import {addDuff} from './forest-duff.js?v=20261218.3'
+import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=20261218.3'
+import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=20261218.3'
+import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=20261218.3'
+import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=20261218.3'
+import {canopyVisible} from './forest-sides.js?v=20261218.3'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=20'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment,forestVolumeFragment} from './shaders.js?v=31'
-import {loadMaterials,surfaceDetailNear} from './materials.js?v=7'
+import {random,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=20261218.3'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment,forestVolumeFragment} from './shaders.js?v=20261218.3'
+import {loadMaterials,surfaceDetailNear} from './materials.js?v=20261218.3'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
 import {floraNear,loadFlora,packFloraTile,FLORA_SPAN,bedding} from './flora-fit.js?v=1'
-import {WIDTH as CURRENT_W,HEIGHT as CURRENT_H,loadCurrent} from './flow-grid.js?v=1'
+import {WIDTH as CURRENT_W,HEIGHT as CURRENT_H,loadCurrent} from './flow-grid.js?v=20261218.3'
 
 function program(gl,vert,frag) {
   const p=gl.createProgram()
@@ -523,7 +523,7 @@ export function createRenderer(canvas) {
           scanTexture=tex;scanAt=performance.now();resolve(true)
         }catch{if(tex)gl.deleteTexture(tex);resolve(false)}
       }
-      img.src=new URL('./terrain/valley-land-scan.webp?v=4',import.meta.url)
+      img.src=new URL('./terrain/valley-land-scan.webp?v=20261218.3',import.meta.url)
     })
     return scanTask
   }
@@ -558,7 +558,7 @@ export function createRenderer(canvas) {
         if(baked.width!==576||baked.height!==576||gl.isContextLost())return
         bakedCrowns=putCanopy(baked)
       }
-      baked.src=new URL('./terrain/summit-crowns.webp?v=2',import.meta.url)
+      baked.src=new URL('./terrain/summit-crowns.webp?v=20261218.3',import.meta.url)
       summitTask=import('./real-summit.js?v=1')
         .then(api=>api.loadRealSummit())
         .then(async data=>{
@@ -567,7 +567,7 @@ export function createRenderer(canvas) {
               import('./canopy-field.js?v=1').then(api=>{
                 if(!bakedCrowns)putCanopy(api.canopyTile(256))
               }).catch(()=>{}),
-              import('./summit-canopy.js?v=2').then(api=>{
+              import('./summit-canopy.js?v=20261218.3').then(api=>{
                 summitCrownData=api.summitCanopy(data)
               }).catch(()=>{})
             ])
@@ -616,7 +616,7 @@ export function createRenderer(canvas) {
           gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,conversion)
         }
       }
-      image.src=new URL('./flora/evergreen-cuticle.webp?v=1',import.meta.url)
+      image.src=new URL('./flora/evergreen-cuticle.webp?v=20261218.3',import.meta.url)
     })
     return cuticleTask
   }
@@ -691,7 +691,7 @@ export function createRenderer(canvas) {
     if(requestedHorizon||typeof Worker!=='function')return
     requestedHorizon=true
     try{
-      const worker=new Worker(new URL('./horizon-worker.js?v=13',import.meta.url),{type:'module'})
+      const worker=new Worker(new URL('./horizon-worker.js?v=20261218.3',import.meta.url),{type:'module'})
       horizonWorker=worker
       const finish=()=>{worker.terminate();if(horizonWorker===worker)horizonWorker=null}
       worker.onmessage=e=>{if(!mountains)horizonData=e.data;finish()}
@@ -810,7 +810,7 @@ export function createRenderer(canvas) {
     if(!workerTried){
       workerTried=true
       try{
-        worker=new Worker(new URL('./route-worker.js?v=1',import.meta.url),{type:'module'})
+        worker=new Worker(new URL('./route-worker.js?v=20261218.3',import.meta.url),{type:'module'})
         worker.onmessage=({data})=>{
           if(pendingTile?.i===data.i&&pendingTile?.epoch===data.epoch)pendingTile=null
           if(!data.mesh||data.epoch!==epoch||cache.has(data.i)||walkZ===null||
@@ -963,7 +963,7 @@ export function createRenderer(canvas) {
         }catch{gl.deleteTexture(next);gl.bindTexture(T,last);resolve(false)}
         finally{gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,mode)}
       }
-      img.src=new URL('./materials/moss-stems.png?v=1',import.meta.url)
+      img.src=new URL('./materials/moss-stems.png?v=20261218.3',import.meta.url)
     })
     return mossJob
   }

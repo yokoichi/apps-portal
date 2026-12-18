@@ -1,7 +1,7 @@
-import {seepOpticsGLSL} from './moss-seep.js?v=1'
-import {rippleFieldGLSL} from './ripple-field.js?v=1'
-import {bedLightGLSL} from './bed-light.js?v=1'
-import {currentGLSL} from './flow-grid.js?v=1'
+import {seepOpticsGLSL} from './moss-seep.js?v=20261218.3'
+import {rippleFieldGLSL} from './ripple-field.js?v=20261218.3'
+import {bedLightGLSL} from './bed-light.js?v=20261218.3'
+import {currentGLSL} from './flow-grid.js?v=20261218.3'
 // Water reads copies of opaque colour and depth; it never samples from the
 // framebuffer it writes to. Coordinates share the renderer's camera basis.
 export const waterOptics=`

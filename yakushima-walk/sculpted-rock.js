@@ -65,7 +65,7 @@ export function placeSculptedRock(geometry,site,groundY){
 
 export async function loadSculptedRocks(){
   try{
-    const r=await fetch(new URL('./flora/grounded-rocks.ykr?v=3',import.meta.url))
+    const r=await fetch(new URL('./flora/grounded-rocks.ykr?v=20261218.3',import.meta.url))
     return r.ok?decodeSculptedRocks(await r.arrayBuffer()):null
   }catch{return null}
 }

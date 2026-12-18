@@ -77,7 +77,7 @@ export async function unpackMossBoughs(buffer){
 export async function loadMossBoughs(){
   try{
     if(typeof DecompressionStream!=='function')return null
-    const r=await fetch(new URL('./flora/moss-boughs.ykz?v=1',import.meta.url))
+    const r=await fetch(new URL('./flora/moss-boughs.ykz?v=20261218.3',import.meta.url))
     return r.ok?await unpackMossBoughs(await r.arrayBuffer()):null
   }catch{return null}
 }

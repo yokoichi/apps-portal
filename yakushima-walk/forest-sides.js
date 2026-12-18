@@ -1,9 +1,9 @@
-import {steepRoot} from './ravine-profile.js?v=1'
-import {isHighCanopyGap} from './beam-paths.js?v=1'
+import {steepRoot} from './ravine-profile.js?v=20261218.3'
+import {isHighCanopyGap} from './beam-paths.js?v=20261218.3'
 // A pair of thin forest strips, not a forest painted over the entire valley.
 // Three staggered bands are visible from the trail in either direction.
 import {path,floor,limit} from './trail.js?v=7'
-import {Mesh,SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20'
+import {Mesh,SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261218.3'
 
 export const SIDE_SPAN=SPAN
 const BARK=2,LOG=14,ROOT=31,LEAF=6,NEEDLE=25,BROAD=40

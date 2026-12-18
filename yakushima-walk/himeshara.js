@@ -37,7 +37,7 @@ export function placeHimeshara(mesh,site,groundY){
 }
 export async function loadHimeshara(){
   try{
-    const r=await fetch(new URL('./flora/himeshara.ykh?v=1',import.meta.url))
+    const r=await fetch(new URL('./flora/himeshara.ykh?v=20261218.3',import.meta.url))
     return r.ok?decodeHimeshara(await r.arrayBuffer()):null
   }catch{return null}
 }

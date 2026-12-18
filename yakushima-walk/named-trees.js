@@ -87,7 +87,7 @@ export async function unpackNamedTrees(buffer){
 export async function loadNamedTrees(){
   try{
     if(typeof DecompressionStream!=='function')return null
-    const r=await fetch(new URL('./flora/named-yakusugi.ykz?v=1',import.meta.url))
+    const r=await fetch(new URL('./flora/named-yakusugi.ykz?v=20261218.3',import.meta.url))
     return r.ok?await unpackNamedTrees(await r.arrayBuffer()):null
   }catch{return null}
 }
