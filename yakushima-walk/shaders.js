@@ -374,8 +374,9 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   }
   // A single directional source separates the spine from its leeward
   // fold; low cloud spots modulate it without painting false contours.
-  float strike=max(0.,dot(N,normalize(vec3(.73,.36,.57))));
-  vec3 layer=mix(vec3(.42,.54,.655),vec3(1.57,1.46,1.139),pow(strike,.92));
+  vec3 slopeSun=normalize(vec3(.73,.36,.57));
+  float strike=max(0.,dot(N,slopeSun));
+  vec3 layer=mix(vec3(.39,.51,.665),vec3(1.67,1.52,1.205),pow(strike,.96));
   float cloud=cloudFormationAt(p+sun*max(0.,(142.-p.y)/sun.y));
   float cloudShade=smoothstep(-.014,.58,cloud);
   vec3 cloudLight=mix(vec3(1.029,1.01,.968),vec3(.59,.78,.92),cloudShade*.83);
@@ -419,9 +420,18 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   // sides in cooler diffuse air, and a low far silhouette beyond both.
   float window=ridgeWindow(p,dist);
   float lateral=smoothstep(.10,.72,strike);
-  float ridgeBreak=window*(.31+.69*lateral)*(.59+.41*hill);
-  trees*=mix(vec3(.90,.95,1.028),vec3(1.46,1.29,1.037),ridgeBreak*reliefLight);
-  trees*=mix(vec3(.78,.88,.994),vec3(1.),reliefLight)*(.78+.22*reliefLight);
+  float ridgeBreak=window*(.27+.73*lateral)*(.64+.36*hill);
+  // Diffuse skylight is still present on the dark side. A warm shaft
+  // extends across the entire illuminated flank, but can only hit what
+  // the elevation-ray bake says is visible from the light.
+  float incident=ridgeBreak*reliefLight;
+  float diffuse=smoothstep(.08,.67,slope.y);
+  float inShade=1.-smoothstep(.25,.81,reliefLight*.69+lateral*.31);
+  vec3 fill=mix(vec3(.016,.026,.036),vec3(.039,.061,.069),diffuse)*inShade;
+  float sunvein=smoothstep(.31,.70,incident)*(.83+.17*forestPatch);
+  trees=trees*mix(vec3(.92,.955,1.006),vec3(1.53,1.33,1.06),incident)
+      *mix(vec3(.76,.87,.986),vec3(1.),reliefLight)*(.76+.24*reliefLight)+fill;
+  trees+=vec3(.139,.105,.052)*sunvein;
   float canopySpark=textureFade*ridgeBreak*(smoothstep(.36,.76,crown)*.18);
   trees+=vec3(.059,.067,.025)*canopySpark;
   // Small sun gaps move across whole stands, while canopy texture follows
@@ -457,6 +467,13 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     vec3 shallows=mix(vec3(.272,.353,.352),vec3(.702,.724,.665),smoothstep(.29,.75,current));
     trees=mix(trees,shallows,openAnbo*(.68+.14*(1.-ridgeFog)));
   }
+  // Wet shoulders reflect neutral sky between the varied green tree
+  // species. Keep the sunny face warm but lift deep greens toward the
+  // blue canopy shadows visible from Taikoiwa.
+  float gorgeShade=(1.-smoothstep(.25,.72,strike))*.59+.24*cloudShade;
+  float forestTone=dot(trees,vec3(.214,.714,.072));
+  vec3 greenCast=mix(vec3(.76,1.00,.89),vec3(.642,.886,1.045),gorgeShade);
+  trees=mix(trees,forestTone*greenCast,.40+.23*gorgeShade);
   if(altitude<.0025)trees=mix(vec3(.081,.196,.251),trees,smoothstep(.0002,.0025,altitude));
   return ridgeClouds(overGorge(airThroughSummit(trees,p,dir,dist,cloudShade),dir,dist),dir,dist);
 }
@@ -648,6 +665,22 @@ void main(){
       }
       gloss=.11+.16*mica;
       wetness=max(wetness,fracture*.19);
+      if((kind==10||kind==66)&&p.z>544.){
+        // Freshly dried feldspar is warmer than damp grey mica. A thin
+        // remaining film catches the sky only in the shallow channels.
+        float chisel=n(cut*vec2(.091,.39)+vec2(.13*coarse,.025*breakup));
+        float basin=smoothstep(.49,.78,.63*chisel+.37*stria);
+        float stoneFold=smoothstep(.21,.68,N.y+.38*stria);
+        float rainFilm=clamp(.73*fracture+.37*basin*stoneFold,0.,1.);
+        float proximity=1.-smoothstep(10.,24.,dist);
+        float contrastingGrain=(quartzEdge*.24+mica*.13+crystals*.11)*proximity;
+        vec3 dried=base*vec3(.99,.904,.917);
+        vec3 settled=dried*vec3(.72,.755,.795);
+        base=mix(mix(dried,settled,rainFilm*.61),vec3(.713,.654,.623),contrastingGrain);
+        wetness=max(wetness,rainFilm*.69);
+        rough=mix(.81,.35,rainFilm);
+        gloss+=rainFilm*.20;
+      }
       if(trail){
         vec3 grit=mix(vec3(.114,.102,.078),vec3(.467,.409,.302),breakup);
         vec3 leafSoil=mix(grit,vec3(.179,.244,.102),coarse*.32*smoothstep(.91,3.2,abs(uv.x)));

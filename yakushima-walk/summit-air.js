@@ -1,34 +1,48 @@
-// Relative in-scattering through the actual summit terrain, not a
-// color ramp painted onto the mountains. Coordinates are model units.
+// Model path extinction through two layers of the summit's air. Relative
+// world units; atmospheric heights are above the mesh datum, not metres.
 import {smooth} from './trail.js?v=7'
-const LOW_DENSITY=.00083,BASIN_DENSITY=.00045,ELEVATION_DECAY=.0183
-const CLEARANCE=53,HEIGHT_PIVOT=18
-const hazeTint=[.447,.615,.712],skyTint=[.447,.579,.754]
+const DRY_DENSITY=.00074,HUMID_DENSITY=.001055,ELEVATION_DECAY=.028
+const CLEARANCE=53,HEIGHT_PIVOT=25
+const dryTint=[.471,.602,.743],wetTint=[.449,.622,.692]
 const {exp,abs,max,min}=Math
+// Integral of exp(-k*abs(h)) over altitude. Endpoint difference gives the
+// actual mean density on a sightline, including rays crossing the inversion.
+export function summitHumidityMean(a,b){
+ a-=HEIGHT_PIVOT;b-=HEIGHT_PIVOT
+ const primitive=h=>Math.sign(h)*(1-exp(-abs(h)*ELEVATION_DECAY))
+ return abs(a-b)<.15?exp(-abs(.5*(a+b))*ELEVATION_DECAY)
+      : (primitive(b)-primitive(a))/((b-a)*ELEVATION_DECAY)
+}
 export function summitExtinction(eyeHeight,landHeight,distance){
- const avg=.46*eyeHeight+.54*landHeight
- const thin=BASIN_DENSITY*exp(-abs(avg-HEIGHT_PIVOT)*ELEVATION_DECAY)
- const climb=1-.31*smooth(35,190,avg)
- const floor=1-smooth(-49,50,landHeight)
- return 1-exp(-max(0,distance-CLEARANCE)*((LOW_DENSITY+thin)*climb+.25*thin*floor))
+ const clear=max(0,distance-CLEARANCE)
+ const air=summitHumidityMean(eyeHeight,landHeight)*HUMID_DENSITY
+ const climb=1-.17*smooth(41,151,min(eyeHeight,landHeight))
+ return 1-exp(-clear*(air+DRY_DENSITY*climb))
 }
 const scalar=a=>Number.isInteger(a)?a+'.0':String(a)
 const glVec=a=>'vec3('+a.map(scalar).join(',')+')'
 export const summitAirGLSL=`
+float humidityPrimitive(float h){
+  return sign(h)*(1.-exp(-abs(h)*${ELEVATION_DECAY}));
+}
+float summitHumidityMean(float a,float b){
+  a-=${scalar(HEIGHT_PIVOT)};b-=${scalar(HEIGHT_PIVOT)};
+  if(abs(a-b)<.15)return exp(-abs(.5*(a+b))*${ELEVATION_DECAY});
+  return (humidityPrimitive(b)-humidityPrimitive(a))/((b-a)*${ELEVATION_DECAY});
+}
 vec3 airThroughSummit(vec3 land,vec3 p,vec3 dir,float distance,float cloud){
-  float avg=.46*eye.y+.54*p.y;
-  float thin=${BASIN_DENSITY}*exp(-abs(avg-${scalar(HEIGHT_PIVOT)})*${ELEVATION_DECAY});
-  float climb=1.-.31*smoothstep(35.,190.,avg);
-  float valley=1.-smoothstep(-49.,50.,p.y);
-  float travel=max(0.,distance-${scalar(CLEARANCE)})*((${LOW_DENSITY}+thin)*climb+.25*thin*valley);
-  vec3 trans=exp(-travel*vec3(1.104,1.006,.884));
-  float solar=pow(max(0.,dot(sun,dir)),4.2);
-  vec3 pigment=mix(${glVec(hazeTint)},${glVec(skyTint)},
-                  smoothstep(-.26,.115,dir.y+.028));
-  // Forward scatter is small and only present where light can reach
-  // the suspended air. It cannot paint a cloud across a dark near peak.
-  pigment+=vec3(.110,.096,.071)*solar*(.47+.53*(1.-cloud));
-  pigment=mix(pigment,vec3(.494,.625,.705),valley*.21);
+  float humidity=summitHumidityMean(eye.y,p.y)*${HUMID_DENSITY};
+  float climb=1.-.17*smoothstep(41.,151.,min(eye.y,p.y));
+  float dry=${DRY_DENSITY}*climb;
+  float travel=max(0.,distance-${scalar(CLEARANCE)})*(dry+humidity);
+  vec3 trans=exp(-travel*vec3(1.084,1.017,.928));
+  float humidFraction=humidity/(dry+humidity);
+  vec3 pigment=mix(${glVec(dryTint)},${glVec(wetTint)},humidFraction);
+  // Forward scatter is a slight milky lift under clouds, not a warm
+  // overlay; toward the open sky high ridges keep a cooler silhouette.
+  float solar=pow(max(0.,dot(sun,dir)),4.9);
+  pigment+=vec3(.109,.091,.062)*solar*(.48+.52*(1.-cloud));
+  pigment+=vec3(.018,.024,.045)*smoothstep(-.16,.22,dir.y)*(1.-humidFraction);
   return land*trans+pigment*(1.-trans);
 }
 `
