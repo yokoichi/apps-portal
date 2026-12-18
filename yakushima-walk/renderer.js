@@ -1,3 +1,4 @@
+import {ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa} from './ikoiwa.js?v=1'
 import {meshBounds,visibleBounds} from './mesh-bounds.js?v=1'
 import {SKY_W,SKY_H,diffuseNear,loadDiffuse} from './diffuse-field.js?v=1'
 import {loadYakusugi,yakusugiNear,yakusugiChunk} from './yakusugi-history.js?v=1'
@@ -681,7 +682,8 @@ export function createRenderer(canvas) {
   const stone=plantLayer(rockSites,rockNear,loadSculptedRocks,placeSculptedRock,9)
   const evergreen=plantLayer(evergreenSites,evergreenNear,loadEvergreen,placeEvergreen,8)
   const arches=plantLayer(mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough,14)
-  const plantLayers=[understory,midstory,living,stone,evergreen,arches]
+  const firstGranite=plantLayer(ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa,14)
+  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite]
   let rootedTrees=null,treeTask=null
   function landmarkTreesReady(){
     if(!treeTask)treeTask=loadYakusugi().then(p=>{
@@ -978,6 +980,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,landmarkTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,ikoiwaReady:firstGranite.ready,landmarkTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

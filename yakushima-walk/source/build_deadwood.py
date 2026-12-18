@@ -128,8 +128,10 @@ def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False):
                 vs.append(tuple(at));ust.append((k/(sides-1),r))
                 if j:
                     u=(j-1)*sides+k;w=(j-1)*sides+(k+1)%sides
-                    fs.append((u,w,w+sides,u+sides))
-        fs.append(tuple(range(sides-1,-1,-1)))
+                    # Outer grain faces point along the snapped axis. Inward
+                    # normals turn the back-facing highlight chalk-white.
+                    fs.append((w,u,u+sides,w+sides))
+        fs.append(tuple(range(sides)))
         mesh(group,label+' / concentric ruptured heartwood',vs,fs,WOOD,ust)
     return obj
 
@@ -193,7 +195,7 @@ def cavity(group):
                 twist=.061*math.sin(s*5-1.52*t)+.078*math.cos(s*3+.31*t)+.024*math.sin(s*13+.21*i)
                 radius=base*(1+twist)
                 if internal:radius*=.69-.06*t+.028*math.cos(s*3-.55)
-                # Two months of asymmetrical splinters and dark cores at
+                # Two mouths with asymmetrical splinters and dark cores at
                 # the open lip; no face exists across its centre.
                 end=((1-t)**5)*(.071*math.sin(s*7+.95)+.041*math.cos(s*13))
                 verts.append((x+math.cos(s)*radius,y-end,h+math.sin(s)*radius))

@@ -47,3 +47,16 @@ test('the fern nurse log has a real hollow instead of a cap painted black',async
  assert.ok(shell>400&&shoots>80&&lo< -1.2&&hi> -.28)
  assert.ok(fill<6,'opening stays clear of a solid front cap')
 })
+
+test('the snapped stump exposes endgrain normals facing the open air, not chalky backfaces',async()=>{
+ const fs=await import('node:fs')
+ const b=fs.readFileSync(new URL('../yakushima-walk/hero/deadwood.ykd',import.meta.url))
+ const {decodeDeadwood}=await import('../yakushima-walk/deadwood.js')
+ const [model]=decodeDeadwood(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength))
+ let votes=0,vertical=0
+ for(let i=0;i<model.vertices.length;i+=10){
+  const [,y,,,ny,,k]=model.vertices.subarray(i,i+7)
+  if(k===53&&y>.82){vertical+=ny;votes++}
+ }
+ assert.ok(votes>44&&vertical/votes>.21,JSON.stringify({votes,vertical}))
+})

@@ -50,7 +50,7 @@ export function loadMaterials(gl,low) {
   }
   let enhanced=null
   function details(){
-    if(!enhanced)enhanced=Promise.all([surfaces,...DETAILS.map(n=>image('./materials/'+n+'?v=1'))]).then(result=>{
+    if(!enhanced)enhanced=Promise.all([surfaces,...DETAILS.map(n=>image('./materials/'+n+(n==='relief-hd.webp'?'?v=2':'?v=1')))]).then(result=>{
       if(!result[0]||gl.isContextLost()||result.slice(1).some(img=>img.naturalWidth!==3*surfaceSourceSize||
           img.naturalHeight!==2*surfaceSourceSize))return false
       const tile=surfaceAtlasSize(low),next=reserve(tile)

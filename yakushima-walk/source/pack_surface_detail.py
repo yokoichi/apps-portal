@@ -44,8 +44,8 @@ for i,(name,desat,gain,intensity,typical) in enumerate(slots):
     height=np.clip((height-p10)/max(.09,p90-p10),0,1)
     # Height encodes larger facets, not per-pixel gravel pores. Preserve
     # the fine normal map while the far smaller alpha plate drives relief.
-    plate=Image.fromarray(np.rint(height*255).astype('uint8')).resize((168,168),Image.Resampling.BOX)
-    plate=np.rint(np.asarray(plate,dtype=np.float32)*15/255).astype('uint8')*17
+    plate=Image.fromarray(np.rint(height*255).astype('uint8')).resize((224,224),Image.Resampling.BOX)
+    plate=np.rint(np.rint(np.asarray(plate,dtype=np.float32)*31/255)*(255/31)).astype('uint8')
     height=np.asarray(Image.fromarray(plate).resize((size,size),Image.Resampling.NEAREST),dtype=np.float32)/255.
     # Keep alpha always substantial: Canvas correctly unpremultiplies
     # the neighboring normal/roughness bytes.

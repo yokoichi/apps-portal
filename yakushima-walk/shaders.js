@@ -184,41 +184,74 @@ struct Surface {
   vec3 tint;
   vec3 slope;
   float rough;
+  float cavity;
 };
 vec4 mapped(sampler2DArray map,vec2 site,vec2 dx,vec2 dy,float layer){
   return textureGrad(map,vec3(site,layer),dx,dy);
 }
-vec2 reliefUV(vec2 st,vec2 dx,vec2 dy,float layer,vec2 ray,float facing,float amplitude){
+vec2 reliefUV(vec2 st,vec2 dx,vec2 dy,float layer,vec2 ray,float facing,float amplitude,float access){
   if(amplitude<.0008)return st;
-  vec2 slide=clamp(ray/max(.32,abs(facing)),vec2(-2.4),vec2(2.4))*amplitude;
+  vec2 slide=clamp(ray/max(.32,abs(facing)),vec2(-2.24),vec2(2.24))*amplitude;
   float first=mapped(surfaceRelief,st,dx,dy,layer).a;
   vec2 mid=st+slide*(first-.70);
   float second=mapped(surfaceRelief,mid,dx,dy,layer).a;
-  return st+slide*(mix(first,second,.67)-.70);
+  vec2 fast=st+slide*(mix(first,second,.67)-.70);
+  float texelScale=max(length(dx),length(dy));
+  float enabled=step(.5,fineTier)*smoothstep(.019,.039,amplitude)*
+    smoothstep(.35,1.05,length(slide)/max(.001,texelScale))*access;
+  if(enabled<.071)return fast;
+  // Search for the first hit along the view ray, not just the nearest
+  // normal-map sample. The final linear step avoids terrace popping.
+  float q=.958,previous=q-mapped(surfaceRelief,st+slide*(q-.70),dx,dy,layer).a;
+  for(int i=0;i<5;i++){
+    float h=q-.103;
+    float under=h-mapped(surfaceRelief,st+slide*(h-.70),dx,dy,layer).a;
+    if(under<=0.||i==4){
+      float w=clamp(previous/max(1e-4,previous-under),0.,1.);
+      return mix(fast,st+slide*(mix(q,h,w)-.70),enabled);
+    }
+    previous=under;q=h;
+  }
+  return fast;
+}
+float cavityProbe(vec2 st,vec2 dx,vec2 dy,float layer,vec2 sunDir,float amplitude,float access){
+  if(amplitude<.014||access<.43)return 1.;
+  vec2 along=normalize(sunDir+vec2(1.e-5))*(.014+.019*min(1.,amplitude*20.));
+  float a=mapped(surfaceRelief,st,dx,dy,layer).a;
+  float upstream=mapped(surfaceRelief,st+along,dx,dy,layer).a;
+  float occlusion=smoothstep(.029,.271,upstream-a);
+  return 1.-occlusion*access*.48*smoothstep(.013,.042,amplitude);
 }
 Surface sampledSurface(vec3 p,vec3 w,vec3 dx,vec3 dy,float layer,vec3 ray,float amplitude){
-  Surface mat=Surface(vec3(0.),vec3(0.),0.);
-  // Skip axes which contribute nothing, which is most fragments on paths.
+  Surface mat=Surface(vec3(0.),vec3(0.),0.,1.);
+  // Only the dominant projection can justify a deeper height search.
+  // Lesser axes retain the inexpensive continuous estimate at seams.
   if(w.x>.065){
-    vec2 st=reliefUV(p.zy+vec2(.16,.38),dx.zy,dy.zy,layer,ray.zy,ray.x,amplitude);
+    float access=smoothstep(.31,.81,w.x);
+    vec2 st=reliefUV(p.zy+vec2(.16,.38),dx.zy,dy.zy,layer,ray.zy,ray.x,amplitude,access);
     mat.tint+=mapped(surfaceColor,st,dx.zy,dy.zy,layer).rgb*w.x;
     vec3 d=mapped(surfaceRelief,st,dx.zy,dy.zy,layer).rgb;
     mat.slope+=vec3(0.,-.5+d.g,.5-d.r)*w.x;
     mat.rough+=d.b*w.x;
+    mat.cavity-=(1.-cavityProbe(st,dx.zy,dy.zy,layer,sun.zy,amplitude,access))*w.x;
   }
   if(w.y>.065){
-    vec2 st=reliefUV(p.xz+vec2(.45,.17),dx.xz,dy.xz,layer,ray.xz,ray.y,amplitude);
+    float access=smoothstep(.31,.81,w.y);
+    vec2 st=reliefUV(p.xz+vec2(.45,.17),dx.xz,dy.xz,layer,ray.xz,ray.y,amplitude,access);
     mat.tint+=mapped(surfaceColor,st,dx.xz,dy.xz,layer).rgb*w.y;
     vec3 d=mapped(surfaceRelief,st,dx.xz,dy.xz,layer).rgb;
     mat.slope+=vec3(.5-d.r,0.,-.5+d.g)*w.y;
     mat.rough+=d.b*w.y;
+    mat.cavity-=(1.-cavityProbe(st,dx.xz,dy.xz,layer,sun.xz,amplitude,access))*w.y;
   }
   if(w.z>.065){
-    vec2 st=reliefUV(p.xy+vec2(.75,.62),dx.xy,dy.xy,layer,ray.xy,ray.z,amplitude);
+    float access=smoothstep(.31,.81,w.z);
+    vec2 st=reliefUV(p.xy+vec2(.75,.62),dx.xy,dy.xy,layer,ray.xy,ray.z,amplitude,access);
     mat.tint+=mapped(surfaceColor,st,dx.xy,dy.xy,layer).rgb*w.z;
     vec3 d=mapped(surfaceRelief,st,dx.xy,dy.xy,layer).rgb;
     mat.slope+=vec3(.5-d.r,-.5+d.g,0.)*w.z;
     mat.rough+=d.b*w.z;
+    mat.cavity-=(1.-cavityProbe(st,dx.xy,dy.xy,layer,sun.xy,amplitude,access))*w.z;
   }
   return mat;
 }
@@ -421,7 +454,7 @@ void main(){
   faceNormal*=inversesqrt(max(dot(faceNormal,faceNormal),1e-12));
   if(dot(faceNormal,N)<0.)faceNormal=-faceNormal;
   bool stoneFace=kind==1||kind==8||kind==10||kind==23||kind==26||
-    kind==35||kind==36||kind==41||kind==52;
+    kind==35||kind==36||kind==41||kind==52||kind==66;
   float misaligned=stoneFace?(1.-smoothstep(.23,.86,dot(N,faceNormal))):0.;
   vec3 planar=mix(N,faceNormal,misaligned*.92);
   vec3 axes=planar*planar;
@@ -437,18 +470,18 @@ void main(){
   float gloss=.0;
   vec3 base;
   float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=leafCoverage;
-  float bladeRib=0.,bladeWet=0.,bladeAge=0.,leafDew=0.;
+  float bladeRib=0.,bladeWet=0.,bladeAge=0.,leafDew=0.,seamShade=1.;
   float channel=kind==0?clamp(uv.y,0.,1.):kind==30?1.:0.;
   float strength=kind==0?.036:.071;
   vec3 warp=vec3(tile.r-.5,coarse-.5,tile.b-.5)*strength;
   vec3 warpX=dFdx(warp),warpY=dFdy(warp);
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec3 original=N;
-  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52){
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52||kind==66){
     bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
-    bool summit=kind==10||kind==23||trail&&p.z>541.;
+    bool summit=kind==10||kind==23||kind==66||trail&&p.z>541.;
     float rockTongue=smoothstep(541.4,549.4,p.z+(tile.r-.5)*2.3)
       *(1.-smoothstep(2.74,5.92,abs(uv.x)+(coarse-.5)*1.27));
     if(trail)rockTongue*=1.-.94*shoulder;
@@ -533,6 +566,12 @@ void main(){
       float edgeChalk=smoothstep(.28,.83,abs(N.z))*(.33+.67*stria);
       base=mix(base,vec3(.828,.805,.747),quartzEdge*.31+mica*.15+crystals*.09);
       base=mix(base,vec3(.417,.403,.390),edgeChalk*.12);
+      if(kind==66){
+        float oxide=.57*n(cut*vec2(.091,.14)+.049*coarse)+.43*stria;
+        base=mix(base,vec3(.537,.457,.428),smoothstep(.41,.70,oxide)*.41);
+        moss*=.22+.57*(1.-smoothstep(.37,.81,N.y));
+        wetness=max(wetness,.16+.42*fracture);
+      }
       gloss=.11+.16*mica;
       wetness=fracture*.19;
       if(trail){
@@ -777,6 +816,7 @@ void main(){
     wetness=.21+.37*split*depth;
     gloss=.046+.08*split;
   } else if(kind==53){
+    if(dot(N,dir)>0.)N=-N;
     // Decayed Cryptomeria: narrow raised latewood follows the exposed
     // endgrain rather than the world axes. Sapwood is warm but never polished.
     float f=uv.y*12.9+1.37*(tile.r-.5)+.52*n(st*1.88+vec2(uv.x,.41));
@@ -792,8 +832,9 @@ void main(){
     // On old broken wood the damp fibres never look like exposed bone.
     float ruin=smoothstep(.32,.72,.50*checking+.39*tile.r+.11*fine.r);
     if(p.z>270.&&p.z<301.)base*=mix(vec3(.56,.54,.47),vec3(.96,.85,.70),ruin);
-    gloss=.085+.10*rot;
-    wetness=.27+.26*rot;
+    gloss=.063+.084*rot;
+    wetness=.23+.19*rot;
+    rough=.79;
   } else if(kind==32){
     float cracks=n(st*vec2(.37,1.9)+vec2(fine.r*.058,tile.r*.012));
     float knots=n(p.xy*.63+fine.r*.11);
@@ -946,7 +987,7 @@ void main(){
         float gray=dot(tint,vec3(.296,.611,.093));
         tint=mix(vec3(gray*.97+.074)*vec3(1.058,1.013,.921),tint,.23);
       }
-      mat=Surface(tint*(kind==31?.79:kind==42?.84:1.),x*(.5-relief.r)+y*(relief.g-.5),relief.b);
+      mat=Surface(tint*(kind==31?.79:kind==42?.84:1.),x*(.5-relief.r)+y*(relief.g-.5),relief.b,1.);
     }else{
       // Unique material phases on neighbouring stones, with a gentle
       // domain warp that avoids obvious straight texture repeats.
@@ -959,7 +1000,7 @@ void main(){
       mat=sampledSurface(p*scale+drift,weights,dpdx*scale+warpX,dpdy*scale+warpY,layer,dir,relief);
     }
     vec3 tint=mat.tint;
-    if(kind==10||kind==23||(kind==0&&p.z>545.&&layer<.5)){
+    if(kind==10||kind==23||kind==66||(kind==0&&p.z>545.&&layer<.5)){
       float value=dot(tint,vec3(.29,.61,.10));
       tint=mix(tint*.73,vec3(value*.71+.132)*vec3(1.040,.980,.944),.88);
     }else if(layer<1.5){
@@ -995,6 +1036,7 @@ void main(){
     N=normalize(N+tangent*reliefPower*alive*(1.+.32*tactile));
     if(kind==1||kind==26||kind==36||kind==41)wetness=max(wetness,
       tactile*.57*smoothstep(.28,.71,1.-mat.rough)*(.44+.56*riverAir)*(1.-.68*moss));
+    seamShade=mix(1.,mat.cavity,alive);
     rough=mix(rough,mat.rough,alive);
   }
   if(kind==10&&p.z>549.){
@@ -1147,7 +1189,7 @@ void main(){
   float falling=smoothstep(22.,31.,p.y)*(1.-smoothstep(35.,43.,p.y));
   vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
   if(kind==61)fill+=vec3(.17,.162,.115)*(.63+.37*top);
-  vec3 c=base*base*(fill+direct+reflectedLeaves)*lightness*lightness;
+  vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*lightness*lightness;
   bool porous=kind==18||kind==28||kind==43||kind==45;
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
@@ -1173,7 +1215,7 @@ void main(){
   if(kind==50)exposed*=.54+.43*bladeWet;
   if(leaf)exposed*=1.+treeGap*max(0.,skyBounce)*.23;
   if(kind==26||kind==41||kind==36)exposed*=1.+treeGap*coat*.48;
-  c+=exposed*beam*min(vec3(1.29),spec*vec3(2.91,2.37,1.69));
+  c+=exposed*beam*seamShade*min(vec3(1.29),spec*vec3(2.91,2.37,1.69));
   if(leafDew>.01){
     float glint=pow(max(0.,dot(reflected,sun)),79.);
     c+=leafDew*glint*beam*vec3(.195,.24,.221);
