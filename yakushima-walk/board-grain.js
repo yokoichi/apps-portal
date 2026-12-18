@@ -2,6 +2,7 @@
 // footway's crown, width and station coordinates remain independent.
 const BOARD=29,IRON=22
 const {sin,cos}=Math
+export const boardwalkAt=z=>(z>=-5&&z<17)||(z>=55&&z<=89)
 export function plank(m,{x,y,z,w,d,shade,bend,span}){
   const b=.013,s=.008,run=[-.5,-.33,.01,.295,.5]
   const high=(u)=>y+.004*sin(z*28.11)+(.5+u)*bend+.007*cos(u*5.1+z*8.8)

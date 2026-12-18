@@ -48,7 +48,18 @@ test('loop splice avoids encoder edges and joins adjacent samples',()=>{
 
 test('steps match the wood, stone and soil surfaces',()=>{
  assert.equal(footSurface(5),'wood')
+ assert.equal(footSurface(16.75),'wood')
+ assert.equal(footSurface(17.4),'soil')
+ assert.equal(footSurface(54.5),'soil')
+ assert.equal(footSurface(55),'wood')
  assert.equal(footSurface(61),'wood')
+ assert.equal(footSurface(89),'wood')
+ assert.equal(footSurface(89.4),'soil')
+ assert.equal(footSurface(94),'stone')
+ assert.equal(footSurface(101),'soil')
+ assert.equal(footSurface(112),'stone')
+ assert.equal(footSurface(129),'soil')
+ assert.equal(footSurface(138.2),'soil')
  assert.equal(footSurface(134),'stone')
  assert.equal(footSurface(281),'soil')
  assert.equal(footSurface(499),'soil')

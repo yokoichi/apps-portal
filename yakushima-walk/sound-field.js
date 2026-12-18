@@ -2,6 +2,8 @@
 // not a measured recording of the real trail. No artwork is needed at boot.
 import {band,clamp,heading,mix,path,smooth} from './trail.js?v=7'
 import {seepBed} from './moss-seep.js?v=20261219.1'
+import {boardwalkAt} from './board-grain.js?v=20261219.1'
+import {stoneTreadAt} from './kusugawa-stonework.js?v=20261219.1'
 const BASE={brook:.54,fall:.63,ford:.73,seep:.24}
 export const WATER_SECTIONS=Object.freeze({fall:'water-fall',ford:'water-ford',seep:'water-moss'})
 export function upcomingWater(z){
@@ -70,8 +72,10 @@ export function stitchLoop(data,from,to,overlap){
   return f
 }
 export function footSurface(z){
-  if(z<18.5||(z>54.2&&z<89.8))return 'wood'
-  if((z>96&&z<109.4)||(z>123.7&&z<142.5)||z>547)return 'stone'
+  if(boardwalkAt(z))return 'wood'
+  // Ten water-crossing treads are centred between 130.5 and 136.9.
+  // Don't reuse wet, open gravel throughout the approach to the river.
+  if(stoneTreadAt(z)||(z>130.13&&z<137.34)||z>=548)return 'stone'
   return 'soil'
 }
 // The renderer uses sin(2*phase) for the subtle up/down motion.

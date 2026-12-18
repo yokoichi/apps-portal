@@ -1,6 +1,8 @@
 // Local granite laid edge-first, with rough joints and breaks at rain
 // channels. A scenic interpretation of the ministry trail survey, not a map.
 export const kusugawaSegment=z=>z>=93&&z<116
+const soilBreak=z=>(z>100.38&&z<101.76)||(z>107.88&&z<109.99)||(z>114.45&&z<115.2)
+export const stoneTreadAt=z=>kusugawaSegment(z)&&!soilBreak(z)
 const unit=(x,y,z)=>{const s=Math.hypot(x,y,z)||1;return [x/s,y/s,z/s]}
 const max=Math.max,min=Math.min
 function generator(seed){
@@ -54,7 +56,7 @@ export function stoneWalk(m,base,span,terrain){
   }
   for(let z=93.42;z<116.2;){
     const side=Math.sin(.66*z+.7)>0?1:-1
-    const bare=(z>100.38&&z<101.76)||(z>107.88&&z<109.99)||(z>114.45&&z<115.2)
+    const bare=soilBreak(z)
     const dz=.39+R()*.33,d0=.24*Math.sin(z*1.32)+side*(.06+.03*R())
     if(!bare){
       const joint=side*(.08+R()*.39)+d0

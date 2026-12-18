@@ -5,7 +5,7 @@ import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
 import {dressFordBank} from './ford-bedrock.js?v=1'
 import {treadRoots} from './forest-tread.js?v=20261218.3'
 import {carveSeep,seepDepth,mossSeep} from './moss-seep.js?v=20261218.3'
-import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261218.3'
+import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261219.1'
 
 import {placeNamedTree,namedTreePlaque} from './named-trees.js?v=20261218.3'
 import {scrambleRibs} from './scramble-ribs.js?v=20261218.3'
@@ -21,7 +21,7 @@ import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, 
 import {paintAncientGrove} from './ancient-grove.js?v=2'
 import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
 import {buildHiryu} from './cascade-sculpt.js?v=20261218.3'
-import {plank,approachZ} from './board-grain.js?v=20261218.3'
+import {plank,approachZ,boardwalkAt} from './board-grain.js?v=20261219.1'
 import {bridgeStation,approachRail} from './bridge-rig.js?v=20261218.3'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27||kind===75
@@ -960,7 +960,7 @@ function footway(m,base) {
     const z=base+s*.25,centre=path(z),height=floor(z)
     if(s%4===0&&((z>=51&&z<55)||(z>=89&&z<93)))
       approachRail(m,z,{path,floor,groundY})
-    if(z>=-5&&z<17||z>=55&&z<=89){
+    if(boardwalkAt(z)){
       const suspension=z>=55
       const width=suspension?1.46:1.83
       const wobble=.008*sin(z*19.4)+.004*cos(z*27.6)
