@@ -12,7 +12,7 @@ const layout=[
  [525.99,3.11,1.20,2.28,.91,.45],[529.8,3.73,1.49,3.17,.79,.38],
  [536.79,-3.43,1.17,2.04,.54,.34]
 ]
-const roots=[
+export const scrambleRootSites=[
  [453.53,1.67,4.65,.197,-.39],[469.3,-1.59,4.31,.244,.36],
  [482.1,1.71,4.14,.232,.45],[493.2,-1.79,4.42,.203,.72],
  [508.6,1.49,3.53,.247,-.57],[523.1,-1.59,3.02,.202,.87],[531.3,1.61,3.14,.185,.41]
@@ -63,25 +63,59 @@ export function scrambleRibs(m,base,span,{path,floor,limit,groundY,random}){
     }
     for(const t of field.tufts||[])m.tuft(...t)
   }
-  for(const [z,d,l,root,tilt] of roots){
+  for(const site of scrambleRootSites){
+    const [z]=site
     if(z<base||z>=base+span)continue
-    const sign=Math.sign(d)
-    const at=(t,s=0)=>{const zz=z+t*l*.74+sin(t*2.41)*.78+s
-      const dd=d*(1-t)-.82*sign*t+tilt*sin(3.1*t),x=path(zz)+dd
-      return [x,groundY(x,zz),zz,dd]}
-    const P=[],radii=[]
-    for(let i=0;i<=13;i++){
-      const t=i/13,[x,h,z,d]=at(t)
-      const w=root*(1.-t)**1.08+.013,inner=abs(d)<limit(z)+.19
-      const r=inner?min(w,.079):w
-      P.push([x,h-(inner?.035:.055)+.12*sin(t*3.141593)*(inner?.03:.66),z]);radii.push(r)
-    }
-    m.tube(P,radii,ROOT,8,.82,0,z*.0761)
-    for(let j=0;j<=1;j++){
-      const k=4+j*4,q=P[k],a=-.44+j*.89
-      const x=q[0]+sign*(.81+j*.11),zz=q[2]+a
-      const X=x+sign*.32,Z=zz+a*.33
-      m.tube([q,[x,groundY(x,zz)-.041,zz],[X,groundY(X,Z)-.103,Z]], [.061,.034,.013],ROOT,6,.80,0,1.4)
-    }
+    for(const strip of buriedRoots(site,{path,limit,groundY,floor}))writeBuriedRoot(m,strip,z)
   }
+}
+const lanes=10
+const clamp=(x,a,b)=>max(a,min(b,x))
+const envelope=(lo,hi,x)=>{const t=clamp((x-lo)/(hi-lo),0,1);return t*t*(3-2*t)}
+export function buriedRoots([z,d,l,root,tilt],{path,limit,groundY,floor=()=>Infinity}){
+ const sign=Math.sign(d)
+ const at=(t)=>{
+   const zz=z+t*l*.74+sin(t*2.41)*.78
+   return [path(zz)+d*(1-t)-.82*sign*t+tilt*sin(3.1*t),zz]
+ }
+ function layer(axis,count,radius,phase){
+   const rows=[]
+   for(let i=0;i<=count;i++){
+     const t=i/count,p=axis(t),b=axis(min(1,t+.019)),a=axis(max(0,t-.019))
+     const len=hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[1]-a[1])/len,uz=(a[0]-b[0])/len
+     const spread=radius*((1-t)**.82+.15)*(1+.16*sin(phase+t*21))
+     const taper=envelope(0,.16,t)*(1-envelope(.78,1,t)),row=[]
+     for(let j=0;j<=lanes;j++){
+       const a=j/lanes*TAU,n=cos(a),h=sin(a)
+       const side=n*spread*(1.00+.096*sin(a*5+t*11+phase))
+       const x=p[0]+ux*side,zz=p[1]+uz*side,y=groundY(x,zz)
+       const rib=1+.096*cos(t*16+a*3+phase)+.053*sin(t*13-a*7)
+       let top=rib*spread*.91*max(0,h)*taper
+       const inset=abs(x-path(zz))<limit(zz)+.105
+       if(inset)top=min(top,.072,max(0,floor(zz)+.105-y))
+       const lower=spread*.68*min(0,h)
+       row.push([x,y+top+lower-.024,zz])
+     }
+     rows.push(row)
+   }
+   return rows
+ }
+ const strips=[layer(at,22,root,z*.541)]
+ for(let j=0;j<=1;j++){
+   const anchor=.28+j*.306,a=at(anchor)
+   const fork=t=>[a[0]+sign*(.92+j*.165)*t+.097*sin(t*2.8)*sign,a[1]+(j?.77:-.81)*t+sin(t*1.5)*.157]
+   strips.push(layer(fork,12,root*(j?.51:.62),z*.36+j))
+ }
+ return strips
+}
+function writeBuriedRoot(m,rows,seed){
+ const width=lanes+1,last=rows.length-1
+ for(let i=0;i<rows.length;i++)for(let k=0;k<=lanes;k++){
+   const p=rows[i][k],a=dir(rows[i][(k+1)%lanes],rows[i][(k+lanes-1)%lanes])
+   const b=dir(rows[min(i+1,last)][k],rows[max(0,i-1)][k])
+   const n=cross(a,b)
+   const u=seed*.07611+k/(width-1)
+   const v=m.point(p,n,ROOT,.84+.095*cos(seed+.41*k+.43*i),u,i*.16)
+   if(i&&k)m.cell(v-width-1,v-width,v,v-1)
+ }
 }
