@@ -1,4 +1,5 @@
 import {fordFinishGLSL} from './ford-finish.js?v=1'
+import {glassInterior} from './hut-glass.js?v=1'
 import {mossTreadGLSL} from './moss-tread.js?v=1'
 import {ravineGlazeGLSL} from './ravine-profile.js?v=20261218.3'
 import {forestVolumeGLSL,volumeUpsampleGLSL} from './forest-volume.js?v=20261218.3'
@@ -164,6 +165,7 @@ ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}
 ${fordFinishGLSL}
+${glassInterior}
 float visibleSun(vec3 p,vec3 normal,float soft){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
   float weight=1.-smoothstep(.402,.495,max(abs(q.x-.5),abs(q.y-.5)));
@@ -1258,6 +1260,10 @@ void main(){
     float crown=.45+.55*smoothstep(.35,.65,leafLine+.24*R.y);
     windowReflection=forest*forest*down*crown*(.045+.27*glancing)*(1.-.37*veil);
     windowReflection+=vec3(.010,.015,.012)*smoothstep(.15,.62,R.y)*(.31+.69*crown)*glancing;
+    // Windows have real faces and aluminum dividers. Add only a soft,
+    // angle-dependent echo of nearby forest; the door stays subdued.
+    float pane=smoothstep(-.22,-.002,w.x)*(1.-smoothstep(14.,26.,dist));
+    if(pane>.003)windowReflection+=reflectHutForest(p,R,veil,glancing,capture)*pane;
     vec2 lattice=vec2(w.x+w.y,w.x-w.y)*24.61;
     vec2 cell=abs(fract(lattice)-.5),px=fwidth(lattice);
     vec2 wires=(vec2(1.)-smoothstep(vec2(.036),vec2(.036)+min(vec2(.34),px*.54),cell))
