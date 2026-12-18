@@ -87,3 +87,12 @@ test('recorded foot contacts have AAC guards and no overlap',async()=>{
   assert.equal(recordedStepSpans(rate,0).length,0)
  }
 })
+
+test('one bird remains anchored across camera turns and walk movement',async()=>{
+ const {birdAnchor,birdBalance}=await import('../yakushima-walk/sound-field.js')
+ const bird=birdAnchor(278,0,-.87,11)
+ assert(birdBalance(278,0,0,bird)<-.28)
+ assert(birdBalance(278,0,Math.PI,bird)>.28)
+ assert(Math.abs(birdBalance(278,0,-.87,bird))<.001)
+ assert.notEqual(birdBalance(281,0,0,bird),birdBalance(278,0,0,bird))
+})

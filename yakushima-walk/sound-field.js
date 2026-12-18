@@ -62,3 +62,12 @@ export function boundStep(progress,delta,threshold){
   const next=Math.max(0,progress)+delta
   return next>=threshold?[Math.min(.25,next-threshold),true]:[next,false]
 }
+
+export function birdAnchor(z,offset,azimuth,distance){
+  const a=heading(z)+azimuth
+  return {x:path(z)+offset+distance*sin(a),z:z+distance*cos(a)}
+}
+export function birdBalance(z,offset,yaw,anchor){
+  // Once placed, a caller stays in that tree as the listener walks or turns.
+  return localSource(z,offset,heading(z)+yaw,anchor.x,anchor.z,.48)
+}

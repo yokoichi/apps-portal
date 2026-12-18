@@ -1,6 +1,6 @@
 // User-triggered field recording mix. No audio payloads at launch.
 import {smooth} from './trail.js?v=7'
-import {soundField,stitchLoop,footSurface,boundStep,WATER_SECTIONS} from './sound-field.js?v=20261219.1'
+import {soundField,stitchLoop,footSurface,boundStep,WATER_SECTIONS,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
 import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
 // Unbroken phrases from the two credited CC0 recordings. Never repitched
@@ -80,7 +80,9 @@ export function soundscape(onInterrupted,volume=100) {
       const next=new Map()
       for(const [k,range] of Object.entries(WATER_SECTIONS))next.set(k,loopBuffer(raw,range))
       closeBuffers=next
-    }).catch(()=>{creekJob=null})
+      return true
+    }).catch(()=>{creekJob=null;return false})
+    return creekJob
   }
   function prepareSteps(){
     if(!stepJob)stepJob=read('steps-field','1').then(raw=>{
@@ -143,7 +145,7 @@ export function soundscape(onInterrupted,volume=100) {
     }
   }
   const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,waterLayer(k)]))
-  function birdCall(at,yaw,forest){
+  function birdCall(at,yaw,forest,z,position){
     const R=Math.random
     const i=lastPhrase<0?Math.floor(CALLS.length*R()):
       (lastPhrase+1+Math.floor((CALLS.length-1)*R()))%CALLS.length
@@ -151,6 +153,7 @@ export function soundscape(onInterrupted,volume=100) {
     const [offset,length]=CALLS[i],end=at+length,first=at+.109
     const node=ctx.createBufferSource(),voice=ctx.createGain()
     const pan=ctx.createStereoPanner?.(),azimuth=(R()<.5?-1:1)*(.48+R()*.90)
+    const anchor=birdAnchor(z,position,azimuth,10.5+R()*6.7)
     // Keep the call a little off centre without pushing it into one ear.
     // Its timing and gain stay intact as the walker leaves this habitat.
     const strength=(.62+.16*R())*(.49+.51*Math.sqrt(forest))
@@ -159,9 +162,9 @@ export function soundscape(onInterrupted,volume=100) {
     voice.gain.setValueAtTime(strength,end-.225)
     voice.gain.linearRampToValueAtTime(0,end-.015)
     node.buffer=birdBank;node.connect(voice)
-    if(pan){pan.pan.value=Math.sin(azimuth-yaw)*.46;voice.connect(pan);pan.connect(birdsGain)}
+    if(pan){pan.pan.value=birdBalance(z,position,yaw,anchor);voice.connect(pan);pan.connect(birdsGain)}
     else voice.connect(birdsGain)
-    const call={node,voice,pan,azimuth,until:end}
+    const call={node,voice,pan,anchor,until:end}
     activeBird=call
     node.onended=()=>{
       node.disconnect();voice.disconnect();pan?.disconnect()
@@ -246,8 +249,14 @@ export function soundscape(onInterrupted,volume=100) {
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output not running')
       clearTimeout(timer)
-      prepareBirds();prepareCloseWater();prepareSteps()
-      await getRiver()
+      prepareBirds();prepareSteps()
+      const nearby=prepareCloseWater()
+      try{await getRiver()}catch(error){
+        // One missed recording must not make the whole walk silent if
+        // the other, independently requested, set of water has arrived.
+        if(!await nearby)throw error
+        riverBuffer=closeBuffers.get('ford')
+      }
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output interrupted')
       nextLayer=0;nextBird=Infinity;birdCountry=false;foot=0;threshold=.82;activeTime=ctx.currentTime
@@ -273,13 +282,13 @@ export function soundscape(onInterrupted,volume=100) {
     air(field.wind*breath,t)
     leaves((.0025+.0055*field.forest+.005*field.exposed)*(.61+.39*breath),t)
     if(activeBird&&t>=activeBird.until)activeBird=null
-    if(activeBird?.pan)drive(activeBird.pan.pan,Math.sin(activeBird.azimuth-yaw)*.46,t,.33,.012)
+    if(activeBird?.pan)drive(activeBird.pan.pan,birdBalance(z,offset,yaw,activeBird.anchor),t,.33,.012)
     const was=birdCountry
     birdCountry=field.forest>(was?.22:.33)
     if(!birdCountry)nextBird=Infinity
     else if(!was)nextBird=t+1.55+1.45*Math.random()
     if(birdCountry&&t>=nextBird&&!activeBird&&birdBank)
-      nextBird=birdCall(t+.047,yaw,field.forest)
+      nextBird=birdCall(t+.047,yaw,field.forest,z,offset)
   }
   function setVolume(percent){level.gain.setTargetAtTime(gainFor(percent),ctx.currentTime,.052)}
   return {play,stop,update,setVolume}
