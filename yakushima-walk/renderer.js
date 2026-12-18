@@ -564,37 +564,36 @@ export function createRenderer(canvas) {
       return false
     }finally{gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,mode)}
   }
-  let bakedCrowns=false,crownsTask=null
+  let crownsTask=null
   function summitReady(){
     if(!summitTask){
-      // Start streaming the Blender material on the final ascent, but let
-      // the terrain appear even if an older browser cannot decode WebP.
-      crownsTask=new Promise(resolve=>{
-        const baked=new Image()
-        baked.onerror=()=>resolve(false)
-        baked.onload=()=>{
-          if(baked.width!==576||baked.height!==576||gl.isContextLost())return resolve(false)
-          bakedCrowns=putCanopy(baked)
-          resolve(bakedCrowns)
-        }
-        baked.src=new URL('./terrain/summit-crowns.webp?v=20261218.3',import.meta.url)
-      })
+      // Real terrain first. A slow or unsupported optional forest
+      // material should not keep the true Taikoiwa skyline off screen.
       summitTask=import('./real-summit.js?v=1')
         .then(api=>api.loadRealSummit())
-        .then(async data=>{
-          if(data){
-            await Promise.all([
-              import('./canopy-field.js?v=1').then(api=>{
-                if(!bakedCrowns)putCanopy(api.canopyTile(256))
-              }).catch(()=>{}),
-              import('./summit-canopy.js?v=20261218.3').then(api=>{
-                summitCrownData=api.summitCanopy(data)
-              }).catch(()=>{})
-            ])
+        .then(data=>{summitData=data;return !!data},()=>false)
+      crownsTask=summitTask.then(ok=>{
+        if(!ok)return false
+        const mesh=summitData
+        const texture=new Promise(resolve=>{
+          const baked=new Image()
+          const fallback=()=>import('./canopy-field.js?v=1')
+            .then(api=>gl.isContextLost()?false:putCanopy(api.canopyTile(256)))
+            .then(resolve,()=>resolve(false))
+          baked.onerror=fallback
+          baked.onload=()=>{
+            if(baked.width!==576||baked.height!==576||gl.isContextLost())return fallback()
+            if(putCanopy(baked))resolve(true)
+            else fallback()
           }
-          summitData=data
-          return !!data
-        },()=>false)
+          baked.fetchPriority='low'
+          baked.src=new URL('./terrain/summit-crowns.webp?v=20261218.3',import.meta.url)
+        })
+        const relief=import('./summit-canopy.js?v=20261218.3')
+          .then(api=>{summitCrownData=api.summitCanopy(mesh);return true},()=>false)
+          .catch(()=>false)
+        return Promise.all([texture,relief])
+      })
     }
     return summitTask
   }
@@ -900,11 +899,11 @@ export function createRenderer(canvas) {
       dispose(mountains)
       mountains=upload(detail||horizonData||landscape())
       summitIsTerrain=!!detail
-      if(detail&&summitCrownData){
-        summitTrees=upload(summitCrownData)
-        summitCrownData=null
-      }
       horizonData=null;summitData=null
+    }
+    if(z>523&&summitIsTerrain&&summitCrownData){
+      if(summitTrees)dispose(summitTrees)
+      summitTrees=upload(summitCrownData);summitCrownData=null
     }
     if(low!==lowest){
       for(const mesh of detail.values())dispose(mesh)
@@ -1070,7 +1069,7 @@ export function createRenderer(canvas) {
     if(surfaceDetailNear(z))detailsReady()
     if(diffuseNear(z))diffuseReady()
     if(mossBakeNear(z))mossReady()
-    if(valleyLandNear(z))valleyReady()
+    if(valleyLandNear(z)&&(summitData||summitIsTerrain))valleyReady()
     const low=phone||scale<.735
     prepare(z,low)
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight)
@@ -1221,7 +1220,9 @@ export function createRenderer(canvas) {
     const tasks=[]
     if(z>21)tasks.push(detailsReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
-    if(z>525)tasks.push(summitReady(),valleyReady(),crownsTask)
+    if(z>525){
+      tasks.push(summitReady().then(ok=>ok?valleyReady():false),crownsTask)
+    }
     if(heroNear(z))tasks.push(heroReady())
     if(floraNear(z)||evergreenNear(z))tasks.push(floraReady(),cuticleReady())
     if(mossBakeNear(z))tasks.push(mossReady())

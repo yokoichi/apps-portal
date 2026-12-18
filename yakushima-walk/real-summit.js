@@ -27,7 +27,7 @@ function valleyRange(a){
 
 export async function loadRealSummit(){
   try{
-    const response=await fetch(new URL('./terrain/okudake.ykd?v=1',import.meta.url))
+    const response=await fetch(new URL('./terrain/okudake.ykd?v=1',import.meta.url),{priority:'high'})
     if(response.ok)return decodeRealSummit(await response.arrayBuffer())
   }catch{/* Fetch or format failure: leave the local procedural fallback available. */}
   return null
