@@ -1,9 +1,10 @@
+import {buildRouteTile,preloadNext} from './route-mesh.js?v=1'
+import {airRoomAt,packAir,airVertex,airFragment} from './forest-air.js?v=1'
 import {canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank} from './canopy-bank.js?v=1'
-import {satsukiCliff} from './satsuki-cliff.js?v=1'
 import {himesharaSites,himesharaNear,loadHimeshara,placeHimeshara} from './himeshara.js?v=1'
 import {loadNamedTrees,namedTreesNear,namedTreesChunk} from './named-trees.js?v=1'
 import {ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa} from './ikoiwa.js?v=1'
-import {meshBounds,visibleBounds} from './mesh-bounds.js?v=1'
+import {meshBounds,visibleBounds,indexedBounds} from './mesh-bounds.js?v=1'
 import {SKY_W,SKY_H,diffuseNear,loadDiffuse} from './diffuse-field.js?v=1'
 import {loadYakusugi,yakusugiNear,yakusugiChunk} from './yakusugi-history.js?v=1'
 import {mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough} from './moss-bough.js?v=1'
@@ -12,17 +13,16 @@ import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted
 import {alphaMipmaps} from './leaf-alpha.js?v=1'
 import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=1'
 import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=2'
-import {hiryuBanks,satsukiBanks,mergeBanks} from './hiryu-banks.js?v=2'
 import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=1'
 import {addDuff} from './forest-duff.js?v=2'
 import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=3'
 import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=2'
 import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=4'
 import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=5'
-import {canopyTile,canopyVisible} from './forest-sides.js?v=9'
+import {canopyVisible} from './forest-sides.js?v=9'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=20'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=31'
+import {random,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=20'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment,forestVolumeFragment} from './shaders.js?v=31'
 import {loadMaterials,surfaceDetailNear} from './materials.js?v=7'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
@@ -47,6 +47,47 @@ function program(gl,vert,frag) {
     u[name]=gl.getUniformLocation(p,name)
   }
   return {p,u}
+}
+
+// Optional programs enqueue before their locations, without synchronous
+// compile-status waits on the walking frame when the driver can parallelize.
+function deferredProgram(gl,extension,vert,frag){
+  let queued=false,temp=null,value=null,done=false
+  function start(){
+    if(queued||done||gl.isContextLost())return
+    queued=true
+    if(!extension){
+      try{value=program(gl,vert,frag)}catch{/* optional */}
+      done=true
+      return
+    }
+    temp=gl.createProgram()
+    if(!temp){done=true;return}
+    for(const [type,source] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]){
+      const shader=gl.createShader(type)
+      if(!shader){gl.deleteProgram(temp);temp=null;done=true;return}
+      gl.shaderSource(shader,source)
+      gl.compileShader(shader)
+      gl.attachShader(temp,shader)
+      gl.deleteShader(shader)
+    }
+    gl.linkProgram(temp)
+  }
+  function get(){
+    if(!queued&&!done)start()
+    if(done)return value
+    if(!temp||!gl.getProgramParameter(temp,extension.COMPLETION_STATUS_KHR))return null
+    done=true
+    if(!gl.getProgramParameter(temp,gl.LINK_STATUS)){gl.deleteProgram(temp);temp=null;return null}
+    const u={}
+    for(let i=0;i<gl.getProgramParameter(temp,gl.ACTIVE_UNIFORMS);i++){
+      const key=gl.getActiveUniform(temp,i).name
+      u[key]=gl.getUniformLocation(temp,key)
+    }
+    value={p:temp,u};temp=null
+    return value
+  }
+  return {start,get}
 }
 
 function texels(n) {
@@ -192,7 +233,11 @@ export function createRenderer(canvas) {
   const terrain=program(gl,vertex(),fragment)
   const depth=program(gl,vertex(true),depthFragment)
   const finish=program(gl,skyVertex,finishFragment)
-  let optics=null,spray=null,drops=null,coatTier=null,sprayTried=false
+  let optics=null,spray=null,drops=null,coatTier=null,warmStep=false
+  const parallelShaders=gl.getExtension('KHR_parallel_shader_compile')
+  const volumePipeline=deferredProgram(gl,parallelShaders,skyVertex,forestVolumeFragment)
+  const airPipeline=deferredProgram(gl,parallelShaders,airVertex,airFragment)
+  const sprayPipeline=deferredProgram(gl,parallelShaders,sprayVertex,sprayFragment)
   try{optics=program(gl,vertex(),waterFragment)}catch{/* Keep the original transparent-water pass. */}
   const phone=matchMedia('(pointer: coarse)').matches||innerWidth<700
   const edge=phone?1024:2048
@@ -365,7 +410,7 @@ export function createRenderer(canvas) {
 
   // This pair only exists while the player can see water. Using a separate
   // framebuffer avoids a texture/render-target feedback loop.
-  let backdrop=null
+  let backdrop=null,lastWaterAt=-Infinity
   function releaseBackdrop(){
     if(!backdrop)return
     gl.deleteFramebuffer(backdrop.buffer)
@@ -418,7 +463,8 @@ export function createRenderer(canvas) {
       gl.enableVertexAttribArray(i)
       gl.vertexAttribPointer(i,i===2?4:3,gl.FLOAT,false,STRIDE*4,i*12)
     }
-    return {vao,v,e,opaque,water:indices.length-opaque}
+    const water=indices.length-opaque
+    return {vao,v,e,opaque,water,waterBounds:water?indexedBounds(vertices,ordered,opaque,STRIDE,.24):null}
   }
   function paint(mesh,water=false) {
     const length=water?mesh.water:mesh.opaque
@@ -544,6 +590,36 @@ export function createRenderer(canvas) {
   }
   const flora=new Map()
   let floraPack=null,floraTask=null,floraApplied=false,leafTexture=null,leafBuildAt=Infinity
+  let cuticleTexture=null,cuticleAt=Infinity,cuticleTask=null
+  function cuticleReady(){
+    if(!cuticleTask)cuticleTask=new Promise(resolve=>{
+      const image=new Image()
+      image.onerror=()=>resolve(false)
+      image.onload=()=>{
+        if(image.width!==512||image.height!==256||gl.isContextLost())return resolve(false)
+        const tmp=texture(9),flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL),
+          conversion=gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL)
+        try{
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true)
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
+          gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
+          gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+          gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+          gl.generateMipmap(T)
+          cuticleTexture=tmp;cuticleAt=performance.now()
+          resolve(true)
+        }catch{gl.deleteTexture(tmp);resolve(false)}
+        finally{
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip)
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,conversion)
+        }
+      }
+      image.src=new URL('./flora/evergreen-cuticle.webp?v=1',import.meta.url)
+    })
+    return cuticleTask
+  }
   function loadLeafAtlas(){
     return new Promise(resolve=>{
       const img=new Image()
@@ -582,7 +658,7 @@ export function createRenderer(canvas) {
     return floraTask
   }
   function prepareFlora(z,low){
-    if(floraNear(z))floraReady()
+    if(floraNear(z)){floraReady();cuticleReady()}
     if(floraPack&&!floraApplied){
       // Refresh only the moss chunks containing replaced fallback plants
       // and current detail tiles. Do it once, with or without a hero rock.
@@ -726,6 +802,44 @@ export function createRenderer(canvas) {
     })
     return lateTask
   }
+  const queuedTiles=new Map()
+  let worker=null,workerTried=false,pendingTile=null,walkZ=null,epoch=0,workerEpoch=-1
+  let readyConfig=[null,null,null]
+  function prebuild(z,center){
+    if(z<17||z>=543||typeof Worker!=='function')return
+    if(!workerTried){
+      workerTried=true
+      try{
+        worker=new Worker(new URL('./route-worker.js?v=1',import.meta.url),{type:'module'})
+        worker.onmessage=({data})=>{
+          if(pendingTile?.i===data.i&&pendingTile?.epoch===data.epoch)pendingTile=null
+          if(!data.mesh||data.epoch!==epoch||cache.has(data.i)||walkZ===null||
+             Math.abs(data.i-Math.floor(walkZ/SPAN))>3)return
+          for(const i of queuedTiles.keys())if(Math.abs(i-Math.floor(walkZ/SPAN))>3)queuedTiles.delete(i)
+          if(queuedTiles.size>=2)queuedTiles.delete(queuedTiles.keys().next().value)
+          queuedTiles.set(data.i,data.mesh)
+        }
+        worker.onerror=()=>{worker?.terminate();worker=null;pendingTile=null;queuedTiles.clear()}
+      }catch{worker=null}
+    }
+    if(!worker)return
+    const config=[floraPack,rootedTrees,lateTrees]
+    if(config.some((it,i)=>it!==readyConfig[i])){
+      readyConfig=config;epoch++;queuedTiles.clear();pendingTile=null
+    }
+    if(workerEpoch!==epoch){
+      worker.postMessage({type:'set',epoch,flora:config[0],rooted:config[1],named:config[2]})
+      workerEpoch=epoch
+    }
+    if(!pendingTile){
+      const next=preloadNext(center,z,walkZ,cache).find(i=>!queuedTiles.has(i))
+      if(next!==undefined){
+        pendingTile={i:next,epoch}
+        worker.postMessage({type:'tile',...pendingTile})
+      }
+    }
+    walkZ=z
+  }
   function prepare(z,low){
     if(yakusugiNear(z))landmarkTreesReady()
     if(namedTreesNear(z))namedTreesReady()
@@ -746,21 +860,14 @@ export function createRenderer(canvas) {
       for(const {mesh,shadow} of tiles){dispose(mesh);if(shadow)dispose(shadow)}
       forest.delete(i)
     }
+    prebuild(z,center)
     for(let i=center-2;i<=Math.min(23,center+2);i++)if(!cache.has(i)){
-      const original=chunk(i,floraPack,rootedTrees,lateTrees)
-      const shapes=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?mergeBanks(mergeBanks(original,satsukiBanks(i,SPAN)),satsukiCliff(i,SPAN)):original
-      cache.set(i,{...upload(shapes),stems:shapes.stems})
-    }
-    // Build the supplemental strips only once per stop/section, not on a
-    // camera turn. Sharing the legacy render radius preserves the clear far view.
-    for(const [i,mesh] of cache)if(!forest.has(i)){
-      const stems=mesh.stems
+      const tile=queuedTiles.get(i)||buildRouteTile(i,floraPack,rootedTrees,lateTrees)
+      queuedTiles.delete(i)
+      cache.set(i,upload(tile.solid))
       const sides=[]
-      for(const side of [-1,1]){
-        const tile=canopyTile(i,side,stems)
-        if(tile)sides.push({bounds:tile.bounds,mesh:upload(tile),
-          shadow:tile.shadow.indices.length?upload(tile.shadow):null})
-      }
+      for(const side of tile.sides)sides.push({bounds:side.bounds,mesh:upload(side),
+        shadow:side.shadow.indices.length?upload(side.shadow):null})
       forest.set(i,sides)
     }
     // No summit network or terrain allocation during the forest walk.
@@ -792,7 +899,7 @@ export function createRenderer(canvas) {
       detail.set(i,shapes.indices.length?upload(shapes):null)
     }
   }
-  function use({p,u},time) {
+  function use({p,u},time,still=false) {
     gl.useProgram(p)
     if(u.grain)gl.uniform1i(u.grain,0)
     if(u.foliage)gl.uniform1i(u.foliage,1)
@@ -809,7 +916,7 @@ export function createRenderer(canvas) {
     if(u.canopyMap)gl.uniform1i(u.canopyMap,13)
     if(u.canopyAvailable)gl.uniform1f(u.canopyAvailable,canopyTexture?1:0)
     if(u.leafAtlas)gl.uniform1i(u.leafAtlas,14)
-    if(u.leafInk)gl.uniform1f(u.leafInk,leafTexture?smooth(0,230,performance.now()-leafBuildAt):0)
+    if(u.leafInk)gl.uniform1f(u.leafInk,leafTexture?(still?1:smooth(0,230,performance.now()-leafBuildAt)):0)
     if(u.anchor)gl.uniform3fv(u.anchor,anchor)
   }
   function shadows(z,time) {
@@ -867,8 +974,79 @@ export function createRenderer(canvas) {
     })
     return detailJob
   }
+  let air=null,airMesh=null,airKey=''
+  function drawForestAir(z,eye,low,uniforms){
+    const rooms=airRoomAt(z)
+    if(!rooms.length){if(airMesh)dispose(airMesh);airMesh=null;airKey='';return}
+    if(!air)air=airPipeline.get()
+    if(!air)return
+    const key=rooms.map(r=>r[0]).join(':')+(low?'L':'H')
+    if(key!==airKey){
+      if(airMesh)dispose(airMesh)
+      airMesh=upload(packAir(rooms,groundY,random,!low))
+      airKey=key
+    }
+    uniforms(air)
+    gl.uniform3fv(air.u.eye,eye)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+    gl.depthMask(false)
+    paint(airMesh)
+    gl.depthMask(true)
+    gl.disable(gl.BLEND)
+  }
+  let volumeRenderer=null,volumeSurface=null,volumeTried=false
+  function drawVolume(z,eye,low,opened,w,h,moss,applyView){
+    const visible=z>21&&z<533&&opened<.99
+    if(!visible)return null
+    if(!volumeTried&&!volumeRenderer)volumeRenderer=volumePipeline.get()
+    if(!volumeRenderer)return null
+    const ratio=low?.42:.51,W=Math.max(2,Math.floor(w*ratio)),H=Math.max(2,Math.floor(h*ratio))
+    if(!volumeSurface||volumeSurface.w!==W||volumeSurface.h!==H){
+      if(volumeSurface){
+        gl.deleteFramebuffer(volumeSurface.buffer)
+        gl.deleteTexture(volumeSurface.image)
+      }
+      const image=texture(9),buffer=gl.createFramebuffer()
+      volumeSurface={buffer,image,w:W,h:H}
+      gl.texImage2D(T,0,gl.RGBA8,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+      gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+      gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T,image,0)
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+        gl.deleteFramebuffer(buffer)
+        gl.deleteTexture(image)
+        volumeSurface=null;volumeRenderer=null;volumeTried=true
+        return null
+      }
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,volumeSurface.buffer)
+    gl.bindVertexArray(null)
+    gl.viewport(0,0,W,H)
+    gl.disable(gl.DEPTH_TEST)
+    applyView(volumeRenderer)
+    gl.uniform3fv(volumeRenderer.u.eye,eye)
+    gl.uniform1i(volumeRenderer.u.zBuffer,5)
+    gl.uniform1f(volumeRenderer.u.garden,moss)
+    gl.uniform1f(volumeRenderer.u.lowCost,low?1:0)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    return volumeSurface
+  }
   function draw(view,time) {
-    const {z,offset,step,yaw,pitch}=view
+    const {z,offset,step,yaw,pitch,still=false}=view
+    const assetFade=(at,duration,now=performance.now())=>
+      Number.isFinite(at)?(still?1:smooth(0,duration,now-at)):0
+    if(!warmStep&&time>0&&z>=.08){
+      warmStep=true
+      const jobs=[airPipeline,sprayPipeline,volumePipeline]
+      const idle=fn=>typeof requestIdleCallback==='function'?requestIdleCallback(fn,{timeout:620}):setTimeout(fn,120)
+      if(parallelShaders)for(const job of jobs)job.start()
+      else jobs.forEach((job,i)=>setTimeout(()=>idle(job.start),i*180))
+    }
     if(surfaceDetailNear(z))detailsReady()
     if(diffuseNear(z))diffuseReady()
     if(mossBakeNear(z))mossReady()
@@ -894,7 +1072,7 @@ export function createRenderer(canvas) {
     const eye=[path(z)+offset,floor(z)+1.56+step,z]
     const focal=h>w?1.08:1.54
     function viewUniforms(shader){
-      use(shader,time)
+      use(shader,time,still)
       const u=shader.u
       gl.uniform3fv(u.forward,F);gl.uniform3fv(u.rightDir,R);gl.uniform3fv(u.upDir,U)
       gl.uniform2f(u.lens,focal*h/w,focal)
@@ -906,19 +1084,22 @@ export function createRenderer(canvas) {
     viewUniforms(terrain)
     gl.uniform3fv(terrain.u.eye,eye)
     gl.uniform1i(terrain.u.valleyLand,10)
+    gl.uniform1i(terrain.u.cuticleMap,9)
+    gl.uniform1f(terrain.u.cuticleMix,cuticleTexture?assetFade(cuticleAt,360):0)
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(T,cuticleTexture)
     gl.uniform1i(terrain.u.skyAccess,15)
     gl.uniform1f(terrain.u.coverageAA,msaa?1:0)
-    gl.uniform1f(terrain.u.diffuseMix,diffuseTexture?smooth(0,780,performance.now()-diffuseAt):0)
+    gl.uniform1f(terrain.u.diffuseMix,diffuseTexture?assetFade(diffuseAt,780):0)
     gl.activeTexture(gl.TEXTURE15);gl.bindTexture(T,diffuseTexture||motion)
-    gl.uniform1f(terrain.u.valleyMix,summitIsTerrain&&scanTexture?smooth(0,620,performance.now()-scanAt):0)
+    gl.uniform1f(terrain.u.valleyMix,summitIsTerrain&&scanTexture?assetFade(scanAt,620):0)
     if(scanTexture){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(T,scanTexture)}
     gl.uniform1f(terrain.u.shadowStep,1/edge);gl.uniform1f(terrain.u.garden,moss)
     gl.uniform2f(terrain.u.detailFade,low?7:11,low?10:20)
-    gl.uniform1f(terrain.u.materialMix,smooth(0,410,performance.now()-developed))
+    gl.uniform1f(terrain.u.materialMix,assetFade(developed,410))
     gl.uniform1f(terrain.u.fineTier,low?0:1)
-    gl.uniform1f(terrain.u.bakedMoss,smooth(0,630,performance.now()-mossAt))
-    gl.uniform1f(terrain.u.surfaceDetail,smooth(0,510,performance.now()-surfaceDetailed))
-    gl.uniform1f(terrain.u.probeMix,smooth(0,410,performance.now()-lit))
+    gl.uniform1f(terrain.u.bakedMoss,assetFade(mossAt,630))
+    gl.uniform1f(terrain.u.surfaceDetail,assetFade(surfaceDetailed,510))
+    gl.uniform1f(terrain.u.probeMix,assetFade(lit,410))
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
     const water=[]
     for(const i of sorted) {
@@ -926,7 +1107,7 @@ export function createRenderer(canvas) {
       if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
       const m=cache.get(i)
       paint(m)
-      if(m.water)water.push(m)
+      if(m.water&&visibleBounds(m.waterBounds,eye,F,R,U,focal*h/w,focal))water.push(m)
       for(const tile of forest.get(i)??[])
         if(canopyVisible(tile.bounds,eye,F,R,U,focal*h/w,focal))paint(tile.mesh)
     }
@@ -963,28 +1144,27 @@ export function createRenderer(canvas) {
       }
     }
     if(water.length){
+      lastWaterAt=performance.now()
       if(captureWater(width,height)){
+        gl.activeTexture(gl.TEXTURE9);gl.bindTexture(T,backdrop.base)
         gl.activeTexture(gl.TEXTURE10);gl.bindTexture(T,backdrop.depth)
         viewUniforms(optics)
         gl.uniform3fv(optics.u.eye,eye)
         gl.uniform1f(optics.u.reflectionTier,low?0:1)
         gl.uniform1i(optics.u.motionMap,15)
         gl.activeTexture(gl.TEXTURE15);gl.bindTexture(T,motion)
-        gl.uniform1f(optics.u.motionMix,smooth(0,220,clockGL()-riverAt))
-        gl.uniform1f(optics.u.probeMix,smooth(0,410,performance.now()-lit))
-      }else gl.useProgram(terrain.p)
+        gl.uniform1f(optics.u.motionMix,assetFade(riverAt,220,clockGL()))
+        gl.uniform1f(optics.u.probeMix,assetFade(lit,410))
+      }else {gl.useProgram(terrain.p);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(T,cuticleTexture)}
       gl.enable(gl.BLEND)
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
       gl.depthMask(false)
       for(let i=water.length-1;i>=0;i--)paint(water[i],true)
       gl.depthMask(true)
       gl.disable(gl.BLEND)
-    }else if(z>182&&backdrop)releaseBackdrop()
+    }else if(z>182&&backdrop&&performance.now()-lastWaterAt>10500)releaseBackdrop()
     if(nearCascadeSpray(z)){
-      if(!sprayTried){
-        sprayTried=true
-        try{spray=program(gl,sprayVertex,sprayFragment)}catch{/* Optional water particles. */}
-      }
+      if(!spray)spray=sprayPipeline.get()
       if(spray){
         if(!drops||coatTier!==low){
           if(drops)dispose(drops)
@@ -995,15 +1175,22 @@ export function createRenderer(canvas) {
         gl.depthMask(false);paint(drops);gl.depthMask(true);gl.disable(gl.BLEND)
       }
     }else if(drops){dispose(drops);drops=null}
+    drawForestAir(z,eye,low,viewUniforms)
+    const volume=drawVolume(z,eye,low,opened,width,height,moss,viewUniforms)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     gl.bindVertexArray(null)
     gl.disable(gl.DEPTH_TEST)
+    gl.viewport(0,0,width,height)
     viewUniforms(finish)
     gl.uniform3fv(finish.u.eye,eye)
     gl.uniform1i(finish.u.colorBuffer,4);gl.uniform1i(finish.u.zBuffer,5)
     gl.uniform2f(finish.u.texel,1/width,1/height)
     gl.uniform1f(finish.u.garden,moss)
     gl.uniform1f(finish.u.lowCost,low?1:0)
+    gl.uniform1f(finish.u.volumeAvailable,volume?1:0)
+    gl.uniform1i(finish.u.volumeMap,9)
+    gl.uniform2f(finish.u.volumeSize,volume?.w??1,volume?.h??1)
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(T,volume?.image??null)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
   function preparePhoto(z){
@@ -1016,7 +1203,7 @@ export function createRenderer(canvas) {
     if(diffuseNear(z))tasks.push(diffuseReady())
     if(z>525)tasks.push(summitReady(),valleyReady())
     if(heroNear(z))tasks.push(heroReady())
-    if(floraNear(z))tasks.push(floraReady())
+    if(floraNear(z)||evergreenNear(z))tasks.push(floraReady(),cuticleReady())
     if(mossBakeNear(z))tasks.push(mossReady())
     if(yakusugiNear(z))tasks.push(landmarkTreesReady())
     if(namedTreesNear(z))tasks.push(namedTreesReady())
@@ -1027,6 +1214,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,ikoiwaReady:firstGranite.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,preparePhoto,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

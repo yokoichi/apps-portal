@@ -1,3 +1,7 @@
+import {arrivalGarden} from './arrival-garden.js?v=1'
+import {ravineTerrace,steepRoot} from './ravine-profile.js?v=1'
+import {treadRoots} from './forest-tread.js?v=1'
+import {carveSeep,seepDepth,mossSeep} from './moss-seep.js?v=1'
 import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=1'
 
 import {placeNamedTree,namedTreePlaque} from './named-trees.js?v=1'
@@ -16,7 +20,7 @@ import {buildHiryu} from './cascade-sculpt.js?v=2'
 import {plank,approachZ} from './board-grain.js?v=1'
 import {bridgeStation,approachRail} from './bridge-rig.js?v=1'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
-const wetFace=kind=>kind===4||kind===24||kind===27
+const wetFace=kind=>kind===4||kind===24||kind===27||kind===75
 // Submission order matters only for the partially transparent water layer.
 export function packLayers(vertices,indices){
   let opaque=0
@@ -94,7 +98,7 @@ export class Mesh {
     this.rect(a,b,f,e,kind,.83*l,depth,height);this.rect(d,h,g,c,kind,.75*l,height,depth)
   }
   // Rings transported along a centreline, with a fluted base for old cedars.
-  tube(points,radii,kind,sides=6,shade=1,colony=0,phase) {
+  tube(points,radii,kind,sides=6,shade=1,colony=0,phase,rooted=false) {
     let axis,run=0
     const offset=phase??this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG
     const aged=kind===OLD_CEDAR||kind===SNAG||kind===47
@@ -117,6 +121,7 @@ export class Mesh {
         const groove=fluted?1+(aged?.19:.11)*sin(j*12.2+offset)*cos(j*5.3)+(aged?.22:.14)*cos(j*3.14)/(k+1):1
         const r=radii[k]*groove
         const p=shift(points[k],n[0]*r,n[1]*r,n[2]*r)
+        if(rooted&&k===0)p[1]=min(p[1],groundY(p[0],p[2])-.24)
         this.point(p,surfaceNormal,kind,shade*groove*(k||!fluted||colony?1:.57),
           wrap?offset+period*i/sides:offset+ca*radii[0],run)
         if(colony&&i<sides&&n[1]>.24&&cos(j*1.91+k*.8+offset)>-.45)samples.push([p,surfaceNormal])
@@ -141,6 +146,13 @@ export class Mesh {
     const bed=seat==='attached'||kind===FIXING||kind===CROWN?null:groundY(x,z)
     const buried=seat==='outcrop'?max(0,y-ry-bed+.065):0
     const bankFace=seat==='bankface',bankRock=seat==='rockbank'||bankFace
+    // A centre-only footing can hold the upslope corner but leave the
+    // complete downhill silhouette detached. Use the rendered facets
+    // where a dry, broad boulder straddles a steep triangle edge.
+    const gradeSeat=seat==='ground'&&(kind===ROCK||kind===WET_STONE)&&rx>.39&&ry>.29&&
+      abs(x-path(z))>limit(z)+rx*.56+.42&&
+      bed-min(groundY(x-rx*.75,z),groundY(x+rx*.75,z),
+        groundY(x,z-rz*.72),groundY(x,z+rz*.72))>.23+ry*.29
     if(bed!==null&&seat!=='outcrop')y=min(y,bed+ry*.72-.026)
     const seed=this.R()*8,rough=kind===STEP?.14:.21
     const a0=this.R()*.72-.36
@@ -172,6 +184,16 @@ export class Mesh {
           // rock touching only its hidden corner appears to hang there.
           // Weld its visible face into the bank and cap the exposed crown.
           if(bankFace&&f>=-.10)p[1]=min(p[1],g+.39+.25*ry*smooth(.01,.81,f))
+        }
+        if(gradeSeat){
+          const g=groundY(p[0],p[2])
+          if(f<-.092)p[1]=min(p[1],g-.115)
+          else if(f<.46){
+            const q=smooth(-.091,.46,f)
+            p[1]=mix(min(p[1],g+.073+ry*.23*q),p[1],q*q)
+          }
+          const uplift=max(0,bed-g-.38);
+          if(uplift>.05)p[1]=min(p[1],g+.32+ry*(.38+.24*max(.0,f)))
         }
         const n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
         this.point(p,n,kind,shade*(.70+.3*f),seed,f)
@@ -273,6 +295,7 @@ function ford(d){
   return {z,width,h}
 }
 export function wetBank(d,z,pad=0){
+  if(z>262&&z<295&&seepDepth(d,z)>.42-.19*pad)return true
   if(z>117&&z<152){
     const f=ford(d)
     if(abs(z-f.z)<f.width+pad)return true
@@ -284,7 +307,7 @@ export function wetBank(d,z,pad=0){
   return false
 }
 function bedWetness(d,z){
-  let amount=0
+  let amount=.82*seepDepth(d,z)
   if(z<129){
     const f=stream(z),edge=abs(d-f.x)
     amount=f.extent*(1-smooth(f.width-.46,f.width+.71,edge))
@@ -325,6 +348,7 @@ function surface(d,z) {
     const gorge=1-smooth(r.width-.3,r.width+2.2,abs(d-r.x))
     const chasm=max(gorge*smooth(1,1.95,D),band(55,61,83,89,z)*.93)
     y=mix(y,r.h-.65+hill*.48,r.extent*chasm)
+    if(z>82&&z<109&&d>7.4)y=ravineTerrace(y,d,z,r)
     y-=.43*band(-8,-5,15,18,z)*(1-smooth(1,1.8,D))
   }
   if(z>36.4&&z<69.6) y=catchment(path(z)+d,d,z,y,stream(36.12).h-.36)
@@ -342,6 +366,7 @@ function surface(d,z) {
   }
   const clearing=band(271,288,311,325,z)*band(1.28,2.4,7.2,10.1,-d)
   y=mix(y,h+.17*hill-.38,clearing*.81)
+  y=carveSeep(y,d,z)
   // Last rise is bare granite falling away into a deep valley.
   const edge=smooth(535,548,z)
   // Keep soil beneath the sculpted face of the exposed granite.
@@ -718,7 +743,7 @@ function cedar(m,p,radius,height,near) {
     i===0?-1:k*height,extra*k+.4*k*cos(k*8)))
   const w=[1.76,1.37,1,.85,.59,.33,.08].map(t=>t*radius)
   const bright=.74+.46*R()
-  m.tube(axis,w,BARK,near?16:7,bright)
+  m.tube(axis,w,BARK,near?16:7,bright,0,undefined,true)
   if(near)for(let i=0;i<7;i++){
     const a=twist+TAU*i/7,k=radius*(1.8+R()*1.85)
     const nearGrove=p[2]>271&&p[2]<317
@@ -788,7 +813,7 @@ function cedar(m,p,radius,height,near) {
 function forest(m,base) {
   const R=m.R
   const room=(d,z,r)=> {
-    if(z>543||abs(d)<1.56+r*1.4)return false
+    if(z>543||abs(d)<1.56+r*1.4||z>262&&z<295&&seepDepth(d,z)>.52)return false
     if(z>213&&z<235&&d>0&&d<10)return false
     if(z>101.9&&z<105.4&&d<0&&d>-4.47&&r>.17)return false
     // Keep the front of the three reconstructed old-growth figures
@@ -814,6 +839,10 @@ function forest(m,base) {
     const point=[path(z)+d,surface(d,z),z]
     const size=min(.13+pow(R(),2.55)*1.65,(D-1.05)*.65)
     if(z<543&&(z<214||z>234||d<0)&&(z<403||z>425||D>4.2)){
+      // The first opening on the right reveals the new rain-cut channel
+      // between its rock banks; the centre remains shallow and legible.
+      const keepRill=z>266&&z<274.9&&d>1.75&&d<4.05&&size>.34
+      const above=keepRill?m.n:-1,baseFace=m.m
       const h=size*(.65+.58*R())
       const rim=D<5.1&&size>.38&&i%3===1&&z>21? .63 : 0
       const reach=size*(.65+.4*R())
@@ -830,13 +859,17 @@ function forest(m,base) {
       const fixed=dry&&((z>266&&z<315)||(z>426&&z<532))
       const exposedBank=dry&&z>25&&z<48&&d<-7.0
       // Only shape the large dry bank rocks off the walking corridor.
-      const first=m.m,y=m.rock([point[0],pivot,z],size,h,reach,ROCK,.76+.38*R(),
-        D<6&&size>.3?8:5,rim,exposedBank?'bankface':fixed?'rockbank':'ground')
+      const joined=z>=51.7&&z<=56.1&&d< -8.1&&d> -11.1&&size>.67
+      const footing=joined?min(pivot,groundY(point[0]+.43,z+.31)-h*.28):pivot
+      const first=m.m,y=m.rock([point[0],footing,z],joined?size*.84:size,joined?h*.48:h,
+        joined?reach*1.26:reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim,
+        exposedBank||joined?'bankface':fixed?'rockbank':'ground')
       if(i%8===0&&D<8&&!wetBank(d,z,.27)){
         const p=[point[0],y+h*.89,z],scale=.25+.38*R()
         const seat=m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
         fern(m,p,scale,FERN,seat)
       }
+      if(above>=0){m.n=above;m.m=baseFace}
     }
     if(i<106 && room(d,z,-.36))fern(m,onGround(point,-.035),(.29+R()*.68)*(z>280&&z<384?1.3:1),R()>.68?BUSH:FERN)
     if(i<62&&z<540&&!wetBank(d,z,.06)){
@@ -853,8 +886,11 @@ function forest(m,base) {
     if(abs(d)<7.6&&((z>280.5&&z<295.7)||(z>298.25&&z<308.3)||(z>320.3&&z<332.2))&&
        (sin(z*.91+d*.56)>.11||d>1.61&&z>289&&z<304))continue
     const pos=onGround([path(z)+d,0,z])
-    m.stems.push([pos[0],pos[2],width])
+    const first=m.n,last=m.m
     cedar(m,pos,width,10+6*width+8*R(),D<9)
+    const rockyRim=width>.34&&d>13.4&&d<19.8&&z>80.3&&z<87.1
+    if(rockyRim||z<150&&D>4.0&&steepRoot(pos[0],z,width,groundY)){m.n=first;m.m=last}
+    else m.stems.push([pos[0],pos[2],width])
   }
   // Fallen wood near the moss garden.
   for(let j=0;j<4;j++){
@@ -1107,7 +1143,11 @@ function graniteShelf(m,h){
       const veins=z+x*.329+.13*sin(x*1.13+z*.67)
       const surfacePlate=smooth(-.61,-.49,veins)*(1.-smooth(.06,.27,veins))
       const tipPlate=smooth(.70,.83,veins)*(1.-smooth(1.18,1.35,veins))
-      const face=(.068*surfacePlate-.051*tipPlate)*(1.-smooth(.79,1.,r))
+      const overlap=smooth(-4.93,-4.18,x)*(1.-smooth(-2.77,-2.47,x));
+      const split=abs(x+3.15+.18*z+.18*cos(z*1.4));
+      const hardEdge=overlap*smooth(-2.79,-1.37,z)*(1.-smooth(.12,.99,z));
+      const face=(.068*surfacePlate-.051*tipPlate+.269*hardEdge-.125*(1.-smooth(.054,.22,split))*hardEdge)
+        *(1.-smooth(.79,1.,r))
       const roll=.041*sin(x*1.63+z*.81)*(1.-smooth(.76,1.,r))
       const y=h+.16-.26*r*r-rounded+rough+face+roll
       row.push([x,y,END+z])
@@ -1380,14 +1420,17 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
   if(base<END){
     footway(m,base)
     stoneWalk(m,base,SPAN,{path,floor,groundY,wetBank})
+    treadRoots(m,base,SPAN,{groundY,random},wetBank)
 
     roughClimb(m,base)
     scrambleRibs(m,base,SPAN,{path,floor,limit,groundY,random})
     forest(m,base)
     litter(m,base)
     waterways(m,base)
+    mossSeep(m,base,SPAN,{path,groundY,random})
   }
   sights(m,base,yakusugi,named)
+  arrivalGarden(m,base,SPAN,{groundY,wetBank,random})
   paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern,nativeFlora:useNative})
   return {...m.pack(),stems:m.stems}
 }

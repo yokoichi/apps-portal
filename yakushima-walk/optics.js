@@ -1,3 +1,4 @@
+import {seepOpticsGLSL} from './moss-seep.js?v=1'
 import {rippleFieldGLSL} from './ripple-field.js?v=1'
 import {bedLightGLSL} from './bed-light.js?v=1'
 import {currentGLSL} from './flow-grid.js?v=1'
@@ -12,6 +13,7 @@ uniform float probeMix, reflectionTier;
 ${currentGLSL}
 ${bedLightGLSL}
 ${rippleFieldGLSL}
+${seepOpticsGLSL}
 float sceneDepth(vec2 p){return .059995/max(.000021,1.000021-texture(beforeDepth,p).r);}
 vec3 eyeRay(vec2 p){
   vec2 ndc=p*2.-1.;
@@ -95,6 +97,7 @@ void main(){
   vec3 normal0=normalize(normal);
   vec3 ray=world-eye;float distanceToWater=length(ray);
   vec3 dir=ray/max(.002,distanceToWater);
+  bool seep=kind==75;
   bool cascade=kind==24&&world.z<61.;
   bool ford=kind==24&&!cascade;
   // Small surface overlays still have their original grounded curves.
@@ -141,8 +144,8 @@ void main(){
     pixel=vec4(color,rope*broken*min(.78,lightness)*(1.-solved*.32));
     return;
   }
-  vec2 s=ford?uv*vec2(.31,.36):cascade?uv*vec2(.69,.48):world.xz*vec2(.19,.36);
-  float rate=ford?-.29:cascade?.62:.22;
+  vec2 s=seep?uv*vec2(.57,.78):ford?uv*vec2(.31,.36):cascade?uv*vec2(.69,.48):world.xz*vec2(.19,.36);
+  float rate=seep?.37:ford?-.29:cascade?.62:.22;
   vec2 flow=s+vec2(.021*time,rate*time);
   vec2 crossflow=vec2(s.x*1.53+s.y*.29,s.y*.58)+vec2(.036*time,rate*1.51*time);
   vec2 t=vec2(delta(flow,vec2(.011,.0)),delta(flow,vec2(.0,.018)));
@@ -194,7 +197,10 @@ void main(){
   float disjoint=abs(refractedDepth-zBed)/max(.64,distanceUnder*.88);
   float accept=inView*smoothstep(P.z-.009,P.z+.11,refractedDepth)*(1.-smoothstep(.77,2.6,disjoint));
   vec3 bed=linear(texture(beforeColor,mix(original,shift,accept)).rgb);
-  vec3 extinction=exp(-mix(vec3(.96,.51,.395),vec3(.86,.410,.333),solved)*underwaterRay);
+  float canyon=(!cascade&&!seep&&!ford)?smoothstep(43.,61.,world.z)*(1.-smoothstep(96.,112.,world.z)):0.;
+  vec3 attenuation=mix(vec3(.96,.51,.395),vec3(.86,.410,.333),solved);
+  attenuation=mix(attenuation,vec3(1.006,.535,.431),canyon*.77);
+  vec3 extinction=exp(-attenuation*underwaterRay);
   vec3 scattered=mix(vec3(.035,.108,.098),vec3(.024,.080,.063),solved*.79)*(1.+.20*n(flow*.73));
   float shadeValue=sunlight(world,N);
   float shiver=mix(n(crossflow*vec2(2.37,1.35)+slope*.24),surge,solved*.88);
@@ -216,11 +222,18 @@ void main(){
   vec3 paleBed=bed*spread*(1.+vec3(.85,.94,.78)*fineBed*.82)
     +vec3(.018,.029,.020)*fineBed;
   vec3 transmitted=paleBed*extinction+scattered*(1.-extinction);
+  // The river on the bridge look-down has luminous shallow stones, but
+  // the narrow slot below the shaded bank is deep and desaturated.
+  float poolShade=smoothstep(.18,.97,thickness)*canyon;
+  transmitted*=mix(vec3(1.),vec3(.61,.79,.83),poolShade*(.44+.37*(1.-shadeValue)));
+  transmitted=mix(transmitted,transmitted*vec3(.70,.95,1.06),.35*poolShade);
   vec3 reflectRay=reflect(dir,N);
   vec3 reflected=reflectionProbe(reflectRay,cascade?2.9:1.5);
   float fresnel=.0204+.9796*pow(1.-vFacing,5.);
   if(reflectionTier>.5&&distanceToWater<30.&&fresnel>.073&&reflectRay.y>.037&&!cascade)
     reflected=geometryReflection(world+N*.038,reflectRay,N,reflected);
+  float rippled=smoothstep(.30,.86,.72*surge+.28*n(crossflow*.94));
+  reflected*=mix(vec3(1.),vec3(.64,.783,.76)+.20*rippled,canyon*(.27+.59*(1.-shadeValue)));
   vec3 c=mix(transmitted,reflected,fresnel*(cascade?.67:.90-.12*quiet));
   float banding=.43*n(flow)+.34*n(crossflow*vec2(2.3,.81))+.23*n(s*.61);
   float bit=smoothstep(.563,.733,banding);
@@ -245,6 +258,7 @@ void main(){
   float flecks=seam*smoothstep(.50,.71,surge)*.44+shortFoam*(cascade?.065:.026);
   float inherit=cascade?.33*drop:0.;
   float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
+  if(seep)foam=foam*.49+seepMovement(uv,clear);
   if(!cascade&&edgeCurl>.015){
     float shape=.63*shortFoam+.37*sweep;
     float broken=smoothstep(.48,.83,shape)*smoothstep(.23,.76,surge);
@@ -264,13 +278,20 @@ void main(){
     float body=belly*cut*slit*smoothstep(.069,.33,1.-normal0.y);
     foam=max(foam,.81*body*(.57+.43*smoothstep(.27,.74,lace)));
   }
-  float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.);
+  float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.)*(seep?.48:1.);
   c+=solar*vec3(.79,.68,.54)*shadeValue*(.22+.88*mix(n(crossflow),surge,solved*.76));
   c+=vec3(.13,.19,.24)*smoothstep(.615,.78,mix(sweep,surge,solved*.74))*fresnel*(.38+.62*shadeValue);
-  c=mix(c,vec3(.71,.78,.744)*(.76+.24*shadeValue),clamp(foam,.0,.84));
+  c=mix(c,vec3(.71,.78,.744)*(.72+.28*shadeValue),clamp(foam,.0,.84));
   float haze=smoothstep(8.,45.,distanceToWater);
+  if(seep){
+    float seepRipple=smoothstep(.31,.82,n(vec2(uv.x*2.9,uv.y*1.61+time*.81)));
+    c=mix(c,transmitted*.76+reflected*.24,.40+.29*seepRipple);
+    c*=mix(vec3(.55,.71,.74),vec3(.70,.83,.82),seepRipple);
+  }
   vec3 colour=mix(encoded(c),vec3(.474,.609,.647),haze*.54);
   float edge=1.-smoothstep(.81,1.045,abs(uv.x));
-  pixel=vec4(colour,(cascade?.86:.95)*(.18+.82*edge));
+  float opacity=(cascade?.86:.95)*(.18+.82*edge);
+  if(seep)opacity*=lightness*mix(.49,1.,smoothstep(.01,.14,thickness));
+  pixel=vec4(colour,opacity);
 }
 `;

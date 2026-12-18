@@ -28,3 +28,14 @@ test('view-plane culling cannot remove an intersecting mesh at diagonal and pitc
    }
  assert.equal(visibleBounds(origin,eye,[0,0,-1],[-1,0,0],[0,1,0],1,1),false)
 })
+
+test('off-trail water uses its own bounds and does not copy the opaque scene when facing away',async()=>{
+  const {indexedBounds}=await import('../yakushima-walk/mesh-bounds.js')
+  const v=new Float32Array([-5,0,10,-4,0,10,-4,1,14,7,0,1,9,1,1,9,1,6]),f=new Uint32Array([0,1,2,3,4,5])
+  const bounds=indexedBounds(v,f,3,3,.2)
+  assert(bounds[0]>7.8)
+  const eye=[0,1,3],up=[0,1,0]
+  assert(visibleBounds(bounds,eye,[1,0,0],[0,0,-1],up,1.4,1.2))
+  assert(!visibleBounds(bounds,eye,[-1,0,0],[0,0,1],up,1.4,1.2))
+  assert.notEqual(bounds,meshBounds(v,3,.2))
+})

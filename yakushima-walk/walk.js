@@ -220,7 +220,7 @@ let photoPending=false
 $('#photo').addEventListener('click',async()=>{
   if(!renderer||photoPending||slides)return
   halt()
-  const imageView={...view},frameClock=clock,locationName=STOPS[stage]?.name||'白谷雲水峡'
+  const imageView={...view,still:true},frameClock=clock,locationName=STOPS[stage]?.name||'白谷雲水峡'
   photoPending=true
   const button=$('#photo')
   button.setAttribute('aria-busy','true')

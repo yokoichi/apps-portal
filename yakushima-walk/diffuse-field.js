@@ -29,7 +29,7 @@ export async function decodeDiffuse(buffer){
 export async function loadDiffuse(){
   try{
     if(typeof DecompressionStream!=='function')return null
-    const r=await fetch(new URL('./materials/forest-irradiance.yil?v=2',import.meta.url))
+    const r=await fetch(new URL('./materials/forest-irradiance.yil?v=3',import.meta.url))
     return r.ok?await decodeDiffuse(await r.arrayBuffer()):null
   }catch{return null}
 }

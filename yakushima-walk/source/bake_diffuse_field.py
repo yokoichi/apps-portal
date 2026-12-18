@@ -16,6 +16,7 @@ from mathutils.bvhtree import BVHTree
 p=argparse.ArgumentParser()
 p.add_argument('--in',dest='src',type=Path,required=True)
 p.add_argument('--out',type=Path,required=True)
+p.add_argument('--bounce',action='store_true')
 a=p.parse_args(sys.argv[sys.argv.index('--')+1:])
 N,M,SPAN=(json.loads((a.src/'size.json').read_text())[k] for k in ('width','height','span'))
 anchors=np.fromfile(a.src/'anchors.f32',dtype='<f4').reshape((M,N,3))
@@ -28,6 +29,12 @@ for i in range(27):
     dirs.append(Vector((math.cos(az)*sin,mu,math.sin(az)*sin)))
 dirs+= [Vector((math.cos(i*math.tau/6)*.96,.279,math.sin(i*math.tau/6)*.96)) for i in range(6)]
 RADIUS=34.
+# Approximated linear reflectances per exported surface class. Geometry,
+# normal and the secondary visibility are measured from Blender BVHs.
+albedo={1:(.211,.157,.103),2:(.167,.103,.066),3:(.247,.247,.213),
+        4:(.079,.198,.086),5:(.071,.252,.104)}
+SKY=tuple(Vector(x) for x in ((-.40,.85,-.35),(.61,.73,.30),(-.56,.71,.44),(.31,.92,-.23)))
+
 
 @lru_cache(maxsize=7)
 def tile(i):
@@ -75,6 +82,38 @@ def trace(origin,ray,S,T,ks,kt):
         edge=trans*ray.x
     return trans,forest,local,edge
 
+def bounced(hit, cast, material, solid, leaves, salt):
+    if hit[0] is None: return (0.,0.,0.)
+    p,N,_,distance=hit
+    N=N.copy()
+    if N.dot(cast)>0: N.negate()
+    # A side-facing leaf receives lateral skylight too; backward rays
+    # never see through the hit surface or bounce on its own triangle.
+    ray=SKY[salt%4].copy()
+    if ray.dot(N)<.075:
+        ray=(ray+N*(.16-ray.dot(N))).normalized()
+    start=p+N*.024+ray*.019
+    obstruction=solid.ray_cast(start,ray,22.)
+    if obstruction[0] is None:
+        veil=leaves.ray_cast(start,ray,26.)
+        screen=.47 if veil[0] is not None else .98
+    else:
+        # Fully occluded surfaces inherit just a very small ambient floor,
+        # not light leaking around an opaque old cedar wall.
+        screen=.14+.16*min(1.,obstruction[-1]/16.)
+    angle=.20+.80*max(.0,N.dot(ray))
+    w=angle*screen*(.44+.56*max(0.,1.-distance/RADIUS))
+    return tuple(w*t for t in albedo.get(int(material),albedo[3]))
+
+def traceLight(origin,d,S,T,ks,kt,salt):
+    h=S.ray_cast(origin,d,RADIUS)
+    s=h[-1] if h[0] is not None else RADIUS
+    plant=T.ray_cast(origin,d,s)
+    block=(.33 if kt[plant[2]]==4 else .58) if plant[0] is not None else 0.
+    p=bounced(plant,d,kt[plant[2]],S,T,salt) if plant[0] is not None else (0.,0.,0.)
+    u=bounced(h,d,ks[h[2]],S,T,salt+1) if h[0] is not None else (0.,0.,0.)
+    return tuple(block*p[i]+(1.-block)*u[i] for i in range(3))
+
 for i in range(24):
     start=i*SPAN//2;end=min(M,(i+1)*SPAN//2)
     if start>=end:break
@@ -85,17 +124,25 @@ for i in range(24):
             # Sample two room heights so translucent fern shade and the
             # more open trunk line don't share a flat colored strip.
             sky=[0.,0.]
-            leaves=0.;wood=0.;east=0.
+            leaves=0.;wood=0.;east=0.;bounce=np.zeros(3,dtype=np.float64)
             for h,h0 in enumerate((.68,2.44)):
                 q=Vector((x,g+h0,z))
-                for d in dirs:
+                for ri,d in enumerate(dirs):
                     trans,forest,local,lateral=trace(q,d,S,T,ks,kt)
                     sky[h]+=trans
                     leaves+=forest;wood+=local
                     east+=lateral
+                    if a.bounce and (ri<9 or ri%4==0):
+                        bounce+=traceLight(q,d,S,T,ks,kt,ri+k+3*j+h)
             count=len(dirs)
             style=leaves/(max(1.,leaves+wood))
             xbias=.5+1.35*east/(max(4.,sky[0]+sky[1]))
+            if a.bounce:
+                red,green,blue=(float(b) for b in bounce/30.)
+                greenery=max(0.,green-red*.91)
+                style=.24*style+.76*min(1.,max(.0,.43+1.77*greenery-.58*max(0.,red-green)))
+                strength=min(.073,green*.42+red*.22)
+                sky=[min(count,t+strength*count) for t in sky]
             field[j,k]=[min(1.,f/count) for f in sky]+[style,min(.98,max(.02,xbias))]
     print('probe tile',i,'grid rows',end-start,flush=True)
     del S,T

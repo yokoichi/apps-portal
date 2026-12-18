@@ -22,3 +22,17 @@ export function visibleBounds(b,eye,F,R,U,lx,ly){
   }
   return true
 }
+
+// Cull only the transparent portion. The opaque bank still catches
+// shade, and includes every rock visible past the edge of the water.
+export function indexedBounds(vertices,indices,from,stride,pad=.21){
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
+  for(let j=from;j<indices.length;j++){
+    const p=indices[j]*stride
+    for(let k=0;k<3;k++){
+      const value=vertices[p+k]
+      lo[k]=Math.min(lo[k],value);hi[k]=Math.max(hi[k],value)
+    }
+  }
+  return from<indices.length?lo.map((v,i)=>(v+hi[i])*.5).concat(lo.map((v,i)=>(hi[i]-v)*.5+pad)):null
+}

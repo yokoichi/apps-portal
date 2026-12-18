@@ -49,13 +49,13 @@ export function summitCanopy(dem){
   }
   // Alternating groups of wind-shaped large crowns and younger understory
   // give the near slopes discontinuous rims. Leave occasional open gullies.
-  for(let clump=0;clump<470&&n+24<=nearBudget*3;clump++){
+  for(let clump=0;clump<445&&n+81<=nearBudget*3;clump++){
     const column=384+(random()-.5)*(random()<.86?302:417)
     const row=8+17*Math.sqrt(random())
     const spread=2.7+random()*6.3
     const mass=.80+.85*random(),stand=.933+random()*.13
     const clusters=9+Math.floor(12*random())
-    for(let tree=0;tree<clusters&&n+24<=nearBudget*3;tree++){
+    for(let tree=0;tree<clusters&&n+81<=nearBudget*3;tree++){
       const theta=random()*6.2831853,reach=Math.sqrt(random())*spread
       const i=Math.floor(column+Math.cos(theta)*reach*38/(row+2))
       const j=Math.floor(row+Math.sin(theta)*reach*.21)
@@ -69,20 +69,37 @@ export function summitCanopy(dem){
       const z=ground[a+2]*u+ground[b+2]*v+ground[c+2]*w
       const d=Math.hypot(x,z-END)
       if(d<45||d>145||z<END+8||y>top-11||ground[a+4]<.52)continue
-      const size=mass*(.63+.59*random()),width=size*(.67+.58*random())
-      const height=size*(.36+.39*random())
+      const size=mass*(.55+.69*random()),width=size*(.63+.72*random())
+      const height=size*(.35+.46*random())
       const sides=5+Math.floor(random()*4),phase=6.2831853*random()
       tint=stand+random()*.09-.045
       variant=random()
       const first=used
-      point(x,y+height,z,ground[a+3]*.51,1,ground[a+5]*.51,1)
+      const centerLean=.21*Math.sin(phase)
+      const broad=variant>.26
+      point(x+size*centerLean,y+height,z+width*.10*Math.cos(phase),ground[a+3]*.51,1,ground[a+5]*.51,1)
       for(let k=0;k<sides;k++){
-        const angle=phase+(k+(random()-.5)*.40)*6.2831853/sides
-        const dx=Math.cos(angle),dz=Math.sin(angle),r=.75+.48*random()
+        const angle=phase+(k+(random()-.5)*.53)*6.2831853/sides
+        const dx=Math.cos(angle),dz=Math.sin(angle),r=.71+.59*random()
         const px=x+size*r*dx,pz=z+width*r*dz
-        point(px,support(px,pz,j)-.079,pz,dx,.34+.44*random(),dz,0)
+        point(px,support(px,pz,j)-.105,pz,dx,.27+.40*random(),dz,0)
+        if(broad){
+          // Asymmetric shoulders of the larger crowns leave a
+          // discontinuous edge instead of the earlier conical mounds.
+          const hand=.52+.21*Math.sin(k*1.28+phase)+.12*random()
+          const wx=x+size*hand*dx+size*centerLean*.47,wz=z+width*hand*dz
+          const gy=support(wx,wz,j)
+          const step=(.64+.17*Math.sin(k*1.78-phase))*height
+          point(wx,gy+step,wz,dx*.51,.69+.31*random(),dz*.52,.64+.30*variant)
+        }
       }
-      for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
+      if(broad)for(let k=0;k<sides;k++){
+        const ll=first+1+k*2,rr=first+1+2*((k+1)%sides)
+        face(first,rr+1,ll+1)
+        face(ll+1,rr, ll)
+        face(rr+1,rr,ll+1)
+      }
+      else for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
     }
   }
   // Behind the near shoulders the canopy comes and goes in bands of

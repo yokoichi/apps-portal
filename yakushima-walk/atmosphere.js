@@ -10,13 +10,13 @@ export function cloudSpan(altitude,up){
 }
 export const cloudFormation=`
 const vec3 cloudCentres[9]=vec3[9](
-  vec3(-173.,111.,848.),vec3(-129.,131.,851.),vec3(-75.,129.,921.),
-  vec3(-228.,112.,773.),vec3(-142.,116.,924.),vec3(226.,115.,991.),
-  vec3(267.,137.,985.),vec3(132.,115.,1042.),vec3(22.,110.,438.));
+  vec3(-213.,115.,847.),vec3(-186.,136.,844.),vec3(-99.,148.,894.),
+  vec3(-265.,118.,779.),vec3(-102.,117.,986.),vec3(238.,121.,953.),
+  vec3(260.,144.,931.),vec3(79.,130.,836.),vec3(-19.,153.,458.));
 const vec3 cloudRadii[9]=vec3[9](
-  vec3(119.,29.,112.),vec3(77.,40.,87.),vec3(58.,40.,85.),
-  vec3(88.,30.,94.),vec3(105.,25.,107.),vec3(136.,27.,148.),
-  vec3(93.,42.,98.),vec3(123.,26.,119.),vec3(109.,29.,89.));
+  vec3(93.,25.,98.),vec3(67.,36.,78.),vec3(42.,32.,58.),
+  vec3(81.,32.,68.),vec3(58.,22.,72.),vec3(112.,31.,126.),
+  vec3(83.,39.,89.),vec3(67.,31.,84.),vec3(67.,21.,68.));
 // The same silhouettes also shade the slope, under a directional sun.
 float cloudFormationAt(vec3 p){
   p.x+=time*.28;
@@ -73,18 +73,18 @@ vec3 cloudSky(vec3 ray,vec3 background){
     float rayLength=start+lengthOfStep*(float(i)+.52+variance*.21);
     vec3 point=eye+ray*rayLength;
     float altitude=(point.y-${CLOUD_BOTTOM}.0)/(${CLOUD_TOP-CLOUD_BOTTOM}.0);
-    float form=smoothstep(.018,.255,altitude)*(1.-smoothstep(.68,.995,altitude));
+    float form=smoothstep(.018,.255,altitude)*(1.-smoothstep(.79,.995,altitude));
     float envelope=cloudFormationAt(point);
     if(envelope<-.20)continue;
     float raw=cloudField(point,1.-lowSky);
     float fringe=smoothstep(.335,.691,raw);
-    float density=smoothstep(.091,.69,envelope+(raw-.56)*.88)*form*(.46+.54*fringe);
+    float density=smoothstep(.107,.69,envelope+(raw-.53)*1.31)*form*(.37+.63*fringe);
     if(density<.004)continue;
     float shadow=smoothstep(.12,.77,cloudFormationAt(point+sun*27.)+(raw-.59)*.36);
     float rim=1.-smoothstep(.052,.47,envelope);
-    vec3 cool=vec3(.554,.641,.718),warm=vec3(1.,.987,.952);
+    vec3 cool=vec3(.563,.674,.759),warm=vec3(.994,.987,.970);
     vec3 shade=mix(cool,warm,clamp(.30+altitude*.64+.34*rim-.31*shadow,0.,1.));
-    float opacity=1.-exp(-density*lengthOfStep*.040);
+    float opacity=1.-exp(-density*lengthOfStep*.047);
     scattering+=left*opacity*shade;
     left*=1.-opacity;
   }

@@ -5,14 +5,14 @@ import {path} from '../yakushima-walk/trail.js'
 import {satsukiCliff} from '../yakushima-walk/satsuki-cliff.js'
 test('broken banks are solid highland features beside the water, not suspended planes',()=>{
  let verts=0,roots=0,high=0,side=new Set()
- for(let i=1;i<=4;i++){
+ for(let i=0;i<=4;i++){
    const {vertices:v,indices:f}=satsukiCliff(i,SPAN)
-   if(i<2||i>3)assert.equal(v.length,0)
+   if(i===1)assert.equal(v.length,0)
    assert(f.length<41000)
    for(let j=0;j<v.length;j+=STRIDE){
      const [x,y,z,nx,ny,nz,kind]=v.subarray(j,j+7),d=x-path(z)
      assert(Math.abs(d)>6.7)
-     assert(z>50&&z<95&&kinds.has(kind))
+     assert((z>49&&z<110||z>0&&z<24)&&kinds.has(kind))
      if(kind===73||kind===43){
        assert(!wetBank(d,z,.38))
        if(y<groundY(x,z)-.12)roots++

@@ -72,3 +72,55 @@ high range of the blue channel. The original DEM and the old low-scale
 glint fallback remain intact. Spectral classification did not resolve
 the shaded, narrow river as open water; only the visible corridor was
 traced and refined by local contrast. Do not use this as hydrology data.
+
+## December visual pass: forest shade and original leaf material
+
+- The [Environment Ministry's field survey of Kusugawa](https://www.env.go.jp/content/900493093.pdf#page=12)
+  describes larger edge stones, smaller shims and irregular drainage gaps.
+  That informs the placed granite. The steep last approach to Taikoiwa
+  is a separate unpaved scene and the route geometry is unchanged.
+- The grass and rocks around the very small rainwater runnel in the
+  moss grove are a scenic interpretation. It is not a waypoint, a mapped
+  tributary or a substitute for the main Shiratani crossing.
+- `build_midstory.py -- --out DIR --bank` produces the separate hooked
+  evergreen shelf meshes. It does not replace the standard saplings.
+- `bake_evergreen_blades.py -- --out DIR` creates two editable leaf vein
+  surfaces and 512 KiB of binary bake channels. Run
+  `pack_evergreen_blades.py --blades DIR/evergreen-blades.rgba --out flora/evergreen-cuticle.webp`
+  from the app directory. The shader reads height, roughness, pigment and
+  thickness; the alpha byte is not opacity. This additional map is
+  borrowed by neither the base fern atlas nor the terrain scan.
+- `bake_summit_crowns.py` produces 576-square RGBA exactly as shown in the
+  script. The original editable vegetation and atlas contain no mapped
+  imagery. The near terrain physically seats crown edge vertices against
+  the actual base triangles; the deeper mountain keeps the original DEM.
+
+Regenerate diffuse access from the current scene as follows:
+
+```sh
+node yakushima-walk/source/export_probe_geometry.mjs /tmp/white-valley-geometry
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python yakushima-walk/source/bake_diffuse_field.py \
+  -- --in /tmp/white-valley-geometry --out /tmp/white-valley-light --bounce
+```
+
+The bake is a sampled sky/view and one-bounce color approximation, not a
+realtime path tracer. Blue stores an estimate of nearby reflected foliage,
+not photo color. Only the compact light field belongs in the published
+site. Regenerate if scenery or its position changes; the sky tint is
+faded until after the referenced regions can appear.
+
+## Static web delivery
+Keep the readable modules with the project. Before publishing, generate
+the browser entry and its content-addressed code parts at the app root:
+
+```sh
+node yakushima-walk/source/build_browser_bundle.mjs /path/to/esbuild
+```
+
+The build uses esbuild 0.28.2 only during authoring. The public runtime
+still uses standard WebGL2, and makes no new framework requests. Keep
+`loading.js` independent so it can show the static option when the visitor
+cannot load the main script. Review the diff to make sure textures,
+workers, and the DEM remain lazy. Assets fetched via `new URL` continue
+to resolve beside the entry (not to a different site or prefix).

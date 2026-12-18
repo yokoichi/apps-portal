@@ -1,3 +1,5 @@
+import {steepRoot} from './ravine-profile.js?v=1'
+import {isHighCanopyGap} from './beam-paths.js?v=1'
 // A pair of thin forest strips, not a forest painted over the entire valley.
 // Three staggered bands are visible from the trail in either direction.
 import {path,floor,limit} from './trail.js?v=7'
@@ -16,7 +18,7 @@ export function forestAllowed(d,z){
   const s=abs(d)
   const ravine=z>=50&&z<92
   if(z<24||z>=540||s<2.95||s>(ravine?25.0:19.)||wetBank(d,z,2.3))return false
-  if(ravine&&s<9.14)return false
+  if(ravine&&s<9.14||d>13.4&&d<19.8&&z>80.3&&z<87.1)return false
   if(z<49&&s<4.16)return false
   if(z>116&&z<145)return false
   if(z>147&&z<169&&s<8.7)return false
@@ -44,7 +46,7 @@ function tree(m,p,r,h,layer,casters){
   const bend=shift(p,az,lean*.23,h*(layer===0?.23:.29)), fork=shift(p,az+.32,lean*.54,h*.56)
   const crown=shift(p,az,lean*.89,h*.83),tip=shift(p,az-.24,lean,h)
   const heel=shift(p,az+PI,r*.14)
-  m.tube([heel,bend,fork,crown,tip],[r*1.49,r*.93,r*.71,r*.39,r*.065],BARK,sides,light,r*1.5)
+  m.tube([heel,bend,fork,crown,tip],[r*1.49,r*.93,r*.71,r*.39,r*.065],BARK,sides,light,r*1.5,undefined,true)
   // The foreground saplings flare into the very same terrain triangles.
   if(layer===0)for(let k=0;k<3;k++){
     const a=az+k*2.39,stem=shift(p,a,r*.49,r*2.2)
@@ -70,9 +72,11 @@ function tree(m,p,r,h,layer,casters){
       const s=interpolate(turn,to,(i%3)*.5)
       const angle=a+(i%2?1:-1)*(.54+.85*R())
       const run=h*(.115+.092*R()),rise=run*(-.3+.6*R())
-      if(!clearBranch(s,shift(s,angle,run,rise),run*.38))continue
+      const tip=shift(s,angle,run,rise)
+      if(!clearBranch(s,tip,run*.38))continue
       const kind=leafy?(i%3===0?LEAF:BROAD):NEEDLE
       const branchTint=light*(.89+.44*R()),curve=layer===0?run*.12:0
+      if(isHighCanopyGap(s,tip)&&i%3!==2)continue
       m.spray(s,angle,run,run*(leafy?.83:.68),rise,kind,branchTint,curve)
       // Same vertices and UV mask, only a sparse subset (one or two
       // planes per bough) is sent to the depth-only pass.
@@ -117,7 +121,7 @@ export function canopyTile(i,side,stems=[]){
       const d=side*([3.08,6.65,11.75][layer]+[2.68,3.96,6.5][layer]*R()+lean+slope)
       const r=[.13,.21,.2][layer]+R()*[.14,.25,.25][layer]
       const h=[4.15,6.8,8.3][layer]+[2.55,4.7,5.9][layer]*R(),x=path(z)+d
-      if(!forestAllowed(d,z)||abs(d)-r*1.6<=limit(z)+1.7)continue
+      if(!forestAllowed(d,z)||abs(d)-r*1.6<=limit(z)+1.7||steepRoot(x,z,r,groundY))continue
       if(stems.some(([sx,sz,sr])=>hypot(sx-x,sz-z)<(sr+r)*1.52+.30))continue
       if(trees.some(t=>hypot(t.x-x,t.z-z)<(t.r+r)*1.44+.43))continue
       const a=groundY(x,z)

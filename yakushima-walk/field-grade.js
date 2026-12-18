@@ -6,6 +6,7 @@ import {smooth,mix,clamp} from './trail.js?v=7'
 export const fieldCurve=y=>{
   y=clamp(y,0,1)
   return .72*y+.56*smooth(.098,.37,y)*(1-y)**.92+.28*y*smooth(.48,1,y)
+    +.137*smooth(.28,.63,y)*(1-smooth(.68,1,y))
 }
 export function fieldGrade(c,amount,leaf){
   const y=.2126*c[0]+.7152*c[1]+.0722*c[2]
@@ -13,14 +14,17 @@ export function fieldGrade(c,amount,leaf){
   const mask=amount*smooth(.03,.34,leaf)*(1-smooth(.22,.49,y))
   const verdant=amount*smooth(.052,.34,leaf)
   const bright=verdant*smooth(.258,.601,y),deep=verdant*(1-smooth(.141,.355,y))*smooth(.042,.101,y)
-  return [clamp(c[0]*v*(1-.22*.79*mask)*(1-.136*.97*deep+.15*1.12*bright),0,1),
+  return [clamp(c[0]*v*(1-.251*.83*mask)*(1-.136*.97*deep+.15*1.12*bright),0,1),
     clamp(c[1]*v*(1+.035*mask)*(1+.078*1.10*bright),0,1),
-    clamp(c[2]*v*(1+.38*.79*mask)*(1+.12*.97*deep-.15*1.12*bright),0,1)]
+    clamp(c[2]*v*(1+.43*.80*mask)*(1+.12*.97*deep-.15*1.12*bright),0,1)]
 }
 export const fieldGradeGLSL=`
 float fieldCurve(float y){
   y=clamp(y,0.,1.);
-  return .72*y+.56*smoothstep(.098,.37,y)*pow(1.-y,.92)+.28*y*smoothstep(.48,1.,y);
+  // Cool shadows stay dark. Only the exposed wood and waxy leaves
+  // rise through the upper midrange, with the same white endpoint.
+  return .72*y+.56*smoothstep(.098,.37,y)*pow(1.-y,.92)+.28*y*smoothstep(.48,1.,y)
+    +.137*smoothstep(.28,.63,y)*(1.-smoothstep(.68,1.,y));
 }
 vec3 fieldGrade(vec3 c,float amount){
   float y=dot(c,vec3(.2126,.7152,.0722));
@@ -29,7 +33,7 @@ vec3 fieldGrade(vec3 c,float amount){
   float cool=amount*smoothstep(.03,.34,foliage)*(1.-smoothstep(.22,.49,y));
   // The field photos separate wet, saturated, dark moss from the
   // neutral warm highlights seen through the brighter side of leaves.
-  vec3 c0=c*value*vec3(1.-.22*.79*cool,1.+.035*cool,1.+.38*.79*cool);
+  vec3 c0=c*value*vec3(1.-.251*.83*cool,1.+.035*cool,1.+.43*.80*cool);
   float verdant=amount*smoothstep(.052,.34,foliage);
   float bright=verdant*smoothstep(.258,.601,y);
   float deep=verdant*(1.-smoothstep(.141,.355,y))*smoothstep(.042,.101,y);

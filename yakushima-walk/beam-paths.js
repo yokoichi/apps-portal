@@ -8,9 +8,13 @@ export const beamAnchors=Object.freeze([
   [75.5,3.06,1.25,13.2,.13],
   [137.9,-1.72,.93,10.4,.24],
   [237.5,1.46,.78,11.2,.18],
-  [276.1,-2.29,.87,12.5,.24],
-  [291.7,-1.92,1.14,13.3,.16],
-  [308.5,2.64,.91,10.3,.32],
+  [274.72,2.51,.76,13.9,.41],
+  [276.1,-2.29,.93,15.9,.24],
+  [281.5,1.30,1.27,16.6,.30],
+  [285.41,-.29,.63,15.1,.20],
+  [289.82,-3.17,1.25,16.1,.16],
+  [292.41,1.82,.76,14.25,.35],
+  [308.5,2.64,1.02,14.4,.32],
   [356.9,-1.6,1.28,13.1,.20],
   [512.4,2.15,.93,10.2,.26]
 ].map(([z,d,r,len,h])=>Object.freeze([path(z)+d,floor(z)+h,z,r,len])))
@@ -23,6 +27,15 @@ function amount(p,a){
  return (1-smooth(.17,.98,radial))*smooth(.10,2.9,t)*(1-smooth(len*.75,len,t))
 }
 export const beamAt=p=>Math.max(...beamAnchors.map(a=>amount(p,a)))
+export function isHighCanopyGap(a,b){
+ if(a[2]<266||a[2]>312||a[1]<floor(a[2])+6.9)return false
+ const samples=[a,a.map((v,i)=>(v+b[i])*.5),b]
+ let count=0
+ for(const p of samples){
+   if(beamAt(p)>.39)count++
+ }
+ return count>1
+}
 const f=x=>Number(x.toFixed(5)).toFixed(5)
 export const beamPathGLSL=`
 float canopyColumn(vec3 p,vec3 centre,float radius,float len){
@@ -98,14 +111,18 @@ float integrateColumn(vec3 ray,float dist,vec3 origin,float r,float len,float lo
   if(reach.y-reach.x<.028)return 0.;
   float d=reach.y-reach.x;
   float light=0.;
-  int count=low>.5?2:3;
-  for(int i=0;i<3;i++){
+  int count=low>.5?2:5;
+  for(int i=0;i<5;i++){
     if(i>=count)break;
     float s=reach.x+(float(i)+.5)*d/float(count);
     vec3 point=eye+s*ray;
     float density=canopyColumn(point,origin,r,len);
     float clear=sampleCanopyLight(point);
-    light+=density*(.065+.935*clear);
+    float variation=.70+.30*sin(dot(point,vec3(.40,.79,.46))+sin(time*.25)*.22);
+    // Thin scatter remains around the edges of a narrow illuminated
+    // lobe even if one foliage sample fully covers its center.
+    float lightPatch=clamp(clear+.17*sampleCanopyLight(point+vec3(.24,.19,-.21)),0.,1.);
+    light+=density*(.079+.921*lightPatch)*variation;
   }
   return light*d/float(count);
 }

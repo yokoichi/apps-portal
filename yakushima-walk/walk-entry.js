@@ -1,0 +1,2385 @@
+import{STOPS,advance,advanceManual,band,clamp,floor,heading,limit,mix,path,scramble,smooth}from"./walk-part-CGE5DE55.js";var min=Math.min;function ravineTerrace(y,d,z,stream2){if(z<82||z>109||d<7.5)return y;let cutoff=stream2.x+stream2.width,e=d-cutoff;if(e<.29||e>8.6)return y;let weight=band(82,90,98,108,z)*smooth(.29,.84,e)*(1-smooth(6.55,8.55,e)),stagger=.2*Math.sin(z*.93)+.16*Math.cos(z*.517)-.082*Math.sin(d*1.2+z*1.7),q=e+stagger,lip=stream2.h+.63+1.78*smooth(.3,1.33,q)+.77*smooth(1.08,1.63,q),block=3.59*smooth(1.82,3.31,q)+2.33*smooth(3.41,4.63,q),crest=2.75*smooth(4.8,6.63,q)+1.33*smooth(6.43,7.45,q),floor2=lip+block+crest+.27*Math.sin(z*.82+d*.52)+.14*Math.sin(d*3.77-z*.63);return y+(min(y,floor2)-y)*weight}function steepRoot(x,z,r,ground){if(z>150)return!1;let u2=Math.max(.31,r*1.21),left=ground(x-u2,z),right=ground(x+u2,z),down=ground(x,z-u2),up3=ground(x,z+u2);return Math.max(Math.abs(left-right),Math.abs(down-up3))>u2*2.16}var ravineGlazeGLSL=`
+float gorgeGranite(vec3 p,float offset,vec3 N){
+  float reach=smoothstep(82.,90.,p.z)*(1.-smoothstep(100.,109.,p.z));
+  float lower=(1.-smoothstep(14.,22.,p.z))*smoothstep(7.2,9.4,-offset)*(1.-smoothstep(12.,16.9,-offset));
+  float opposite=smoothstep(46.,53.,p.z)*(1.-smoothstep(63.,71.,p.z))*
+    smoothstep(8.4,10.65,-offset)*(1.-smoothstep(15.,21.,-offset));
+  return max(max(lower*.81,opposite*.94),reach*smoothstep(8.25,10.95,offset)*(1.-smoothstep(14.8,18.,offset)))
+    *smoothstep(.16,.76,1.-N.y);
+}
+`;var qs=Object.freeze([[143,152,185,209,.52],[236.8,252,309,344,.83],[341,356,394,409,.56]].map(Object.freeze));function treadAmount(z){return Math.max(...qs.map(([a,b,c,d,f3])=>f3*band(a,b,c,d,z)))}var f=n=>Number(n).toFixed(4),forestTreadGLSL=`
+float treadAmount(float z){
+  return max(${f(qs[0][4])}*smoothstep(${f(qs[0][0])},${f(qs[0][1])},z)*(1.-smoothstep(${f(qs[0][2])},${f(qs[0][3])},z)),
+    max(${f(qs[1][4])}*smoothstep(${f(qs[1][0])},${f(qs[1][1])},z)*(1.-smoothstep(${f(qs[1][2])},${f(qs[1][3])},z)),
+    ${f(qs[2][4])}*smoothstep(${f(qs[2][0])},${f(qs[2][1])},z)*(1.-smoothstep(${f(qs[2][2])},${f(qs[2][3])},z))));
+}
+float treadOffset(float d,float z){
+  return treadAmount(z)*(.112*sin(z*.81)+.076*sin(2.72*z+d*.84));
+}
+`;function treadRoots(m,base,span,env,isWet){if(treadAmount(base+.01)+treadAmount(base+.5*span)+treadAmount(base+.99*span)<.01)return 0;let{groundY:groundY2,random:random2}=env,R=random2(632211+base*8803),cache=m.R,roots2=0;m.R=R;let at=(d,z,lift)=>[path(z)+d,groundY2(path(z)+d,z)+lift,z];try{for(let z=base+.82+R();z<base+span-.6;z+=1.38+2.47*R()){let zone=treadAmount(z);if(zone<.21||z>156.8&&z<165.5||z>262.9&&z<274.2||R()<.26)continue;let s=R()>.48?1:-1,k=.37+.42*R(),off=.63+.65*R();if(isWet(s*off,z,.45)||isWet(s*2.14,z-.22,.46))continue;let hook=.23+.33*R(),anchor=at(s*(1.71+R()*.42),z-.36,-.16),joint=at(s*off,z+.1,-.047),tip=z+.5*R()+.26,reach=zone>.66?.03+.38*R():.47+.32*R();m.tube([anchor,at(s*off*1.17,z-.16,-.052),joint,at(s*reach,z+.31,-.06),at(s*(reach*.61-.17),tip,-.052)],[.15+.081*k,.12*k,.086*k,.034*k,.013],31,8,.72+.24*R()),R()>.33&&m.tube([joint,at(s*(off*.6+.25),z+hook,-.039),at(s*(off*.5+.22),z+hook+.36,-.052)],[.062*k,.035*k,.009],31,6,.68+.23*R());for(let j=0;j<2;j++){let d=s*(.49+.38*R()),zz=z+(.14+j*.25)*R()-.21,a=.039+R()**1.65*.093;isWet(d,zz,.21)||m.rock(at(d,zz,-a*.33),a,a*(.38+.48*R()),a*(.64+.56*R()),52,.62+.34*R(),6,0)}roots2++}}finally{m.R=cache}return roots2}var{sin,cos,abs,min:min2,max,hypot}=Math,START=262.7,END=284.1,curve=t=>t*t*(3-2*t),smooth3=(a,b,t)=>curve(max(0,min2(1,(t-a)/(b-a)))),seepActive=z=>z>=START&&z<=END;function seepBed(z){let q=(z-START)/(END-START),x=4.59+.55*sin(z*.43+.84)+.23*cos(z*.89)-.73*smooth3(265.2,271.3,z)*(1-smooth3(276.6,282.3,z)),fade=smooth3(START,START+3,z)*(1-smooth3(END-2.6,END,z)),width=min2(x-2.53,.71+.18*sin(z*.66+.2)+.17*cos(z*.31)+.12*sin(z*1.03)+.48*smooth3(267.1,269.4,z)*(1-smooth3(274.6,277.7,z)))*(.34+.66*fade),level=21.12+1.87*q+.21*smooth3(269.85,270.77,z)+.14*smooth3(275.4,276.45,z)+.23*smooth3(279.5,280.75,z);return{x,width,fade,level}}function seepDepth(d,z){if(!seepActive(z))return 0;let{x,width,fade}=seepBed(z);return(1-smooth3(width*.42,width+.42,abs(d-x)))*fade}function carveSeep(y,d,z){if(!seepActive(z))return y;let{x,width,fade,level}=seepBed(z),p=abs(d-x);if(p>width+1.36||fade<.002)return y;let near=(1-smooth3(width*.65,width+1.27,p))*fade,bed=min2(y,level-.195-.097*cos(z*.31+d*1.7)-.123*(1-smooth3(.08,width,p))),down=y+(bed-y)*near,shoulder=smooth3(width*.53,width*1.03,p)*(1-smooth3(width*1.24,width+1.16,p))*fade;return down+max(0,level+.107+.092*sin(z*.61+d*.3)-down)*shoulder}function mossSeep(m,base,span,{path:path2,groundY:groundY2,random:random2}){let begin=max(base,START),end=min2(base+span,END);if(end-begin<.01)return 0;let R=random2(578702+base*771),resolution=7,n=Math.ceil((end-begin)*8),pose=(z,s)=>{let{x,width,level}=seepBed(z),d=x+s*width;return[path2(z)+d,level+.019*cos(z*3.61+s*4.55)+.01*sin(z*5.84+s*9.14),z]},kept=0;for(let j=0;j<=n;j++){let z=begin+(end-begin)*j/n;for(let i=0;i<=resolution;i++){let u2=i/resolution*2-1,p=pose(z,u2),a=pose(z-.018,u2),b=pose(z+.018,u2),s=pose(z,u2-.018),t=pose(z,u2+.018),D=b.map((v2,k)=>v2-a[k]),Q=t.map((v2,k)=>v2-s[k]),N=[D[2]*Q[1]-D[1]*Q[2],D[0]*Q[2]-D[2]*Q[0],D[1]*Q[0]-D[0]*Q[1]],length=hypot(...N)*(N[1]<0?-1:1)||1;N=N.map(v2=>v2/length);let fade=seepBed(z).fade,g=groundY2(p[0],z);fade<.02&&(p[1]=min2(p[1],g-.07)),g<p[1]-.04&&fade>.25&&kept++;let v=m.point(p,N,75,fade,u2,z*.57);j&&i&&m.cell(v-resolution-2,v-resolution-1,v,v-1)}}for(let z=begin+.42+R()*.7;z<end-.18;z+=.44+R()**.73*1.1){let{x,width,fade,level}=seepBed(z);if(fade<.45)continue;let side2=R()<.49?-1:1,d=x+side2*width*(.38+.66*R()),[xx,,zz]=pose(z,(d-x)/width),g=groundY2(xx,zz),w=.14+R()**.84*.51;if(g>level+.18||g<level-.75)continue;let height=(.52+R()*.48)*w,p=[xx,min2(level+.08,g+height*.51),zz];if(m.rock(p,w,height,w*(.67+R()*.59),26,.66+R()*.25,10,1.04,"rockbank"),z>268&&z<274.9&&R()>.34){let q=pose(z+.17,side2*.12),g0=groundY2(q[0],q[2]),s=.16+.22*R();q[1]=min2(g0+s*.38,level+.017),m.rock(q,s,s*(.68+.18*R()),s*(.61+R()*.43),26,.75+.17*R(),10,.94,"outcrop")}if(R()>.47)for(let j=0;j<7;j++){let t=z+(R()-.5)*.29,u2=(d-x)/width*(.23+.61*R()),a=.024+R()**1.95*.083,p2=pose(t,u2);p2[1]=min2(p2[1]-.105,groundY2(p2[0],p2[2])+a*.22),m.rock(p2,a,a*(.39+.37*R()),a*(.62+R()*.66),52,.67+R()*.34,6)}}return kept}var seepOpticsGLSL=`
+float seepMovement(vec2 uv,float clear){
+  vec2 trace=vec2(uv.x*1.63+.13*sin(uv.y*2.1),uv.y*.76+time*.38);
+  float flow=.63*n(trace)+.37*n(trace*vec2(3.45,1.04));
+  float lips=smoothstep(.49,.75,flow);
+  return (.012+.105*lips)*clear*(1.-smoothstep(.50,.96,abs(uv.x)));
+}
+`;var kusugawaSegment=z=>z>=93&&z<116,unit=(x,y,z)=>{let s=Math.hypot(x,y,z)||1;return[x/s,y/s,z/s]};var min3=Math.min;function generator(seed){return()=>(seed=Math.imul(seed,1664525)+1013904223>>>0,seed/2**32)}function slab(m,z,d,w,l,h,angle,R,{path:path2,floor:floor2,groundY:groundY2},edge=!1){let x0=path2(z)+d,y0=groundY2(x0,z),mx=R()-.5,mz=R()-.5,q=.66+R()*.24,phase2=(R()-.5)*.55,A2=Math.cos(angle),B=Math.sin(angle),n=8,points=Array.from({length:n},(_,i)=>{let a=phase2+i*Math.PI/4,x=w*Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**.58*(.83+R()*.21),f3=l*Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**.61*(.81+R()*.26);return[x,f3,.009+.033*R()]}),lift=(x,zz,extra)=>edge?y0+h+extra:min3(floor2(zz)+.194,groundY2(x,zz)*.42+floor2(zz)*.58+h+extra),rockTint=.72+R()*.24,ind=[];for(let ring2=0;ring2<3;ring2++){let s=[.91,1,q][ring2],r=[];for(let i=0;i<n;i++){let[u2,v,k]=points[i],xx=x0+(u2*A2-v*B)*s,zz=z+(u2*B+v*A2)*s,skew=(u2*mx+v*mz)*.15+k,top=lift(xx,zz,skew),yy=ring2===0?min3(y0-.152,groundY2(xx,zz)-.133):ring2===1?min3(top-.065-.025*R(),groundY2(xx,zz)+(edge?.16:.085)):top,N=ring2<2?unit(u2/(w*w),ring2?.29:-.17,v/(l*l)):unit(-.08*mx,.97,-.1*mz);r.push(m.point([xx,yy,zz],N,edge?1:72,rockTint*(ring2===0?.66:ring2===1?.848:1),u2,v))}if(ind.push(r),ring2)for(let i=0;i<n;i++){let j=(i+1)%n,a=ind[ring2-1],b=ind[ring2];m.cell(a[i],b[i],b[j],a[j])}}let center=m.point([x0,lift(x0,z,.031),z],unit(-.08*mx,.97,-.1*mz),edge?1:72,rockTint*1.012,0,0);for(let i=0;i<n;i++)m.tri(ind[2][(i+1)%n],ind[2][i],center)}function stoneWalk(m,base,span,terrain2){if(base+span<=92||base>=117.5)return;let{path:path2,groundY:groundY2,wetBank:wetBank2}=terrain2,R=generator(903431),stamp=(z,d,w,l,h,angle,edge=!1)=>{z<base||z>=base+span||wetBank2(d,z,.37)||wetBank2(d-w*.7,z+l*.5,.23)||wetBank2(d+w*.7,z-l*.5,.23)||edge&&(groundY2(path2(z)+d,z)>terrain2.floor(z)+.23||Math.abs(d)<1.03)||slab(m,z,d,w,l,h,angle,generator(17337003+Math.round(z*5387+d*782)),terrain2,edge)};for(let z=93.42;z<116.2;){let side2=Math.sin(.66*z+.7)>0?1:-1,bare=z>100.38&&z<101.76||z>107.88&&z<109.99||z>114.45&&z<115.2,dz=.39+R()*.33,d0=.24*Math.sin(z*1.32)+side2*(.06+.03*R());if(!bare){let joint=side2*(.08+R()*.39)+d0,c=Math.min(.51,Math.max(-.51,joint)),stagger=side2*(.19+.29*R())+.1*Math.sin(z*2.14);for(let m2 of[-1,1]){let outside=m2*(.8+R()*.21),inner=c+m2*(.035+R()*.126),width=Math.abs(outside-inner)*(.36+R()*.092),d=(outside+inner)*.5+(R()-.5)*.15,r=R();(r>.14||m2<0&&z<99.7)&&stamp(z+m2*stagger*.5+(R()-.5)*.19,d,width,.19+R()*.24,.043+R()*.077,(R()-.5)*.68+m2*.17),r<.58&&stamp(z+m2*stagger*.39+.21,inner,.066+R()*.18,.069+R()*.121,.025+R()*.053,(R()-.5)*.96)}if(R()>.26){let d=side2*(1.09+R()*.23);stamp(z-.08,d,.31+R()*.19,.33+R()*.28,.136+R()*.125,(R()-.5)*.66,!0)}}for(let i=0;i<(bare?1:4);i++){let dz0=(R()-.5)*.48;stamp(z+dz0,side2*(.53+R()*.48),.031+R()*.066,.031+R()*.086,.016+R()*.029,R()*3.14)}z+=dz}}var STRIDE=10,namedTreesNear=z=>z>307&&z<421,namedTreesChunk=(i,span)=>i===Math.floor(356/span)||i===Math.floor(390/span),namedTreeSites=Object.freeze([[354.8,-4.11,.14,.88],[358.6,-3.52,.38,.9],[389.6,3.4,.032,.92]].map(Object.freeze));function placeNamedTree(pack,index,groundY2){let{vertices,indices}=pack[index],copy=new Float32Array(vertices),[Z,D,angle,scale]=namedTreeSites[index],cx=path(Z)+D,origin=groundY2(cx,Z),c=Math.cos(angle),s=Math.sin(angle);for(let i=0;i<vertices.length;i+=STRIDE){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),zz=Z+(x*s+z*c)*scale,xx=path(zz)+D+(x*c-z*s)*scale,d=1-.89*Math.min(1,Math.max(0,y)*.47),yy=origin+(groundY2(xx,zz)-origin)*d+y*scale-.079;copy.set([xx,yy,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:copy,indices}}function namedTreePlaque(m,z,d,label,groundY2){let x=path(z)+d,y=groundY2(x,z),S2=label===67?.71:.66;for(let q2 of[-1,1]){let xx=x+q2*S2*.36,ground=groundY2(xx,z+.059);m.box([xx,(y+.77+ground-.18)*.5,z+.059],.076,y+.77-ground+.18,.081,3,.78)}m.box([x,y+.765,z],S2,.29,.084,3,.86);let q=z-.047;m.rect([x-S2*.492,y+.626,q],[x+S2*.492,y+.628,q],[x+S2*.492,y+.903,q],[x-S2*.492,y+.907,q],label,.89)}function decodeNamedTrees(bytes){let v=new DataView(bytes);if(v.byteLength<36||v.byteLength>145e4||v.getUint32(0)!==1498108723||v.getUint16(4,!0)!==3||v.getUint16(6,!0)!==18)throw Error("NamedTrees header");let data=[],p=8;for(let j=0;j<3;j++){if(p+8>v.byteLength)throw Error("NamedTrees mesh header");let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>3e4||m<3||m>9e4||m%3||p+n*18+m*2>v.byteLength)throw Error("NamedTrees size");let vertices=new Float32Array(n*STRIDE),indices=new Uint32Array(m);for(let k=0;k<n;k++,p+=18){let xyz=[0,2,4].map(i=>v.getInt16(p+i,!0)/1e3),normal=[6,8,10].map(i=>v.getInt16(p+i,!0)),mag=Math.hypot(...normal),kind=v.getUint8(p+12);if(Math.abs(xyz[0])>10.8||Math.abs(xyz[2])>9||xyz[1]<-1.26||xyz[1]>19.4||mag<1e4||![37,44,54,55,64,69].includes(kind))throw Error("NamedTrees vertex");vertices.set([...xyz,...normal.map(x=>x/mag),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],k*STRIDE)}for(let k=0;k<m;k++,p+=2){let i=v.getUint16(p,!0);if(i>=n)throw Error("NamedTrees index");indices[k]=i}data.push({vertices,indices})}if(p!==v.byteLength)throw Error("NamedTrees extra bytes");return data}async function unpackNamedTrees(buffer){if(typeof DecompressionStream!="function"||buffer.byteLength<20||buffer.byteLength>74e4)throw Error("Compressed NamedTrees size");let h=new DataView(buffer),expected=h.getUint32(4,!0);if(h.getUint32(0)!==1498110515||expected<36||expected>145e4)throw Error("Compressed NamedTrees header");let raw=new Uint8Array(expected),reader=new Blob([new Uint8Array(buffer,8)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader(),offset=0;try{for(;;){let result=await reader.read();if(result.done)break;if(offset+result.value.length>expected)throw await reader.cancel(),Error("Compressed NamedTrees overflow");raw.set(result.value,offset),offset+=result.value.length}}finally{reader.releaseLock()}if(offset!==expected)throw Error("Compressed NamedTrees truncated");return decodeNamedTrees(raw.buffer)}async function loadNamedTrees(){try{if(typeof DecompressionStream!="function")return null;let r=await fetch(new URL("./flora/named-yakusugi.ykz?v=1",import.meta.url));return r.ok?await unpackNamedTrees(await r.arrayBuffer()):null}catch{return null}}var{sin:sin2,cos:cos2,abs:abs2,min:min4,max:max2,hypot:hypot2}=Math,TAU=Math.PI*2,layout=[[445.84,-3.5,1.28,2.3,.63,-.33],[458.4,3.8,1.42,2.38,1.22,.67],[462.4,4.33,1.56,2.71,.82,.56],[480.78,-3.09,1.19,2.36,1.22,-.36],[484.72,-3.82,1.26,2.85,.88,-.71],[498.4,3.46,1.21,2.24,1.16,.63],[501.78,4.24,1.53,2.58,1.38,.28],[511.68,-3.3,1.26,2.15,1.22,-.44],[515.7,-3.76,1.31,2.37,1.02,-.08],[525.99,3.11,1.2,2.28,.91,.45],[529.8,3.73,1.49,3.17,.79,.38],[536.79,-3.43,1.17,2.04,.54,.34]],roots=[[453.53,1.67,4.65,.197,-.39],[469.3,-1.59,4.31,.244,.36],[482.1,1.71,4.14,.232,.45],[493.2,-1.79,4.42,.203,.72],[508.6,1.49,3.53,.247,-.57],[523.1,-1.59,3.02,.202,.87],[531.3,1.61,3.14,.185,.41]],normalized=(a,b,c)=>{let d=hypot2(a,b,c)||1;return[a/d,b/d,c/d]},dir=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cross=(a,b)=>normalized(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]);function scrambleRibs(m,base,span,{path:path2,floor:floor2,limit:limit3,groundY:groundY2,random:random2}){if(base+span<441||base>539)return;let R=random2(88973+Math.floor(base*113)),N=23,profiles=[[.92,-.31],[1,-.16],[1.02,-.04],[.947,.19],[.87,.32],[.63,.42],[.35,.49],[.014,.57]];for(let[z,d,rx,rz,up3,yaw]of layout){if(z<base||z>=base+span)continue;let x0=path2(z)+d,c=cos2(yaw),s=sin2(yaw),field=[];for(let j=0;j<profiles.length;j++){let[r,y]=profiles[j],row=[];for(let k=0;k<N;k++){let a=k/N*TAU,scar=.14*sin2(a*3.3+z*.019)+.091*cos2(a*7+z*.047),x=r*sin2(a)*rx*(1+scar),Z=r*cos2(a)*rz*(1+scar),zz=z+s*x+c*Z,xx=x0+c*x-s*Z+.092*sin2(j*.86+a),D=xx-path2(zz),pad2=limit3(zz)+1;abs2(D)<pad2&&(D=Math.sign(d)*pad2,xx=path2(zz)+D);let h=groundY2(xx,zz),Y=h+up3*y+(j<3?.065:.112)*cos2(a*4.6+j*.88);j<2&&(Y=min4(Y,h-.12+.028*j)),row.push([xx,Y,zz])}field.push(row)}for(let j=0;j<profiles.length;j++)for(let k=0;k<N;k++){let p=field[j][k],a=dir(field[j][(k+1)%N],field[j][(k+N-1)%N]),b=dir(field[min4(j+1,profiles.length-1)][k],field[max2(0,j-1)][k]),n=cross(a,b),uv=k/N,v=m.point(p,n,35,.78+.19*sin2(k*.917+j*.43+z*.173),uv,j/(profiles.length-1));if(j){let next=k===N-1?v-k:v+1;m.cell(v-N,next-N,next,v)}if(j>=4&&j<=6&&n[1]>.36&&R()>.61){let w=.031+R()*.047,normal=n;(field.tufts??=[]).push([[p[0]+.003*n[0],p[1]+.004*n[1],p[2]+.003*n[2]],normal,w,.71+.18*R(),Math.round(R()*43525)])}}for(let t of field.tufts||[])m.tuft(...t)}for(let[z,d,l,root,tilt]of roots){if(z<base||z>=base+span)continue;let sign=Math.sign(d),at=(t,s=0)=>{let zz=z+t*l*.74+sin2(t*2.41)*.78+s,dd=d*(1-t)-.82*sign*t+tilt*sin2(3.1*t),x=path2(zz)+dd;return[x,groundY2(x,zz),zz,dd]},P=[],radii=[];for(let i=0;i<=13;i++){let t=i/13,[x,h,z2,d2]=at(t),w=root*(1-t)**1.08+.013,inner=abs2(d2)<limit3(z2)+.19,r=inner?min4(w,.079):w;P.push([x,h-(inner?.035:.055)+.12*sin2(t*3.141593)*(inner?.03:.66),z2]),radii.push(r)}m.tube(P,radii,31,8,.82,0,z*.0761);for(let j=0;j<=1;j++){let k=4+j*4,q=P[k],a=-.44+j*.89,x=q[0]+sign*(.81+j*.11),zz=q[2]+a,X=x+sign*.32,Z=zz+a*.33;m.tube([q,[x,groundY2(x,zz)-.041,zz],[X,groundY2(X,Z)-.103,Z]],[.061,.034,.013],31,6,.8,0,1.4)}}}var{sin:sin3,cos:cos3,min:min5,hypot:hypot3,abs:abs3}=Math,unit2=(x,y,z)=>{let d=hypot3(x,y,z)||1;return[x/d,y/d,z/d]},sub=(a,b)=>a.map((x,i)=>x-b[i]),cross2=(a,b)=>unit2(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]),GRANITE=10;function summitShoulder(m,{floor:floor2,groundY:groundY2,shelfTop,END:END3}){let H=floor2(END3),x0=4.22,z0=END3-1.46,rows=[[.83,-.86],[1,-.45],[1.04,-.16],[.88,-.08],[.93,-.018],[1.08,.086],[1.01,.213],[.91,.341],[.65,.485],[.37,.547],[.1,.56],[.007,.561]],B=[];for(let j=0;j<rows.length;j++){let[w,y]=rows[j],out=[];for(let i=0;i<35;i++){let a=i*Math.PI*2/35,R=w*(1+.11*cos3(a*3+.8)+.045*sin3(a*7-j*.1)),X=1.57*sin3(a)*R,Z=1.2*cos3(a)*R+.37*X,x=x0+X-.19*y,z=z0+Z,crown=H-.32+y+.115*X-.154*Z+(w>.2?.081*sin3(a*5.2+1)*w:0),footing2=Math.max(groundY2(x,z),shelfTop(x,z)),v=j===0?min5(crown,footing2-.22):j===1?min5(crown,footing2-.09):crown;out.push([x,v,z])}B.push(out)}let vertices=[];for(let j=0;j<rows.length;j++)for(let i=0;i<35;i++){let a=B[j][(i+1)%35],b=B[j][(i+35-1)%35],z=B[min5(j+1,rows.length-1)][i],lo=B[Math.max(0,j-1)][i],n=cross2(sub(a,b),sub(z,lo)),light2=j===3||j===4?.68:.84+.14*j/(rows.length-1);vertices.push(m.point(B[j][i],n,GRANITE,light2,i/35,j/(rows.length-1)))}for(let j=1;j<rows.length;j++)for(let i=0;i<35;i++){let next=(i+1)%35,o=(j-1)*35,t=j*35,a=vertices[o+i],b=vertices[o+next],c=vertices[t+next],d=vertices[t+i];m.cell(a,b,c,d)}}var{sin:sin4,cos:cos4,min:min6}=Math;function rootedSaddle(m,{path:path2,floor:floor2,groundY:groundY2,limit:limit3,random:random2,cedar:cedar3,fern:fern2}){let x0=path2(416.08)+2.62,y0=groundY2(x0,416.08),R=random2(90331),root=[x0,y0-.13,416.08],previous=m.R;m.R=R;try{cedar3(m,root,.93,19.61,!0);let at=(x,z,dy=0)=>[x,groundY2(x,z)+dy,z];for(let[a,l,k]of[[2.51,4.54,.46],[3.25,4.68,.51],[3.92,4.79,.41],[4.86,3.02,.34],[.83,2.63,.37],[1.43,3.49,.44],[.14,2.79,.35],[5.54,3.19,.28]]){let roots2=[[x0+.47*cos4(a),y0+.81,416.08+.48*sin4(a)]];for(let p=1;p<=14;p++){let t=p/14,w=a+.29*sin4(t*4.4)-.08*cos4(t*7.3),r=l*t,x=x0+r*cos4(w),z=416.08+r*sin4(w),bank=Math.abs(x-path2(z))>limit3(z)+.47,raise=(1-t)**2*(bank?.36:.006)-.057*t-.064;roots2.push(at(x,z,raise))}let radii=roots2.map(([x,y,z],p)=>Math.abs(x-path2(z))<limit3(z)+.21?min6(.064+.017*cos4(z),k*(1-p/roots2.length)**1.18):k*(1-p/roots2.length)**1.47*(.91+.11*cos4(p*.72+a)));m.tube(roots2,radii,31,9,.88,0,1.27+a*1.17);for(let j=0;j<2;j++){let i=4+Math.round(R()*5),p=roots2[i],angle=a+(j===0?.62:-.81)+.24*R(),size=.51+.99*R(),x1=p[0]+size*cos4(angle),z1=p[2]+size*sin4(angle),x2=p[0]+(size+.51)*cos4(angle+.24),z2=p[2]+(size+.51)*sin4(angle+.24);m.tube([p,at(x1,z1,-.041),at(x2,z2,-.11)],[.075,.044,.012],31,7,.88,0,.74+a)}}for(let j=0;j<28;j++){let a=R()*Math.PI*2,l=1.45+R()**1.8*2.2,z=416.08+l*sin4(a),x=x0+l*cos4(a),d=Math.abs(x-path2(z)),size=.06+R()**2*.28;d<limit3(z)+.41||(m.rock(at(x,z,-size*.28),size,size*.6,size*.83,1,.72+.2*R(),8,.47),j%3===2&&fern2(m,at(x+.12,z-.04,-.036),.28+.31*R()))}let sZ=416.08-1.28,sX=path2(sZ)+1.9,soil=groundY2(sX,sZ),front=sZ-.078;m.box([sX,soil+.21,sZ],.26,.49,.33,60,.88),m.tube([[sX,soil-.3,sZ],[sX-.032,soil+.56,sZ],[sX+.009,soil+1.25,sZ]],[.063,.058,.061],3,9,.87,0,3.48),m.box([sX,soil+1.055,sZ-.023],.62,.25,.101,3,.91),m.rect([sX-.3,soil+.937,front],[sX+.3,soil+.947,front],[sX+.3,soil+1.17,front],[sX-.3,soil+1.177,front],65,.95)}finally{m.R=previous}}var STRIDE2=10,yakusugiNear=z=>z>112&&z<267,yakusugiChunk=(i,span)=>i===Math.floor(162/span)||i===Math.floor(244/span);function placeYakusugi(data,kind,groundY2){let{vertices,indices}=data[kind],copy=new Float32Array(vertices),z0=kind===0?162:244,d=kind===0?-.036:-3.26,theta=kind===0?0:.27,c=Math.cos(theta),s=Math.sin(theta),origin=groundY2(path(z0)+d,z0);for(let i=0;i<vertices.length;i+=STRIDE2){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),zz=z0+s*x+c*z,xx=path(zz)+d+c*x-s*z,drape=1-.96*Math.min(1,Math.max(0,y)/1.8),h=y*(kind===0?1.041:1)+(groundY2(xx,zz)-origin)*drape+origin-.044;copy.set([xx,h,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:copy,indices}}function decodeYakusugi(bytes){let v=new DataView(bytes);if(v.byteLength<36||v.byteLength>115e4||v.getUint32(0)!==1498108722||v.getUint16(4,!0)!==2||v.getUint16(6,!0)!==18)throw Error("Yakusugi header");let data=[],p=8;for(let j=0;j<2;j++){if(p+8>v.byteLength)throw Error("Yakusugi mesh header");let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>3e4||m<3||m>9e4||m%3||p+n*18+m*2>v.byteLength)throw Error("Yakusugi size");let vertices=new Float32Array(n*STRIDE2),indices=new Uint32Array(m);for(let k=0;k<n;k++,p+=18){let xyz=[0,2,4].map(i=>v.getInt16(p+i,!0)/1e3),normal=[6,8,10].map(i=>v.getInt16(p+i,!0)),mag=Math.hypot(...normal),kind=v.getUint8(p+12);if(Math.abs(xyz[0])>10.8||Math.abs(xyz[2])>9||xyz[1]<-1.26||xyz[1]>19.4||mag<1e4||![54,44,43,64].includes(kind))throw Error("Yakusugi vertex");vertices.set([...xyz,...normal.map(x=>x/mag),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],k*STRIDE2)}for(let k=0;k<m;k++,p+=2){let i=v.getUint16(p,!0);if(i>=n)throw Error("Yakusugi index");indices[k]=i}data.push({vertices,indices})}if(p!==v.byteLength)throw Error("Yakusugi extra bytes");return data}async function unpackYakusugi(buffer){if(typeof DecompressionStream!="function"||buffer.byteLength<20||buffer.byteLength>7e5)throw Error("Compressed Yakusugi size");let h=new DataView(buffer),expected=h.getUint32(4,!0);if(h.getUint32(0)!==1498110514||expected<36||expected>115e4)throw Error("Compressed Yakusugi header");let raw=new Uint8Array(expected),reader=new Blob([new Uint8Array(buffer,8)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader(),offset=0;try{for(;;){let result=await reader.read();if(result.done)break;if(offset+result.value.length>expected)throw await reader.cancel(),Error("Compressed Yakusugi overflow");raw.set(result.value,offset),offset+=result.value.length}}finally{reader.releaseLock()}if(offset!==expected)throw Error("Compressed Yakusugi truncated");return decodeYakusugi(raw.buffer)}async function loadYakusugi(){try{if(typeof DecompressionStream!="function")return null;let r=await fetch(new URL("./flora/yakusugi-history.ykz?v=1",import.meta.url));return r.ok?await unpackYakusugi(await r.arrayBuffer()):null}catch{return null}}function hutGeometry(m,{path:path2,floor:floor2,groundY:groundY2}){let x=path2(222.75)+6.2,base=floor2(222.75)-.055,center=(u2,h,v)=>[x+.5224*u2+.8527*v,base+h,222.75-.8527*u2+.5224*v],box=(U,H,V,w,h,d,k,l=.9,pitch=0)=>{let P=(u2,y,v)=>center(U+u2,H+y+v*pitch,V+v),l0=-w/2,r0=w/2,a=-d/2,b=d/2,t=h/2,f3=-h/2,q=[P(l0,f3,a),P(r0,f3,a),P(r0,f3,b),P(l0,f3,b)],o=[P(l0,t,a),P(r0,t,a),P(r0,t,b),P(l0,t,b)];m.rect(o[0],o[3],o[2],o[1],k,l),m.rect(q[0],q[1],q[2],q[3],k,l*.69);for(let i=0;i<4;i++){let w2=(i+1)%4;m.rect(q[w2],q[i],o[i],o[w2],k,l*(i===0?1:.92))}},slabTop=.17,lo=base-.28;for(let u2 of[-5.6*.54,0,5.6*.54])for(let v of[-4.32*.57,0,4.32*.57]){let t=center(u2,0,v);lo=Math.min(lo,groundY2(t[0],t[2])-.3)}let bottom=lo-base,thick=slabTop-bottom;box(0,bottom+thick*.5,0,5.6+.41,thick,4.32+.36,60,.83);let front=-4.32/2;box(.86,.36,front+.11,3.88,.38,.29,60,.814),box(-2.46,.36,front+.11,.64,.38,.29,60,.814),box(-5.6/2+.13,1.44,.08,.26,2.46,4.32-.15,61,.97),box(5.6/2-.13,1.44,.08,.26,2.46,4.32-.15,61,.98),box(0,1.44,4.32/2-.12,5.6,2.46,.24,61,.87);let wall=(u2,h,w,d)=>box(u2,h,front+.12,w,d,.25,61,1);wall(-2.55,1.58,.48,2.2),wall(-.65,1.58,.81,2.2),wall(2.5,1.58,.59,2.2),wall(.61,.61,3.31,.4),wall(.22,2.33,4.7,.54),box(-1.57,1.17,front+.133,1.03,2.03,.026,62,.36),box(-1.57,2.19,front+.019,1.16,.062,.267,22,.77);for(let u2 of[-2.126,-1.567,-1.037])box(u2,1.2,front+.014,.051,2.09,.185,22,.76);box(-1.3,1.13,front-.092,.034,.17,.039,22,.93);for(let[u2,w,h,y]of[[1.07,2.35,1.04,1.49]]){box(u2,y,front+.105,w-.046,h-.051,.039,62,.64);for(let t of[-.5,0,.5])box(u2+t*w,y,front-.008,.041,h+.087,.16,22,.84);for(let t of[-.5,.5])box(u2,y+t*h,front-.014,w+.047,.038,.181,22,.89);box(u2,y-h*.54,front-.042,w+.155,.07,.27,60,.96)}box(0,2.733,.032,5.6+.58,.147,4.32+.64,60,1.04,-.035),box(0,2.826,.019,5.6+.62,.047,4.32+.72,11,.78,-.035),box(-1.71,2.668,front-.432,2.43,.104,1.08,60,.96,.042),box(-1.71,2.732,front-.475,2.43,.028,1.14,11,.85,.042),box(2.53,1.13,-1.84,.047,2.79,.062,22,.78),box(-1.64,.116,front-.52,1.59,.19,.75,60,.96),box(-1.67,.025,front-.91,1.79,.19,.4,60,.9),box(.065,.125,front-.69,1.47,.105,.55,60,.91);for(let y of[.38,.42])box(.27,y,front-1.08,1.4,.058,.29,3,.83);for(let u2 of[-.19,.73]){let q=center(u2,0,front-1.074),low=Math.min(-.12,groundY2(q[0],q[2])-base-.13);box(u2,(.37+low)*.5,front-1.074,.083,.37-low,.232,3,.74)}box(-.49,1.92,front-.031,.49,.194,.032,63,.94);for(let j=0;j<71;j++){let u2=2.72*Math.sin(j*2.399963),v=front-.72-.66*(.5+.5*Math.cos(j*2.74)),q=center(u2,0,v),size=.019+.092*(.5+.5*Math.cos(j*239.42))**2.45;q[1]=groundY2(q[0],q[2])-size*.26,m.rock(q,size,size*.53,size*.86,20,.71+.14*Math.sin(j*8.4),5,0)}}var{sin:sin5,cos:cos5,abs:abs4,min:min7,max:max3,hypot:hypot4}=Math;var smooth4=(a,b,x)=>{let f3=min7(1,max3(0,(x-a)/(b-a)));return f3*f3*(3-2*f3)};var flatJoin=(a,b,t)=>{let u2=min7(1,max3(0,(t-a)/(b-a)));return(b-a)*(u2*u2*u2*(1-.5*u2))+max3(0,t-b)},ramp=t=>10.08*(flatJoin(.119,.248,t)-flatJoin(.632,.836,t)),hiryuBend=t=>.25*sin5(8.7*t)-.18*sin5(17.2*t)+.29*smooth4(.73,1,t);var hiryuLevel=(t,u2)=>{let a=t+.017*sin5(u2*2.5+t*8)+.017*u2*cos5(t*13),c=hiryuBend(t),s=u2-c,walls=smooth4(.4,.95,abs4(s))*smooth4(.11,.42,t)*(1-smooth4(.8,.98,t))*(s<0?.8+.37*sin5(t*12+.5):.66+.34*cos5(t*11+.58));return .36*t+ramp(a)+.24*smooth4(.777,.901,a)+walls+.019*sin5(t*62+u2*6.4)+.022*cos5(t*49-u2*9.4)};function catchment(x,d,z,terrain2,foot){if(d>-2.95||z<36.4||z>69.6)return terrain2;let X=x+1.52,Z=z-36.12,t=(-9.32*X+10.3*Z)/192.9524,cross4=.737*X+.675*Z,profile=band(.47,.96,1.31,1.78,t)*(1-smooth(3.3,8.7,Math.abs(cross4+.76))),offPath=smooth(2.95,5.74,-d);if(profile===0||offPath===0)return terrain2;let lane=hiryuBend(Math.min(1,Math.max(0,t))),gutter=1-smooth(.55,1.69,Math.abs(cross4-lane)),floorRidge=foot+hiryuLevel(Math.min(1,Math.max(0,t)),cross4),cn=1/(1+((cross4+2.6)/3.74)**2),boulders=.35*Math.cos(.75*cross4+t*14.4)+.26*Math.sin(.385*x+z*.752),crest=foot+6.26+.95*cn+boulders,slip=floorRidge-.61+.62*smooth(.93,1.15,t),target=(1-gutter)*crest+gutter*Math.min(crest,slip);return terrain2+Math.max(0,target-terrain2)*profile*offPath}var{cos:cos6,sin:sin6,max:max4,min:min8,PI}=Math,TAU2=PI*2,mix2=(a,b,t)=>a+(b-a)*t,shift=(p,x,y,z)=>[p[0]+x,p[1]+y,p[2]+z],planar=(a,b,f3)=>a.map((n,i)=>mix2(n,b[i],f3)),situated=(p,angle,run,height=0)=>shift(p,cos6(angle)*run,height,sin6(angle)*run),trees=[[265.7,-4.24,1.04,13.1,1.61,.8,[.17,1.02,3.42,5.24]],[275.7,3.67,.87,12.2,-1.24,1.3,[2.92,3.87,5.6]],[286,-5.88,1.52,16.1,2.58,-.67,[.39,1.61,2.29,5.68]],[292.1,4.69,1.29,13.8,-2.29,1.74,[3.63,2.4,5.48,1.63]],[302.9,-4.87,.95,14.4,1.62,2.05,[.07,1.43,4.89,3.16]],[315.8,5.18,1.14,14.9,-1.7,-1.94,[2.87,1.12,5.08,3.69]],[329,-6.43,1.23,16.8,2.58,2.35,[.51,5.42,1.19,3.84]]],shape=[[-1,-.05],[-.65,.25],[-.25,.72],[.05,1],[.34,.79],[.69,.31],[1,-.05]];function belowTrail(p,env){let{path:path2,floor:floor2,limit:limit3}=env,z=p[2];return Math.abs(p[0]-path2(z))<limit3(z)+.34&&(p[1]=min8(p[1],floor2(z)+.12)),p}function buttress(m,p,w,a,run,phase2,env,R){let{groundY:groundY2,path:path2,fern:fern2}=env,rows=[],nr=8,tint=.66+.19*R();for(let j=0;j<=nr;j++){let t=j/nr,angle=a+phase2*t*.49+sin6(t*PI)*.19,length=w*.3+run*t,center=situated(p,angle,length),cross4=angle+PI/2,spread=w*(.54-.42*t)*(.88+.21*sin6(j*1.86+phase2)),height=w*(1.68*(1-t)**2.25+.09*sin6(t*PI))*(.93+.09*cos6(j*1.87)),carved=sin6(t*9.5+phase2)*.065,row=shape.map(([u2,h],i)=>{let q=situated(center,cross4,spread*(u2+carved),0),fissure=.08*sin6(i*2.46+j*1.63+phase2)*w*(1-t)*sin6(i/6*PI);return q[1]=groundY2(q[0],q[2])-.09+height*h+fissure,belowTrail(q,env)});rows.push(row)}let ncol=shape.length;for(let j=0;j<=nr;j++){let t=j/nr;for(let i=0;i<ncol;i++){let side2=rows[j][min8(i+1,ncol-1)],inner=rows[j][max4(i-1,0)],along2=rows[min8(j+1,nr)][i],before=rows[max4(j-1,0)][i],[a2,b,c]=side2.map((v2,k2)=>v2-inner[k2]),[d,e,f3]=along2.map((v2,k2)=>v2-before[k2]),x=b*f3-c*e,y=c*d-a2*f3,z=a2*e-b*d,l=Math.hypot(x,y,z)||1,v=tint*(.88+.12*sin6(i*1.9+phase2))*(.81+.13*sin6(t*PI)+.09*(i>1&&i<5)),k=m.point(rows[j][i],[x/l,y/l,z/l],44,v,i/(ncol-1)*w,t*run);j&&i&&m.cell(k-ncol-1,k-ncol,k,k-1)}}for(let j=1;j<nr-1;j++){if(R()>.49)continue;let t=rows[j][R()<.5?2:4];if(Math.abs(t[0]-path2(t[2]))<1.37||t[1]-groundY2(t[0],t[2])<.065)continue;let size=w*(.11+R()*.155)*(1-j/nr*.58);m.rock(shift(t,0,-size*.11,0),size,size*.38,size*.84,45,.72+.21*R(),7,0,"attached"),j===3&&R()<.5&&fern2(m,shift(t,0,-.025,0),.29+R()*.27)}}function greenBough(m,axis,widths,start,length,a,rise2,R,env){let origin=axis[start],bend=situated(origin,a+.35,length*.36,rise2*.37-.58),knot=situated(bend,a-.2,length*.29,rise2*.44),tip=situated(knot,a+.41,length*.35,rise2*.26-.67),r=widths[start]*.43;m.tube([origin,bend,knot,tip],[r,r*.66,r*.36,.028],47,11,.78+.19*R(),.34);for(let j=0;j<8;j++){let t=.25+R()*.72,c=t<.55?planar(bend,knot,t/.55):planar(knot,tip,(t-.55)/.45),w=(j%2?1:-1)*(.56+R()*1),ext=(.76+R()*1.86)*(1.04-t*.29),elbow=situated(c,a+w,ext*.55,.22+R()*.54),leaf=situated(elbow,a+w*1.25,ext*.45,-.44+R()*.82);j%2===0&&m.tube([c,elbow,leaf],[r*.31,.058,.011],47,6,.74,0,R()*8);for(let f3=0;f3<4;f3++){let p=f3===0?elbow:f3<3?leaf:planar(c,elbow,.67),len=.78+R()*1.34,h=(R()-.48)*len*.88,d=a+(f3-1.6)*1.28+w*.5,kind=(j+f3)%4===0?25:40;m.spray(p,d,len,len*(.54+R()*.49),h,kind,.79+.4*R(),len*.24)}}}function cedar(m,[z,d,w,height,lx,lz,angles],env){let{groundY:groundY2,path:path2,random:random2,fern:fern2}=env,x=path2(z)+d,p=[x,groundY2(x,z),z],R=random2(853143+Math.round(z*583)),axis=[shift(p,0,-w*.68,0),shift(p,-.12*w,.17*w,.12*w),shift(p,lx*.14,2.1*w,lz*.17),shift(p,lx*.32,height*.32,lz*.28),shift(p,lx*.73,height*.57,lz*.53),shift(p,lx*.9,height*.78,lz*.89),shift(p,lx*1.23,height,lz*1.11)],widths=[1.09,1.06,.65,.52,.43,.23,.047].map(t=>t*w);m.tube(axis,widths,47,19,.81+.11*R(),.54,R()*12);let twist=R()*TAU2;for(let j=0;j<6;j++){let rad=twist+TAU2*j/6+R()*.39;buttress(m,p,w,rad,w*(1.21+R()*2.18),R()-.5,env,R)}for(let i=0;i<angles.length;i++){let a=angles[i],lightGap=z>297&&z<307&&i===0,start=i%3===2||lightGap?4:3,length=(i===0&&!lightGap?.49:.36)*height*(.8+R()*.24),rise2=(R()-.17)*3.61+(lightGap?2.48:i%3*.43);greenBough(m,axis,widths,start,length,a,rise2,R,env)}let left=angles[1],base=axis[2],middle=situated(axis[3],left,w*1.24,w*.36),upper=situated(axis[4],left,height*.26,height*.073),fork=situated(axis[5],left-.39,height*.33,height*.05);m.tube([base,middle,upper,fork],[w*.38,w*.31,w*.2,w*.033],47,11,.81,.52,R()*11);for(let j=0;j<12;j++){let t=.33+R()*.67,site=planar(middle,fork,t),origin=planar(upper,fork,t*.87),near=planar(site,origin,.74),a=left+j*2.39,len=.78+R()*1.45;m.spray(near,a,len,len*.83,(R()-.25)*1.4,j%4?40:25,.87+.33*R(),.29)}if(z>281&&z<293){let side2=z<290?1:-1,stem=shift(p,.48*side2,.68*w,.79*w),branch=shift(stem,.94*side2,.37+.24*R(),.46),low=shift(branch,.69*side2,.14+.22*R(),.78);if(Math.abs(low[0]-path2(low[2]))>1.24){m.tube([stem,branch,low],[w*.08,.045,.009],47,6,.67,0,R()*10);for(let j=0;j<7;j++){let q=planar(branch,low,.09+j*.13);m.spray(q,.91*j+side2*.6,.39+R()*.76,.32+R()*.51,(R()-.3)*.7,40,.78+.38*R(),.21)}}}for(let i=0;i<12;i++){let a=twist+i*2.3904,r=w*(.78+R()**.78*2.7),q=situated(p,a,r);if(!(Math.abs(q[0]-path2(q[2]))<1.52))if(q[1]=groundY2(q[0],q[2])-.025,i%3===0)fern2(m,q,.41+R()*.44);else{let k=.25+R()*.6,thickness=k*(.55+.38*R());m.rock(shift(q,0,-thickness*.28,0),k,thickness,k*(.69+R()*.24),1,.69+.23*R(),8,.69);let green=k*(.31+.19*R());m.rock(shift(q,0,thickness*.45,0),green,green*.36,green*.72,45,.81,7,0,"attached")}}}var understory=[[271.2,1.91,.62],[275.9,-2.16,.76],[280.9,2.43,.85],[282.9,-2.48,.72],[284.9,2.4,.66],[288.2,-1.94,.56],[289.4,2.09,.72],[294.6,-2.49,.77],[300.9,3.05,.85],[303.7,-2.29,.61],[309.6,-2.35,.78],[314.1,2.31,.74],[322.2,-2.48,.63],[328.2,2.39,.57]];function foldedLeaf(m,p,a,len,width,rise2,bias,shade,env){let cast=(t,u2,lift)=>{let w=sin6(PI*t)**.75*width*u2;return belowTrail(shift(p,cos6(a)*len*t-sin6(a)*w,lift+bias*w,sin6(a)*len*t+cos6(a)*w),env)},views=[0,.3,.64,1];for(let i=0;i<views.length;i++){let t=views[i],arch=rise2*(.44*sin6(t*PI)+t),slope=rise2*(1+.44*PI*cos6(t*PI))/len;for(let u2 of[-1,0,1]){let crest=arch+(1-Math.abs(u2))*.19*width*sin6(t*PI),angle=slope+.44*(u2-bias),dir2=a+u2*.31,normal=[-cos6(dir2)*angle,1,-sin6(dir2)*angle],n=Math.hypot(...normal),q=m.point(cast(t,u2,crest),normal.map(k=>k/n),49,shade*(1-.16*Math.abs(u2)),(u2+1)*.5,t);i&&u2!==-1&&m.cell(q-4,q-3,q,q-1)}}}function waxFern(m,[z,d,s],env){let{path:path2,groundY:groundY2,random:random2}=env,x=path2(z)+d,H=groundY2(x,z),root=[x,H-.062,z],R=random2(Math.round(97437+z*16245)),phase2=R()*TAU2,fronds=R()<.41?4:5;for(let j=0;j<fronds;j++){let a=phase2+j*2.399+.28*R(),len=s*(.5+R()*.88),rise2=(.26+R()*.66)*s,bend=(R()-.23)*.74,turn=R()>.5?1:-1,axis=t=>{let q=situated(root,a+t*bend,len*t,rise2*(.71*sin6(t*2.74)+t*.52));return belowTrail(q,env)};m.tube([root,axis(.21),axis(.47),axis(.72),axis(1)],[.024,.019,.013,.007,.002].map(t=>t*s),47,5,.68,0,R()*7);for(let i=0;i<6;i++){let t=.2+i*.12,stalk=axis(t);for(let side2 of[-1,1]){let w=(.075+.13*sin6(PI*t))*(.81+.33*R())*s,at=shift(stalk,0,.0015+(side2===turn?.003:0),0),angle=a+t*bend+side2*(1.04-.44*t)+.16*(R()-.5);foldedLeaf(m,at,angle,w*(.87+.31*R()),w*(.115+.089*R()),w*(.35-.43*t+.32*(R()-.5)),(R()-.5)*.85,.89+.18*R(),env)}}foldedLeaf(m,axis(.87),a+bend,len*.17,len*.023,len*.041,bend*.42,1.02,env)}}function paintAncientGrove(m,base,env){if(base>329||base+24<265)return;let rng=m.R;try{m.R=env.random(180731+base*7027);for(let tree2 of trees)tree2[0]>=base&&tree2[0]<base+24&&cedar(m,tree2,env);if(!env.nativeFlora)for(let plant of understory)plant[0]>=base&&plant[0]<base+24&&waxFern(m,plant,env)}finally{m.R=rng}}var SHAPE_STRIDE=10,FLORA_SPAN=10,sites=[[27.17,2.34,4,.98,.48],[31.72,1.74,1,1.14,2.2],[33.96,-2.29,4,.83,-.71],[34.38,2.61,2,.92,1.16],[36.84,1.97,0,1.16,2.45],[38.27,2.09,3,.9,3.6],[40.75,-2.39,4,.82,1.21],[44.15,2.08,2,1.01,-.88],[125.92,2.34,0,1.01,2.23],[128.59,2.18,1,1.16,.75],[129.55,-1.78,2,1.1,1.88],[131.19,2.22,3,.81,-2.13],[132.77,-2.36,4,.85,-.92],[136.28,2.29,5,1.04,2.13],[138.33,1.87,1,1.19,1.48],[141.05,-2.47,4,.9,2.94],[269.81,2.18,0,.89,1.62],[272.42,-2.61,5,1.05,2.77],[275.92,-1.92,4,.91,.43],[280.65,1.59,1,1.12,3.41],[281.48,-1.53,4,1.06,.67],[282.87,-1.66,1,1.26,-.43],[283.78,-2.1,2,1.25,2.85],[284.81,1.78,2,1.4,.07],[285.08,-3.13,5,.83,-1.47,!0],[286.87,1.78,3,1.05,2.27],[288.11,-1.74,0,1.21,-.32],[289.78,1.56,1,1.03,-.45],[290.63,2.13,4,.79,-.86],[293.09,-2.09,5,1.01,1.74],[295.56,2.7,0,.9,2.08],[297.7,-1.48,2,1.14,.67],[299.27,1.91,1,1.05,1.43],[303.14,-2.34,2,.91,.93],[306.26,2.46,5,1.04,2.68],[309.54,-1.93,3,.87,1.05],[314.11,2.4,0,.9,0],[320.34,-2.4,5,.81,0],[327.23,2.14,4,.79,.72]],floraNear=z=>z>14&&z<62||z>108&&z<157||z>250&&z<341,reservesFlora=(d,z)=>sites.some(p=>!p[5]&&Math.abs(p[0]-z)<1.38&&Math.abs(p[1]-d)<1.3);function decodeFlora(buffer){if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<14e3||buffer.byteLength>62e4)throw Error("YLF1 bounds");let data=new DataView(buffer);if(data.getUint32(0)!==1498170929||data.getUint16(4,!0)!==18||data.getUint16(6,!0)!==12)throw Error("YLF1 header");let variants=[],at=8;for(let i=0;i<12;i++){if(at+8>data.byteLength||data.getUint8(at)!==Math.floor(i/2)||data.getUint8(at+1)!==i%2)throw Error("YLF1 order");let n=data.getUint16(at+2,!0),len=data.getUint32(at+4,!0);if(at+=8,n<40||n>14e3||len<90||len%3||len>3e4||at+n*18+len*2>data.byteLength)throw Error("YLF1 counts");let vertices=new Float32Array(n*SHAPE_STRIDE),indices=new Uint32Array(len),radius=0,minY=1/0,maxY=-1/0,leaves2=0;for(let j=0;j<n;j++,at+=18){let k=j*SHAPE_STRIDE,x=data.getInt16(at,!0)*.001,y=data.getInt16(at+2,!0)*.001,z=data.getInt16(at+4,!0)*.001,norm2=[data.getInt16(at+6,!0),data.getInt16(at+8,!0),data.getInt16(at+10,!0)],fine=Math.hypot(...norm2),kind=data.getUint8(at+16);if(kind!==50&&kind!==51||Math.hypot(x,z)>1.5||y<-.22||y>2.25||fine<28400||fine>37100)throw Error("YLF1 vertex limits");radius=Math.max(radius,Math.hypot(x,z)),minY=Math.min(minY,y),maxY=Math.max(maxY,y),kind===50&&leaves2++,vertices[k]=x,vertices[k+1]=y,vertices[k+2]=z,vertices[k+3]=norm2[0]/fine,vertices[k+4]=norm2[1]/fine,vertices[k+5]=norm2[2]/fine,vertices[k+6]=kind,vertices[k+7]=data.getUint8(at+17)*1.28/255,vertices[k+8]=data.getUint16(at+12,!0)/65535,vertices[k+9]=data.getUint16(at+14,!0)/65535}for(let j=0;j<len;j++,at+=2){let a=data.getUint16(at,!0);if(a>=n)throw Error("YLF1 index");indices[j]=a}if(leaves2<35||n-leaves2<8||minY>.017||maxY<.19)throw Error("YLF1 botanical profile");variants.push({vertices,indices,radius,minY,maxY})}if(at!==data.byteLength)throw Error("YLF1 trailing data");return variants}async function loadFlora(){try{let r=await fetch(new URL("./flora/understory.ylf?v=1",import.meta.url));if(r.ok)return decodeFlora(await r.arrayBuffer())}catch{}return null}function rockSurface(hero,x,z){if(!hero)return NaN;let v=hero.vertices,f3=hero.indices,highest=-1/0;for(let i=0;i<f3.length;i+=3){let a=f3[i]*10,b=f3[i+1]*10,c=f3[i+2]*10;if(v[a+6]===42)continue;let ux=v[b]-v[a],uz=v[b+2]-v[a+2],vx=v[c]-v[a],vz=v[c+2]-v[a+2],det=ux*vz-uz*vx;if(Math.abs(det)<1e-6)continue;let px=x-v[a],pz=z-v[a+2],s=(px*vz-pz*vx)/det,t=(ux*pz-uz*px)/det;s>=0&&t>=0&&s+t<=1&&(highest=Math.max(highest,v[a+1]+s*(v[b+1]-v[a+1])+t*(v[c+1]-v[a+1])))}return highest}function placement(variants,{z,d,model,mult,phase:phase2,rock=!1,seat=null},coarse,ground,hero){let x0=path(z)+d,z0=z,g0=ground(x0,z0),g=seat??(rock?rockSurface(hero,x0,z0):g0);if(!Number.isFinite(g)||rock&&g<g0+.12)return null;let mesh=variants[2*model+(coarse?1:0)];if(!mesh)return null;let maxSlope=.81+.4*Math.abs(path(z+.4)-path(z-.4)),radius=Math.max(.27,mesh.radius),scale=Math.min(mult,Math.max(.3,(Math.abs(d)-limit(z)-.26)/(radius*maxSlope))),base=g-(rock?.038:.013);return{mesh,x0,z0,scale,phase:phase2,base,stem:base+mesh.minY*scale,g}}function packPlants(points){let vertices=new Float32Array(points.reduce((n,p2)=>n+p2.mesh.vertices.length,0)),indices=new Uint32Array(points.reduce((n,p2)=>n+p2.mesh.indices.length,0)),anchors=[],p=0,j=0;for(let{mesh,x0,z0,base,phase:phase2,scale,stem,g}of points){let c=Math.cos(phase2),s=Math.sin(phase2),v=mesh.vertices,node=p/10;anchors.push({x:x0,z:z0,support:g,foot:stem});for(let i=0;i<v.length;i+=10){let xx=x0+(v[i]*c-v[i+2]*s)*scale,zz=z0+(v[i]*s+v[i+2]*c)*scale,yy=base+v[i+1]*scale,side2=xx-path(zz),safe=limit(zz)+.225;vertices[p++]=Math.abs(side2)>safe?xx:path(zz)+Math.sign(x0-path(z0))*safe,vertices[p++]=yy,vertices[p++]=zz,vertices[p++]=v[i+3]*c-v[i+5]*s,vertices[p++]=v[i+4],vertices[p++]=v[i+3]*s+v[i+5]*c,vertices[p++]=v[i+6],vertices[p++]=v[i+7],vertices[p++]=v[i+8],vertices[p++]=v[i+9]}for(let t of mesh.indices)indices[j++]=node+t}return{vertices,indices,anchors}}function packFloraTile(variants,id,coarse,ground,hero){let here=sites.filter(s=>Math.floor(s[0]/FLORA_SPAN)===id),points=[];for(let[z,d,model,mult,phase2,rock]of here){let p=placement(variants,{z,d,model,mult,phase:phase2,rock},coarse,ground,hero);p&&points.push(p)}return packPlants(points)}var bedding=z=>z>21&&z<48||z>120&&z<148||z>264&&z<330;function packBeddedFlora(variants,[x,y,z],scale,seed,shrub,ground,seat=null){let d=x-path(z);if(!bedding(z)||Math.abs(d)>4.3||Math.abs(d)<1.17||Math.abs(y-(seat??ground(x,z)))>.16)return null;let dice=Math.abs(Math.sin(seed+.171*x+z*.397)),model=shrub?2:dice<.3?4:dice<.64?0:1,p=placement(variants,{z,d,model,mult:Math.min(1.5,scale*1.29),phase:seed,seat},!0,ground);return p&&packPlants([p])}var{sin:sin7,cos:cos7,abs:abs5,min:min9,max:max5,hypot:hypot5}=Math,STRIDE3=10,ROCK=1,RIVER=4,FALL=24,WET_STONE=26,FOAM=27,smooth5=(a,b,x)=>{let f3=min9(1,max5(0,(x-a)/(b-a)));return f3*f3*(3-2*f3)};function sheet(m,rows,cols,kind,sample){let points=[],w=cols+1;for(let k=0;k<=rows;k++)for(let j=0;j<=cols;j++)points.push(sample(k/rows,2*j/cols-1));for(let k=0;k<=rows;k++)for(let j=0;j<=cols;j++){let q=k*w+j,p=points[q],a=points[k?q-w:q],b=points[k<rows?q+w:q],c=points[j?q-1:q],d=points[j<cols?q+1:q],x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u2=d[0]-c[0],v=d[1]-c[1],s=d[2]-c[2],nx=y*s-z*v,ny=z*u2-x*s,nz=x*v-y*u2,length=hypot5(nx,ny,nz),id=m.point(p,length>1e-10?[nx/length,ny/length,nz/length]:[0,1,0],kind,p[3],p[4],p[5]);k&&j&&m.cell(id-w-1,id-w,id,id-1)}}function surfaceOf(m,start,end,kind){let bins=new Map,cell=.47,hash2=(x,z)=>x+4096*z,v=m.v,f3=m.f;for(let i=start;i<end;i+=3){let a=f3[i]*STRIDE3,b=f3[i+1]*STRIDE3,c=f3[i+2]*STRIDE3;if(kind!==void 0&&kind!==v[a+6])continue;let x=v[a],y=v[a+1],z=v[a+2],dx=v[b]-x,dz=v[b+2]-z,ex=v[c]-x,ez=v[c+2]-z,det=dx*ez-dz*ex;if(abs5(det)<1e-8)continue;let data=[x,y,z,ez/det,ex/det,dz/det,dx/det,v[b+1]-y,v[c+1]-y],x0=Math.floor(min9(x,v[b],v[c])/cell),x1=Math.floor(max5(x,v[b],v[c])/cell),z0=Math.floor(min9(z,v[b+2],v[c+2])/cell),z1=Math.floor(max5(z,v[b+2],v[c+2])/cell);for(let zz=z0;zz<=z1;zz++)for(let xx=x0;xx<=x1;xx++){let h=hash2(xx,zz);bins.has(h)||bins.set(h,[]),bins.get(h).push(data)}}return(x,z)=>{let bucket=bins.get(hash2(Math.floor(x/cell),Math.floor(z/cell))),height=-1/0;if(bucket)for(let[X,Y,Z,ez,ex,dz,dx,dy,ey]of bucket){let p=x-X,q=z-Z,a=p*ez-q*ex,b=q*dx-p*dz;a>=-1e-5&&b>=-1e-5&&a+b<=1.00001&&(height=max5(height,Y+a*dy+b*ey))}return height}}var flatJoin2=(a,b,t)=>{let u2=min9(1,max5(0,(t-a)/(b-a)));return(b-a)*(u2*u2*u2*(1-.5*u2))+max5(0,t-b)},ramp2=t=>10.08*(flatJoin2(.119,.248,t)-flatJoin2(.632,.836,t)),hiryuBend2=t=>.25*sin7(8.7*t)-.18*sin7(17.2*t)+.29*smooth5(.73,1,t),hiryuWidth=t=>.76+.54*(1-smooth5(.09,.28,t))+.478*smooth5(.64,.83,t)-.63*smooth5(.89,1,t),hiryuLevel2=(t,u2)=>{let a=t+.017*sin7(u2*2.5+t*8)+.017*u2*cos7(t*13),c=hiryuBend2(t),s=u2-c,walls=smooth5(.4,.95,abs5(s))*smooth5(.11,.42,t)*(1-smooth5(.8,.98,t))*(s<0?.8+.37*sin7(t*12+.5):.66+.34*cos7(t*11+.58));return .36*t+ramp2(a)+.24*smooth5(.777,.901,a)+walls+.019*sin7(t*62+u2*6.4)+.022*cos7(t*49-u2*9.4)};function buildHiryu(m,{path:path2,stream:stream2,groundY:groundY2,random:random2}){let riffle=random2(430126),toe=stream2(36.12).h-.36,level=(t,u2)=>toe+hiryuLevel2(t,u2),position=(t,u2,y)=>[-1.52-9.32*t+.737*u2,y,36.12+10.3*t+.675*u2],bend=hiryuBend2,breadth=hiryuWidth;function lane(t,i,s){let w=breadth(t),c=bend(t),split=1-smooth5(.17,.3,t)+.7*smooth5(.67,.82,t),middle=w*(.83-.5*min9(1,split)),small=.045+.115*split,bounds=i===0?[-w,-middle-small]:i===1?[-middle,middle]:[middle+small,w];return c+bounds[0]+(bounds[1]-bounds[0])*(.5+.5*s)}function apron(t,s){let bank=s>0?3.36+2.05*t:4.11+1.76*smooth5(.34,.83,t),u2=s*(bank+.27*sin7(17*t+s*2)+.19*cos7(29*t-s)),p=position(t,u2,0),z=p[2];p[0]=min9(p[0],path2(z)-1.48);let ground=groundY2(p[0],z)-.28,dry=smooth5(-.14,.32,abs5(u2-bend(t))-breadth(t)),grain=.18*sin7(4*u2+t*16)+.12*cos7(7*u2-t*31)+.09*sin7(13*u2+t*27),plunge=smooth5(.11,.24,t)*(1-smooth5(.76,.92,t)),shoulder=smooth5(.32,1.24,abs5(u2-bend(t)))*(1-smooth5(2.8,4.3,abs5(u2))),top=level(t,u2)-.117+grain*.064+dry*(.092+grain*.46)+shoulder*plunge*(1.13+.37*sin7(t*17+s)+.2*cos7(t*43+2*s))+(s<0?.81:.28)*smooth5(.35,.81,t)*(1-smooth5(.82,1,t))*dry,a=s+.038*cos7(23*t)+.021*sin7(40*t+3*s),rim=s<0?.6*smooth5(.65,.993,abs5(s)):.42*smooth5(.41,.598,a)+.38*smooth5(.683,.788,a)+.13*smooth5(.83,.963,a),edge=smooth5(0,.062,t)*(1-smooth5(.917,1,t))*(abs5(s)<1?1-rim*dry:0);return p[1]=top-(1-edge)*max5(0,top-ground),[...p,.78-dry*.33+grain*.24,u2,t*12]}let apronStart=m.m;sheet(m,88,52,WET_STONE,apron);let apronEnd=m.m,rock=surfaceOf(m,apronStart,apronEnd),R=m.R;for(let[k,d,r]of[[.17,-1.68,.88],[.23,1.77,.63],[.35,-1.98,.51],[.44,1.95,.66],[.51,-2.13,1.14],[.54,2.12,.47],[.71,1.85,1.07],[.76,-1.48,.82],[.86,1.66,1.3]]){let t=k+(R()-.5)*.035,u2=d+.15*(R()-.5),size=r*(.93+.15*R()),shoulder=abs5(d)>1,y=level(t,u2)-size*(.33+R()*.18);m.rock(position(t,u2,y),size*.93,size*.83,size*1.17,shoulder?ROCK:WET_STONE,.8+.24*R(),9,shoulder?.91:0,"outcrop")}for(let[k,u2,a,b,h]of[[.307,2.39,.92,.63,1.69],[.2,2.21,.6,.82,1.64],[.375,3.74,.66,.68,1.33],[.465,2.98,.72,.66,1.58],[.575,2.69,.59,.77,1.78],[.641,3.61,1.29,.91,1.71],[.8,2.8,1.33,1.14,3.06],[.91,2.13,1.41,1.15,3.72],[.269,-1.615,.46,.34,1.89],[.195,-.78,.72,.46,1.42],[.302,1.47,.64,.45,1.74],[.318,-1.65,.78,.63,2.36],[.36,3.04,.61,.32,1.42],[.739,3.4,.93,.95,2.39]]){let[x,,z]=position(k,u2,0),phase2=riffle()*6.28,wet=u2>2.5||abs5(u2)<.6;sheet(m,6,12,wet?WET_STONE:ROCK,(v,s)=>{let angle=s*Math.PI+phase2,j=sin7(angle*3)+.58*cos7(angle*5+phase2),w=(1+.093*j)*Math.pow(max5(0,cos7(v*Math.PI*.5)),.74),dx=a*w*cos7(angle),dz=b*w*sin7(angle)+dx*.31*sin7(phase2),y=h-.72*b*(1-sin7(v*Math.PI*.5))+.095*j*w+dx*.23*sin7(phase2)-.14*dz;return[x+dx,v===0?min9(y-.25,groundY2(x+dx,z+dz)-.29):y,z+dz,.31+(wet?.38:.63)*v,phase2,v]})}let streamStart=m.m,outcrops=surfaceOf(m,apronEnd,streamStart),bankWater=surfaceOf(m,0,apronStart,RIVER),curved=(q,limit3=.98)=>min9(limit3,max5(-limit3,q)),slope=(t,u2)=>(level(min9(1,t+.009),u2)-level(max5(0,t-.009),u2))/.018;function current(i,t,s){let a=lane(t,i,-1),b=lane(t,i,1),mid=(a+b)*.5,velocity=smooth5(2.6,12.8,slope(t,mid)),relief=.5-.5*cos7(35*t+i*1.7),main=i===1?1:0,cohesion=smooth5(.16,.27,t)*(1-smooth5(.66,.77,t)),spread=.55+.18*main+.14*cohesion*main-.079*velocity+.12*relief+.072*sin7(21*t+2*i)**2,lean=(.17-.11*cohesion)*sin7(15*t+i)+(.091-.056*cohesion)*sin7(40*t-i*3),u2=mid+curved(lean+s*spread)*(b-a)*.5,p=position(t,u2,0),h=rock(p[0],p[2]),wet=1-abs5(s)**1.8;return p[1]=(Number.isFinite(h)?h:level(t,u2)-.114)+.013+wet*(.021+velocity*(.04+.023*main))+wet*.004*sin7(t*119+i*6+s*5),p}sheet(m,122,10,FALL,(t,s)=>[...current(1,t,s),1,s,t*9.9+1.34]);for(let i of[0,2])for(let[a,b]of[[0,.22],[.728,.977]])sheet(m,42,6,FALL,(t,s)=>{let f3=a+(b-a)*t,d=sin7(Math.PI*t);return[...current(i,f3,s*(.22+.78*d)),.45+.45*d,s,f3*9.9+i*1.34]});let spillRows=56,spillPath=(i,v)=>[.3+.199*v+i*.169+.023*sin7(5*v+i*4)+.015*sin7(v*13+i*2),.89-.64*v+.019*sin7(12*v+i*2)],spillRoute=[0,1].map(i=>{let samples2=Array.from({length:spillRows+1},(_,k)=>{let v=k/spillRows,[t,u2]=spillPath(i,v),fade=smooth5(.12,.34,v)*(1-smooth5(.84,1,v)),goal=[0,0],best=1/0;for(let du of[-.048,0,.041,.08])for(let dt of[-.053,-.027,0,.022,.047]){let p=apron(t+fade*dt,u2+fade*du),h=rock(p[0],p[2]),shadow=outcrops(p[0],p[2])-h,cost=1.12*smooth5(.006,.31,shadow)+4.37*abs5(dt)+2.43*abs5(du);cost<best&&(best=cost,goal=[dt*fade,du*fade])}return goal});for(let pass=0;pass<4;pass++)samples2=samples2.map((q,k)=>k&&k<spillRows?q.map((a,j)=>.46*a+.27*(samples2[k-1][j]+samples2[k+1][j])):q);return samples2});function spill(i,v,s){let k0=Math.floor(v*spillRows),frac=v*spillRows-k0,a=spillRoute[i][k0],b=spillRoute[i][min9(spillRows,k0+1)],[T,K]=spillPath(i,v),t=T+a[0]+frac*(b[0]-a[0])+s*(.038+.017*smooth5(.1,.91,v)+.009*cos7(11*v+i*3)),k=K+a[1]+frac*(b[1]-a[1]),p=apron(t,k),h=rock(p[0],p[2]),wet=1-abs5(s)**1.55;return p[1]=(Number.isFinite(h)?h:p[1])+.012+wet*(.036+.028*cos7(v*13+i)**2),p.slice(0,3)}for(let i=0;i<2;i++)sheet(m,spillRows,7,FALL,(v,s)=>[...spill(i,v,s),.99,s,v*4.8-i*.88]);let sheetWater=surfaceOf(m,streamStart,m.m,FALL);function film(x,z,intensity,s,v){let y=max5(sheetWater(x,z),bankWater(x,z));return Number.isFinite(y)?[x,y+.013,z,intensity,s,v]:[x,groundY2(x,z)-.015,z,0,s,v]}for(let i=0;i<2;i++){let at=.22;for(let k=4;k<=61;k++){let t=k*.009,[x2,y,z2]=spill(i,t,0),r=bankWater(x2,z2);if(Number.isFinite(r)&&y>r-.025&&outcrops(x2,z2)<y+.02){at=t;break}}let[x,,z]=spill(i,at,0),[xx,,zz]=spill(i,max5(.006,at-.062),0),speed=hypot5(xx-x,zz-z)||1,dx=(xx-x)/speed,dz=(zz-z)/speed;for(let j=0;j<7;j++){let phase2=riffle(),slip=(riffle()-.5)*.35,length=.23+.72*riffle(),curve2=(j-3)*(.04+.12*riffle()),width=.034+.064*riffle();sheet(m,10,3,FOAM,(v,s)=>{let t=.002+v*length,off=slip+curve2*v**.86+.035*sin7(7*v+phase2*9)+s*(width*(.29+.71*sin7(Math.PI*v)));return film(x+t*dx-off*dz,z+t*dz+off*dx,.74+.24*phase2,s,v)})}}for(let i=0;i<2;i++)for(let[head,travel,strength]of[[.57,.25,.89],[.73,.16,.78],[.3,.105,.95]])for(let j=0;j<3;j++){let phase2=riffle(),w=.09+.105*riffle(),side2=(j-1)*.44;sheet(m,12,3,FOAM,(v,s)=>{let q=head-travel*(.69+.31*phase2)*v,c=side2+.077*sin7(6.8*v+phase2*15),[x,,z]=spill(i,q,c+s*w*(.43+.57*sin7(Math.PI*v)));return film(x,z,strength,s,v)})}for(let[toe2,i]of[[.113,1],[.2,1],[.232,1],[.362,1],[.58,1],[.759,0],[.79,1],[.88,2]]){let u2=lane(toe2,i,0),at=toe2;for(let q=0;q<13;q++){let t=toe2+(q-5)*.007;if(slope(t,u2)>6+.6*i){at=t;break}}let n=2+(i===1);for(let j=0;j<n;j++){let w=.115+.163*riffle(),length=.028+.034*riffle(),side2=(j-(n-1)*.5)*.53,phase2=riffle(),lateral=.14+.12*riffle();sheet(m,10,3,FOAM,(v,s)=>{let t=at+.014-length*v,x=side2+.1*sin7(v*7.3+phase2*4)+lateral*side2*v+s*w*(.5+.5*sin7(Math.PI*v)),[x0,,z0]=current(i,t,x);return film(x0,z0,.71+.28*phase2,s,v)})}}}var{sin:sin8,cos:cos8}=Math;function plank(m,{x,y,z,w,d,shade,bend,span}){let run=[-.5,-.33,.01,.295,.5],high=u2=>y+.004*sin8(z*28.11)+(.5+u2)*bend+.007*cos8(u2*5.1+z*8.8),J=(u2,q)=>.005*sin8(z*17.1+u2*13.8+q*7)+.003*cos8(z*31.4+u2*8.4-q*9),rings=run.map((u2,k)=>{let X=x+u2*w,Z=z+.014*sin8(z*9.5)*u2,H=high(u2),edge=k===0||k===4,a=Z-d*.5+J(u2,-1),c=Z+d*.5+J(u2,1),p=(dy,q)=>[X,H+dy,q];return[p(-.11,a+.008),p(-.11,c-.008),p(-.086,c),p(-.013,c),p(0,c-.013-(edge?.005:0)),p(0,a+.013+(edge?.006:0)),p(-.013,a),p(-.086,a)]});for(let i=1;i<rings.length;i++)for(let j=0;j<8;j++){let k=(j+1)%8,a=rings[i-1],b2=rings[i];m.rect(a[k],a[j],b2[j],b2[k],29,shade*[.62,.68,.79,.92,1,.87,.73,.65][j])}for(let i of[0,rings.length-1]){let ring2=rings[i],cap=i===0?ring2:[...ring2].reverse(),middle=[cap[0][0],(cap[0][1]+cap[4][1])*.5,z];for(let k=0;k<cap.length;k++){let a=cap[k],b2=cap[(k+1)%cap.length],one=m.point(middle,[i===0?-1:1,0,0],29,shade*.76),two=m.point(a,[i===0?-1:1,0,0],29,shade*.76),three=m.point(b2,[i===0?-1:1,0,0],29,shade*.76);m.tri(one,two,three)}}if(Math.round((z+2)*4)%3===0)for(let v of[-1,1]){let u2=v*(span?.42:.4),xx=x+u2*w+.011*sin8(z*21+v),zz=z+.043*sin8(z*13.9+v*4);m.box([xx,high(u2)-.001,zz],.025,.009,.021,22,.6+.12*sin8(z*17.11))}}function approachZ(z){return z>=50&&z<55||z>89&&z<95}var rise=z=>1.24+2.4*((z-72)/15)**2,up=([x,y,z],by)=>[x,y+by,z],line=(a,b,t)=>a.map((n,i)=>n+(b[i]-n)*t);function footing(m,x,z,width,depth,top,groundY2,light2){let bottom=top-.21;for(let u2 of[-.5,0,.5])for(let v of[-.5,0,.5])bottom=Math.min(bottom,groundY2(x+u2*width,z+v*depth)-.21);m.box([x,(top+bottom)*.5,z],width,top-bottom,depth,60,light2)}function tower(m,p,side2,{path:path2,groundY:groundY2},phase2){let[x,y,z]=p,a=x+side2*.17,cap=y+3.85,base=y-1.24,rot=z*.239+side2*.38;footing(m,a,z,.502,.6,base+.15,groundY2,.8),m.tube([base+.106,base+.177,base+.26,y+.25,y+2.54,y+3.72,cap,cap+.018].map(h=>[a,h,z]),[.245,.236,.157,.143,.139,.128,.123,.026],59,18,.95,0,rot);for(let dx of[-.175,.175])for(let dz of[-.156,.156]){let q=[a+dx,base+.194,z+dz];m.box(q,.04,.038,.047,22,.93),m.tube([up(q,-.066),up(q,.031)],[.013,.012],59,6,.91,0,rot)}if(side2<0){m.box([path2(z),y+3.55,z],1.77,.187,.105,59,.81);for(let h of[3.437,3.661])m.box([path2(z),y+h,z],1.83,.045,.261,59,.95);for(let s of[-1,1]){m.box([path2(z)+s*.827,y+3.55,z],.057,.258,.267,59,.91);for(let h of[3.469,3.625])m.box([path2(z)+s*.802,y+h,z-.099],.043,.063,.065,22,.87)}}let saddle=up(p,rise(z));m.box(saddle,.213,.175,.35,59,.95),m.box(up(saddle,.089),.185,.05,.329,59,1.01),m.box([a-side2*.062,saddle[1]-.051,z],.242,.14,.188,59,.88);let close=z===57,bank=close?side2<0?51.63:51.77:side2<0?92.14:92.19,d=close?side2<0?-1.212:1.67:side2<0?-1.58:1.19,xx=path2(bank)+d,top=groundY2(xx,bank)+.14;footing(m,xx,bank,.49,.65,top,groundY2,.82);let socket=[xx,top+.074,bank];m.box([xx,top+.012,bank],.307,.055,.36,59,.91),m.box(socket,.202,.174,.266,59,.89);let stay=t=>up(line(saddle,socket,t),-.12*t*(1-t));m.tube([0,.24,.53,.78,1].map(stay),[.054,.054,.053,.052,.051],7,8,.93,0,phase2),m.tube([.903,.923,.985,1.016].map(stay),[.065,.076,.078,.066],22,8,.92,0,0);for(let dx of[-.117,.117])for(let dz of[-.128,.128])m.box([xx+dx,top+.044,bank+dz],.042,.041,.041,22,1.04)}function bridgeStation(m,z,env){let{path:path2,floor:floor2}=env,phase2=()=>m.R()*11;for(let side2 of[-1,1]){let rail=at=>[path2(at)+side2*.675,floor2(at),at],p=rail(z),cableAt=at=>up(rail(at),rise(at)),foot=up(p,-.226);m.tube([foot,up(p,1.056)],[.026,.024],22,7,.94,0,phase2()),m.box(up(p,-.13),.141,.229,.112,22,.82);for(let h of[1,.49,-.11]){let seed=phase2();if(z>=89)continue;let end=rail(z+1),r=h<0?.121:.032;m.tube([up(p,h),up(end,h)],[r,r],h<0?3:7,7,.98,0,seed)}if(z===55||z===89)for(let h of[1,.49])m.box(up(p,h),.106,.103,.132,22,.93);if(z>=57&&z<87){let crown=cableAt(z),span=[crown,cableAt(z+.5),cableAt(z+1)];m.tube(span,[.055,.055,.055],7,8,.99,0,phase2()),m.tube([foot,crown],[.014,.013],7,5,.91,0,phase2()),z>57&&(m.tube([-.062,-.041,.041,.062].map(d=>cableAt(z+d)),[.054,.065,.065,.054],22,8,.87,0,0),m.box(up(crown,-.067),.062,.059,.07,22,.88))}(z===57||z===87)&&tower(m,p,side2,env,phase2())}}function approachRail(m,z,env){let{path:path2,floor:floor2,groundY:groundY2}=env,near=z<57,edge=q=>near?.675+.33*(55-q)/4:.675+.2*(q-89)/4;for(let s of[-1,1]){let at=q=>[path2(q)+s*edge(q),floor2(q),q],p=at(z),end=at(z+1),seed=z*.773+s*.29;if(z!==89){let anchor=[p[0],Math.min(p[1]-.21,groundY2(p[0],p[2])-.179),p[2]];m.tube([anchor,up(p,-.08),up(p,1.07),up(p,1.092)],[.083,.073,.07,.045],3,10,.81,0,seed)}for(let h of[.49,1])m.tube([up(p,h),up(line(p,end,.51),h-.017),up(end,h)],[.049,.048,.046],3,8,.88,0,seed)}}var SPAN=24,DETAIL_SPAN=10,STRIDE4=10,wetFace=kind=>kind===4||kind===24||kind===27||kind===75;function packLayers(vertices,indices){let opaque=0;for(let i=0;i<indices.length;i+=3)wetFace(vertices[indices[i]*STRIDE4+6])||(opaque+=3);if(opaque===indices.length)return{ordered:indices,opaque};let ordered=new Uint32Array(indices.length),a=0,b=opaque;for(let i=0;i<indices.length;i+=3){let j=indices[i],k=indices[i+1],l=indices[i+2];wetFace(vertices[j*STRIDE4+6])?(ordered[b++]=j,ordered[b++]=k,ordered[b++]=l):(ordered[a++]=j,ordered[a++]=k,ordered[a++]=l)}return{ordered,opaque}}var{sin:sin9,cos:cos9,abs:abs6,pow,max:max6,min:min10,hypot:hypot6,PI:PI2}=Math,TAU3=2*PI2,SOIL=0,ROCK2=1,BARK=2,WOOD=3,WATER=4,FERN=5,LEAF=6,CABLE=7,STEP=8,RIDGE=9,GRANITE2=10;var BUSH=13,LOG=14;var SIGN=16;var MOSS=18,FROND=19,PEBBLE=20,DRY_LEAF=21,FIXING=22,TALUS=23,FALL2=24,NEEDLE=25,WET_STONE2=26,FOAM2=27,FIBRE=28;var BED=30,ROOT=31,SPLINTER=32,CROWN=33,ANBO=34,SCREE=35,LEDGE=36,SNAG=37,OLD_CEDAR=38,BROADLEAF=40,GRAVEL=52,up2=[0,1,0],across=[1,0,0];function random(seed){return()=>(seed=Math.imul(1664525,seed)+1013904223>>>0,seed/4294967296)}var unit3=(x,y,z)=>{let n=hypot6(x,y,z)||1;return[x/n,y/n,z/n]},cross3=(a,b)=>unit3(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]),sub2=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],shift2=([x,y,z],dx,dy,dz)=>[x+dx,y+dy,z+dz],ring=(p,a,r,h)=>shift2(p,r*cos9(a),h,r*sin9(a)),Mesh=class{constructor(seed,capacity=48e3){this.R=random(seed),this.v=new Float32Array(capacity*STRIDE4),this.f=new Uint32Array(capacity*5),this.n=this.m=0,this.planted=0}point([x,y,z],normal,kind,light2,u2=0,v=0){let i=this.n*STRIDE4;if(i>=this.v.length){let a=new Float32Array(i*2);a.set(this.v),this.v=a}let data=this.v;return data[i++]=x,data[i++]=y,data[i++]=z,data[i++]=normal[0],data[i++]=normal[1],data[i++]=normal[2],data[i++]=kind,data[i++]=light2,data[i++]=u2,data[i]=v,this.n++}cell(a,b,c,d){if(this.m+6>this.f.length){let f3=new Uint32Array(this.f.length*2);f3.set(this.f),this.f=f3}let t=this.f;t[this.m++]=a,t[this.m++]=b,t[this.m++]=d,t[this.m++]=b,t[this.m++]=c,t[this.m++]=d}tri(a,b,c){if(this.m+3>this.f.length){let f3=new Uint32Array(this.f.length*2);f3.set(this.f),this.f=f3}this.f[this.m++]=a,this.f[this.m++]=b,this.f[this.m++]=c}rect(a,b,c,d,kind,l=1,U=1,V=1){let N=cross3(sub2(b,a),sub2(d,a)),i=this.n;this.point(a,N,kind,l,0,0),this.point(b,N,kind,l,U,0),this.point(c,N,kind,l,U,V),this.point(d,N,kind,l,0,V),this.cell(i,i+1,i+2,i+3)}box([x,y,z],width,height,depth,kind,l=1,skew=0){let a=[x-width/2,y-height/2,z-depth/2],b=shift2(a,0,0,depth),c=shift2(b,width,skew,0),d=shift2(a,width,skew,0),[e,f3,g,h]=[a,b,c,d].map(p=>shift2(p,0,height,0));this.rect(e,f3,g,h,kind,l,depth,width),this.rect(a,d,c,b,kind,.58*l,width,depth),this.rect(a,e,h,d,kind,.78*l,height,width),this.rect(b,c,g,f3,kind,.82*l,width,height),this.rect(a,b,f3,e,kind,.83*l,depth,height),this.rect(d,h,g,c,kind,.75*l,height,depth)}tube(points,radii,kind,sides2=6,shade=1,colony=0,phase2,rooted=!1){let axis,run=0,offset=phase2??this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG,aged=kind===OLD_CEDAR||kind===SNAG||kind===47,fluted=kind===BARK||kind===LOG||kind===ROOT||aged,period=max6(1,Math.round(TAU3*radii[0]*1.25)),ringSize=sides2+(wrap?1:0),samples2=[];for(let k=0;k<points.length;k++){let end=points[min10(k+1,points.length-1)],start=points[max6(k-1,0)],tangent=unit3(...sub2(end,start));axis||(axis=abs6(tangent[1])>.88?across:up2);let B=cross3(tangent,axis);axis=cross3(B,tangent),k&&(run+=hypot6(...sub2(points[k],points[k-1])));let base=this.n;for(let i=0;i<ringSize;i++){let j=i%sides2,a=j*TAU3/sides2,ca=cos9(a),sa=sin9(a),n=[0,1,2].map(j2=>axis[j2]*ca+B[j2]*sa),grad=(radii[max6(0,k-1)]-radii[min10(radii.length-1,k+1)])/Math.max(.24,hypot6(...sub2(end,start))),surfaceNormal=unit3(...n.map((v,j2)=>v+tangent[j2]*grad*.7)),groove=fluted?1+(aged?.19:.11)*sin9(j*12.2+offset)*cos9(j*5.3)+(aged?.22:.14)*cos9(j*3.14)/(k+1):1,r=radii[k]*groove,p=shift2(points[k],n[0]*r,n[1]*r,n[2]*r);if(rooted&&k===0&&(p[1]=min10(p[1],groundY(p[0],p[2])-.24)),this.point(p,surfaceNormal,kind,shade*groove*(k||!fluted||colony?1:.57),wrap?offset+period*i/sides2:offset+ca*radii[0],run),colony&&i<sides2&&n[1]>.24&&cos9(j*1.91+k*.8+offset)>-.45&&samples2.push([p,surfaceNormal]),k&&i<sides2){let a2=base+i,b=base+(wrap?i+1:(i+1)%sides2);this.cell(a2-ringSize,b-ringSize,b,a2)}}}if(colony){let r=random(Math.floor(offset*162726));for(let[p,n]of samples2){let size=(.075+.155*r()**1.4)*colony;this.tuft(shift2(p,n[0]*.009,n[1]*.009,n[2]*.009),n,size,.67+.47*r(),Math.floor(r()*92829))}}}rock([x,y,z],rx,ry,rz,kind=ROCK2,shade=1,detail=7,rim=0,seat="ground"){let bed=seat==="attached"||kind===FIXING||kind===CROWN?null:groundY(x,z),buried=seat==="outcrop"?max6(0,y-ry-bed+.065):0,bankFace=seat==="bankface",bankRock=seat==="rockbank"||bankFace,gradeSeat=seat==="ground"&&(kind===ROCK2||kind===WET_STONE2)&&rx>.39&&ry>.29&&abs6(x-path(z))>limit(z)+rx*.56+.42&&bed-min10(groundY(x-rx*.75,z),groundY(x+rx*.75,z),groundY(x,z-rz*.72),groundY(x,z+rz*.72))>.23+ry*.29;bed!==null&&seat!=="outcrop"&&(y=min10(y,bed+ry*.72-.026));let seed=this.R()*8,rough=kind===STEP?.14:.21,a0=this.R()*.72-.36,levels=detail>=10?7:detail>=7?5:3,etched=[];for(let k=0;k<=levels;k++){let angle=(k/levels-.5)*PI2,f3=sin9(angle),width=pow(max6(cos9(angle),0),.65),base=this.n;for(let i=0;i<detail;i++){let a=TAU3*i/detail+a0,dx=cos9(a),dz=sin9(a),t=width*(1+rough*(.6*sin9(3*a+seed)+.5*cos9(5*a-seed)+this.R()-.5)),j=t*(this.R()-.5)*rough,vertical=Math.sign(f3)*pow(abs6(f3),.69)+j,top=kind===STEP?Math.max(0,vertical-.56)*.6:0,p=[x+rx*t*dx,y+ry*(vertical-top+.13*cos9(seed)*t*dx)-buried*max6(0,-f3)**1.45,z+rz*t*dz+rx*t*dx*a0];if(bankRock){let facet=(.065*cos9(3*a+.49*seed)+.11*sin9(5*a-.66*seed))*t;p[0]+=facet*rx*dx,p[2]+=facet*rz*dz,p[1]+=.086*ry*t*sin9(a*2+seed);let g=groundY(p[0],p[2]);f3<-.1?p[1]=min10(p[1],g-.088):f3<.2&&(p[1]=min10(p[1],g+.08+.48*ry*smooth(-.11,.2,f3))),bankFace&&f3>=-.1&&(p[1]=min10(p[1],g+.39+.25*ry*smooth(.01,.81,f3)))}if(gradeSeat){let g=groundY(p[0],p[2]);if(f3<-.092)p[1]=min10(p[1],g-.115);else if(f3<.46){let q=smooth(-.091,.46,f3);p[1]=mix(min10(p[1],g+.073+ry*.23*q),p[1],q*q)}max6(0,bed-g-.38)>.05&&(p[1]=min10(p[1],g+.32+ry*(.38+.24*max6(0,f3))))}let n=unit3((width*dx+j)/rx,(f3+j)/ry,(width*dz-j)/rz);if(this.point(p,n,kind,shade*(.7+.3*f3),seed,f3),rim&&f3>.24&&f3<.99&&sin9(a*3.7+k/2+seed)>-.38&&etched.push([p,n]),k){let p2=base+i,q=base+(i+1)%detail;this.cell(p2-detail,q-detail,q,p2)}}}if(etched.length){let R=random(Math.floor(seed*723131)^Math.round(x*19837)^Math.round(z*1071));for(let i=0;i<etched.length;i++){if(R()>.76)continue;let[at,n]=etched[i];if(kind===STEP&&abs6(at[0]-path(at[2]))<.61)continue;let size=(.034+R()*.105)*rim*(kind===STEP?.62:1);this.tuft(shift2(at,n[0]*.005,n[1]*.005,n[2]*.005),n,size,shade*.88,Math.floor(R()*12342117))}}return y}tuft(p,n,scale,shade,seed){let R=random(seed),B=cross3(n,abs6(n[1])>.9?across:up2),A2=cross3(B,n),size=scale*(.47+.62*R()),xyz=(x,y,z)=>[0,1,2].map(i=>p[i]+x*A2[i]+y*B[i]+z*n[i]),c=xyz(0,0,size*.25),turn=TAU3*R();for(let j=0;j<5;j++){let a=TAU3*j/5+turn+R()*.17,b=a+1.25,w=size*(.51+.58*R()),l=xyz(cos9(a)*w,sin9(a)*w,-size*.11),r=xyz(cos9(b)*w,sin9(b)*w,-size*.09),top=xyz(cos9(a+.61)*w*.62,sin9(a+.61)*w*.72,size*(.19+.29*R())),s=shade*(.73+.44*R());if(this.rect(c,l,top,r,FIBRE,s),j<4){let v=w*(.33+.51*R()),x=cos9(a)*v,y=sin9(a)*v,f3=size*(.037+.077*R()),root=xyz(x,y,size*.15),right=xyz(x+sin9(a)*f3,y-cos9(a)*f3,size*.12),tip=xyz(x+cos9(a+.11)*f3*2,y+sin9(a+.11)*f3*2,size*(.47+R()*.44)),bow=xyz(x-cos9(a)*f3*.6,y-sin9(a)*f3*.6,size*.32);this.rect(root,right,tip,bow,FIBRE,s*1.12)}}}spray(p,angle,length,width,rise2,kind,shade,bend=0){let x=cos9(angle),z=sin9(angle),segments=bend?3:2,tilt=.36*sin9(p[0]*3.5+p[1]*1.55+angle*5.7);for(let k=0;k<=segments;k++){let f3=k/segments,mid=shift2(p,x*length*f3,rise2*f3+bend*sin9(f3*PI2),z*length*f3),n=unit3(-x*(rise2+bend*PI2*cos9(f3*PI2)),length,-z*(rise2+bend*PI2*cos9(f3*PI2))),i=this.n;for(let s of[-1,1]){let r=width*.5*s*(.24+.76*sin9(f3*2.98+.13));this.point(shift2(mid,-z*r,tilt*r,x*r),n,kind,shade*(.7+f3*.3),(s+1)*.5,f3)}k&&this.cell(i-2,i-1,i+1,i)}}solidAt([x,y,z],start){let top=-1/0;for(let i=start;i<this.m;i+=3){let a=this.f[i]*STRIDE4,b=this.f[i+1]*STRIDE4,c=this.f[i+2]*STRIDE4,v=this.v,k=v[a+6];if(k!==ROCK2&&k!==WET_STONE2&&k!==MOSS&&k!==ROOT&&k!==LOG&&k!==45)continue;let ax=v[a],az=v[a+2],ux=v[b]-ax,uz=v[b+2]-az,vx=v[c]-ax,vz=v[c+2]-az,det=ux*vz-uz*vx;if(abs6(det)<5e-6)continue;let s=((x-ax)*vz-(z-az)*vx)/det,t=(ux*(z-az)-uz*(x-ax))/det;if(s>=0&&t>=0&&s+t<=1){let hit=v[a+1]+s*(v[b+1]-v[a+1])+t*(v[c+1]-v[a+1]);hit<y+.19&&(top=max6(top,hit))}}return Number.isFinite(top)?top:null}append({vertices,indices}){let head=this.n,vert=this.n*STRIDE4;if(vert+vertices.length>this.v.length){let v=new Float32Array(Math.max(this.v.length*2,vert+vertices.length));v.set(this.v.subarray(0,vert)),this.v=v}if(this.m+indices.length>this.f.length){let f3=new Uint32Array(Math.max(this.f.length*2,this.m+indices.length));f3.set(this.f.subarray(0,this.m)),this.f=f3}this.v.set(vertices,vert),this.n+=vertices.length/STRIDE4;for(let v of indices)this.f[this.m++]=head+v}pack(){return{vertices:this.v.slice(0,this.n*STRIDE4),indices:this.f.slice(0,this.m)}}},fordZ=134.1;function ford(d){let z=fordZ+1.34*sin9(.206*d)+.133*d+.3*sin9(d*.73),width=1.56+.38*sin9(d*.26+.41)+.1*cos9(d*1.14),h=floor(fordZ)-.605-.056*d+.022*sin9(d*.38);return{z,width,h}}function wetBank(d,z,pad2=0){if(z>262&&z<295&&seepDepth(d,z)>.42-.19*pad2)return!0;if(z>117&&z<152){let f3=ford(d);if(abs6(z-f3.z)<f3.width+pad2)return!0}if(z<123){let f3=stream(z);return f3.extent>.38&&abs6(d-f3.x)<f3.width+pad2}return!1}function bedWetness(d,z){let amount2=.82*seepDepth(d,z);if(z<129){let f3=stream(z),edge=abs6(d-f3.x);amount2=f3.extent*(1-smooth(f3.width-.46,f3.width+.71,edge))}if(z>117&&z<152){let f3=ford(d);amount2=max6(amount2,1-smooth(f3.width-.33,f3.width+.64,abs6(z-f3.z)))}return amount2}function stream(z){let crossing=smooth(48,94,z),x=mix(-4.75,5.9,crossing)+.75*sin9(z*.17-1),gap=band(47,66,78,98,z),width=3.04+gap*5.2+.32*sin9(z*.225),h=floor(z)-1.08-gap*3.5-.23*sin9(z*.36)+.07*sin9(z*1.6),extent=1-smooth(110,133,z);return{x,width,h,extent,gap}}function surface(d,z){let D=abs6(d),h=floor(z),valley=d>0?.83:.55,hill=.47*sin9(z*.31+d*.77)+.21*sin9(z*1.1-d*.63)+.14*cos9(d*2.6+z*1.4),bank=smooth(.95,3.2,D)*(hill+.35+valley*min10(1,max6(0,D-2)*.12)*D*(.5+.36*sin9(z*.147+d*.08))),flat=band(208,215,234,241,z)*smooth(0,1,d)+band(396,410,424,432,z),trail=.048*sin9(d*4.9+z*2.71)+.033*cos9(d*11-z*3.9)-.02,y=h+trail+bank*(1-clamp(flat,0,1));if(z>425&&z<548){let edge2=smooth(.39,1.79,D),climb=scramble(z),hollow=.12*sin9(d*4.4+.27*z)*sin9(z*.97-.61*d),rill=(.047*sin9(z*3.3+d*4.8)+.032*cos9(z*1.73-d*9.4))*(1-edge2),bankRise=(d>0?.47:-.29)*edge2*min10(D,4.22);y+=climb*(hollow*edge2+rill+bankRise*(.54+.46*sin9(z*.172+d*.36)))}if(z<135){let r=stream(z),gorge=1-smooth(r.width-.3,r.width+2.2,abs6(d-r.x)),chasm=max6(gorge*smooth(1,1.95,D),band(55,61,83,89,z)*.93);y=mix(y,r.h-.65+hill*.48,r.extent*chasm),z>82&&z<109&&d>7.4&&(y=ravineTerrace(y,d,z,r)),y-=.43*band(-8,-5,15,18,z)*(1-smooth(1,1.8,D))}if(z>36.4&&z<69.6&&(y=catchment(path(z)+d,d,z,y,stream(36.12).h-.36)),z>117&&z<151){let cut=ford(d),distance=abs6(z-cut.z),ledge=band(2.15,4.15,15.2,19.6,d),shelf=.37*sin9(d*.81)+.18*cos9(d*2.12),shore=cut.width+1.32+ledge*(.58+shelf),inWater=1-smooth(cut.width*.68,shore,distance),riverbed=cut.h-.47+.12*sin9(d*2.1+z*.92)+.1*hill;riverbed+=ledge*(.35*smooth(cut.width*.71,cut.width+.43,distance)+.4*smooth(cut.width+.34,shore,distance)+.1*shelf),y=mix(y,min10(y,riverbed),inWater)}let clearing=band(271,288,311,325,z)*band(1.28,2.4,7.2,10.1,-d);y=mix(y,h+.17*hill-.38,clearing*.81),y=carveSeep(y,d,z);let edge=smooth(535,548,z),brink=1.05-d*d*.104+.18*cos9(d*1.5),drop=max6(0,z-552-brink);y=mix(y,h-.27-.15*D*.17+.09*hill-min10(75,drop*2.52+max6(0,D-3)*1.42),edge);let shoulder=band(544,553,566,579,z)*band(3.55,7.9,17,25,-d),top=h-3.1-(z-552)*.15-max6(0,-d-9)*.44+.49*hill;return y=mix(y,max6(y,top),shoulder*.96),y}var groundOffsets=[0,.48,.95,1.32,1.7,2.1,2.6,3.2,3.8,4.4,5.1,5.8,6.6,7.4,8.3,9.4,10.7,12.4,14.4,17,20,24,29,36,45],terrainOffsets=groundOffsets.slice(1).reverse().map(d=>-d).concat(groundOffsets),groundRows=base=>base===120?72:48;function groundY(x,z){let base=Math.floor(z/SPAN)*SPAN,step=SPAN/groundRows(base),za=base+Math.floor((z-base)/step)*step,zb=za+step,t=(z-za)/step,ca=path(za),cb=path(zb),d=x-mix(ca,cb,t),a=terrainOffsets;if(d<=a[0]||d>=a.at(-1))return surface(x-path(z),z);let l=0,h=a.length-1;for(;h-l>1;){let k=l+h>>1;d<a[k]?h=k:l=k}let q=(d-a[l])/(a[h]-a[l]),b=surface(a[h],za),e=surface(a[l],zb);return q+t<=1?surface(a[l],za)*(1-q-t)+b*q+e*t:b*(1-t)+e*(1-q)+surface(a[h],zb)*(q+t-1)}function onGround([x,y,z],offset=0){return[x,groundY(x,z)+offset,z]}function terrain(m,base){let x=terrainOffsets,rows=groundRows(base);for(let row=0;row<=rows;row++){let z=base+SPAN/rows*row,center=path(z),slope=(path(z+.1)-path(z-.1))*5;for(let col=0;col<x.length;col++){let d=x[col],y=surface(d,z),nx=surface(d-.12,z)-surface(d+.12,z),nz=surface(d,z-.12)-surface(d,z+.12)-nx*slope,n=unit3(nx,.24,nz),i=m.point([center+d,y,z],n,SOIL,.92,d,bedWetness(d,z));row&&col&&m.cell(i-x.length-1,i-x.length,i,i-1)}}if(!(base>128))for(let row=0;row<=72;row++){let z=base+row/3,r=stream(z),width=r.width+.5;for(let col=0;col<=20;col++){let d=width*(col/10-1),foam=.04*sin9(d*3.1+z*4.35)+.03*cos9(z*3-d*6),i=m.point([path(z)+r.x+d,r.h+foam-(1-r.extent)*5,z],up2,WATER,1,d/width,z);row&&col&&m.cell(i-22,i-21,i,i-1)}}}function wake(m,point,stone,phase2,direction,sample){let R=random(phase2),count=7,r=stone;for(let side2 of[-1,1]){let a=.79+.24*R(),taper=1.7+.65*R();for(let i=0;i<=count;i++){let t=i/count,l=r*(.22+2.7*t),spread=side2*r*(a+.48*t-.21*sin9(t*PI2)),px=point[0]+direction[0]*l-direction[1]*spread,pz=point[2]+direction[1]*l+direction[0]*spread,w=(.009+r*.105)*sin9(t*PI2)**.74*(1-.45*t**taper),head=m.n;for(let u2 of[-1,1]){let x=px+direction[1]*w*u2,z=pz-direction[0]*w*u2,y=sample(x,z)+.016+t*.009;m.point([x,y,z],up2,FOAM2,.71+t*.28,u2,t)}i&&m.cell(head-2,head-1,head+1,head)}}}function bankLedge(m,d,z,rx,rz,h,seed){let randomShape=random(seed),turn=.34+(randomShape()-.5)*.58,sides2=17,y=surface(d,z),p=[path(z)+d,y,z],f3=ford(d),profile=[[.91,-.75],[1.09,-.44],[1.015,-.14],[.88,.073],[.66,.255],[.33,.304],[.01,.326]],angles=Array.from({length:sides2},(_,i)=>i*TAU3/sides2+(randomShape()-.5)*.096),lobes=angles.map(a=>.88+.17*randomShape()+.12*sin9(a*3+turn)+.057*cos9(5*a)),points=[];for(let k=0;k<profile.length;k++){let[w,base]=profile[k],row=[];for(let j=0;j<sides2;j++){let a=angles[j],c=cos9(a),s=sin9(a),scale=lobes[j]*w,x=p[0]+(rx*c-rz*s*turn)*scale,zz=z+(rz*s+rx*c*turn*.63)*scale,dd=x-path(zz),ground=surface(dd,zz),fracture=cos9(a*4+k*.66+turn)*.061+sin9(a*7.2-k*.42)*.056,fall=.24*s+.13*c,yy=k===0?min10(groundY(x,zz)-.35,y-.69*h):mix(y,ground,.6+max6(0,.26-.075*k))+h*(base-.13*fall+fracture);row.push([x,yy,zz])}points.push(row)}for(let k=0;k<profile.length;k++){let row=points[k],start=m.n;for(let j=0;j<sides2;j++){let next=(j+1)%sides2,before=(j+sides2-1)%sides2,axis=sub2(points[min10(profile.length-1,k+1)][j],points[max6(0,k-1)][j]),n=cross3(axis,sub2(row[next],row[before])),q=row[j],a=angles[j];m.point(q,[n[0],max6(-.37,n[1]),n[2]],LEDGE,.79+.13*sin9(a*3.81+turn)+.021*k,a/TAU3,clamp((q[1]-f3.h)*.32,0,1)),k&&m.cell(start+j-sides2,start+next-sides2,start+next,start+j)}}for(let k=3;k<profile.length-1;k++)for(let j=0;j<sides2;j++){let at=points[k][j];if(randomShape()>.37||sin9(j*.9+k*.49)<-.16||at[1]<surface(at[0]-path(at[2]),at[2])-.045)continue;let axis=sub2(points[k+1][j],points[k-1][j]),edge=sub2(points[k][(j+1)%sides2],points[k][(j+sides2-1)%sides2]),n=cross3(axis,edge);n[1]>.42&&m.tuft(shift2(at,n[0]*.013,n[1]*.013,n[2]*.013),n,.11+.14*randomShape(),.63+.36*randomShape(),Math.floor(randomShape()*98742))}}function rockTopAt(m,first,last2,x,z){let y=-1/0;for(let j=first;j<last2;j+=3){let a=m.f[j]*STRIDE4,b=m.f[j+1]*STRIDE4,c=m.f[j+2]*STRIDE4,v=m.v,ux=v[b]-v[a],uz=v[b+2]-v[a+2],vx=v[c]-v[a],vz=v[c+2]-v[a+2],det=ux*vz-uz*vx;if(abs6(det)<1e-10)continue;let px=x-v[a],pz=z-v[a+2],s=(px*vz-pz*vx)/det,t=(ux*pz-uz*px)/det;s>=0&&t>=0&&s+t<=1&&(y=max6(y,v[a+1]+s*(v[b+1]-v[a+1])+t*(v[c+1]-v[a+1])))}return y}function bedSamples(m,from,to,allows,low=131,high=139){let buckets=new Map,V=m.v,F=m.f,key=(x,z)=>z*128+x;for(let j=from;j<to;j+=3){let a=F[j]*STRIDE4,b=F[j+1]*STRIDE4,c=F[j+2]*STRIDE4;if(!allows(V[a+6]))continue;let x0=Math.floor(min10(V[a],V[b],V[c])),x1=Math.floor(max6(V[a],V[b],V[c])),z0=Math.floor(min10(V[a+2],V[b+2],V[c+2])),z1=Math.floor(max6(V[a+2],V[b+2],V[c+2]));for(let z=max6(low,z0);z<=min10(z1,high);z++)for(let x=x0;x<=x1;x++){let id=key(x,z);buckets.has(id)||buckets.set(id,[]),buckets.get(id).push(j)}}return(x,z)=>{let y=-1/0,triangles=buckets.get(key(Math.floor(x),Math.floor(z)));if(!triangles)return y;for(let j of triangles){let a=F[j]*STRIDE4,b=F[j+1]*STRIDE4,c=F[j+2]*STRIDE4,ux=V[b]-V[a],uz=V[b+2]-V[a+2],vx=V[c]-V[a],vz=V[c+2]-V[a+2],det=ux*vz-uz*vx;if(abs6(det)<1e-10)continue;let px=x-V[a],pz=z-V[a+2],s=(px*vz-pz*vx)/det,t=(ux*pz-uz*px)/det;s>=0&&t>=0&&s+t<=1&&(y=max6(y,V[a+1]+s*(V[b+1]-V[a+1])+t*(V[c+1]-V[a+1])))}return y}}function shallowGravel(m,from){let cached=m.R,bed=random(792053),actualBed=kind=>kind===WET_STONE2||kind===ROCK2||kind===BED||kind===LEDGE||kind===STEP,height=(x,z)=>{let d=x-path(z),f3=ford(d),u2=(z-f3.z)/(f3.width+.27);return f3.h+.025*sin9(d*8.41+u2*4.1)+.025*cos9(d*11.4-u2*8)};try{m.R=bed;for(let[d,z,rx,rz,lift]of[[2.32,134.97,.61,.49,.19],[3.29,134.8,.71,.4,.19],[4.39,135.07,.93,.54,.2],[6.02,135.95,.67,.55,.17],[-1.91,134.1,.54,.43,.17]]){let x=path(z)+d,y=groundY(x,z),bank=height(x,z),sy=min10(bank-.146,y+lift)-y;sy<.055||m.rock([x,y-sy*.34,z],rx,sy*1.38,rz,BED,1.12+bed()*.13,13,.22,"outcrop")}let measuredBed=bedSamples(m,from,m.m,actualBed);for(let[d,z,rx,rz,span]of[[1.93,134.67,.5,.65,45],[2.8,135.17,.61,.48,40],[4.33,134.62,.76,.52,54],[6.17,135.62,.53,.68,37],[7.86,136.32,.67,.39,32],[-1.9,134.16,.48,.64,38]]){let x=path(z)+d;for(let j=0;j<span;j++){let phase2=bed()*TAU3,run=Math.sqrt(bed()),p=x+rx*cos9(phase2)*run,q=z+rz*sin9(phase2)*run,side2=p-path(q),f3=ford(side2);if(abs6(side2)<limit(q)+.55||abs6(q-f3.z)>f3.width*.88)continue;let ground=max6(groundY(p,q),measuredBed(p,q)),here=height(p,q),head=here-ground;if(head<.098||head>.535)continue;let w=.023+bed()**1.48*.124,width=w*(.75+.31*bed()),length=w*(.81+.63*bed()),waterLine=min10(here,height(p+width,q),height(p-width,q),height(p,q+length),height(p,q-length)),up3=min10(w*(.35+.33*bed()),waterLine-ground-.052);if(up3<.013)continue;let y=ground-.017;m.rock([p,y,q],width,up3,length,GRAVEL,.65+.66*bed(),j%3===0?7:5,0,"outcrop")}}}finally{m.R=cached}}function waterways(m,base){let here=z=>z>=base&&z<base+SPAN,R=m.R;if(here(37)&&buildHiryu(m,{path,floor,stream,groundY,random}),here(32)){let mossR=random(182793);for(let[z,d,size]of[[29.8,.75,1.04],[31.83,-.86,.83],[32.9,1.33,.62],[34.42,.34,.98],[36.4,-.56,1.18]]){let r=stream(z),x=path(z)+r.x+d,p=[x,r.h-size*.28,z],first=m.m;m.rock(p,size,size*.65,size*.87,ROCK2,.7+.14*mossR(),11,1.25,"outcrop");let last2=first+462;for(let n=0;n<5;n++){let a=mossR()*TAU3,q=.23+.3*mossR(),w=.19+.19*mossR(),f3=[x+size*q*cos9(a),r.h+size*(.19+.04*mossR()),z+size*q*sin9(a)],contact=rockTopAt(m,first,last2,f3[0],f3[2]);f3[1]=Number.isFinite(contact)?contact-size*w*.16:p[1],m.rock(f3,size*w,size*w*.55,size*w*.9,MOSS,.7+.24*mossR(),8,.66,"attached")}wake(m,p,size,1379+Math.round(z*646),[.034,-.999],(u2,k)=>{let s=stream(k),e=u2-path(k)-s.x;return s.h+.034*sin9(e*3.1+k*4.35)+.03*cos9(k*3-e*6)})}}if(base<110)for(let i=0;i<9;i++){let z=base+1+21*R(),r=stream(z),d=r.x+(R()-.5)*r.width*1.64;if(abs6(d)<.92&&z>55&&z<89)continue;let a=.14+R()*.51,p=[path(z)+d,r.h-a*.47,z],height=a*(.82+R()*.3);m.rock(p,a,height,a*.81,WET_STONE2,.85+R()*.36,8,.16,a>.4?"outcrop":"ground")+height>r.h+.016&&wake(m,p,a,Math.round(z*3211+i),[.039,-.999],(x,z2)=>{let f3=stream(z2),u2=x-path(z2)-f3.x;return f3.h+.04*sin9(u2*3.1+z2*4.35)+.03*cos9(z2*3-u2*6)})}if(!here(fordZ))return;let fordBottomAt=m.m;for(let k=0;k<=92;k++){let d=k*.45-20.6,river=ford(d),w=river.width,n=unit3(.058,.995,.017);for(let j=0;j<=14;j++){let a=j/7-1,z=river.z+a*(w+.27),y=river.h+.025*sin9(d*8.41+a*4.1)+.025*cos9(d*11.4-a*8),q=m.point([path(z)+d,y,z],n,FALL2,.88,a,d*.78);k&&j&&m.cell(q-16,q-15,q,q-1)}}for(let i=0;i<116;i++){let d=(R()-.5)*38,p=ford(d),z=p.z+(R()-.5)*p.width*2.45,a=(i<43?.17:.061)+R()**2.3*(i<43?.72:.28);if(abs6(d)<1.24||!wetBank(d,z,.08))continue;let where=[path(z)+d,p.h-a*(i<43?.48:.64)-.04,z],height=a*(.6+R()*.82),y=m.rock(where,a,height,a*(.65+.52*R()),i<43?WET_STONE2:BED,.74+R()*.45,i<43?9:6,i<43?.32:0);i%3===0&&i<43&&y+height>p.h+.006&&wake(m,where,a,59119+i*12,[.99,.167],(x,z2)=>{let q=x-path(z2),f3=ford(q),u2=(z2-f3.z)/(f3.width+.27);return f3.h+.025*sin9(q*8.41+u2*4.1)+.025*cos9(q*11.4-u2*8)})}for(let s of[-1,1])for(let k=0;k<8;k++){let d=s*(.94+R()*2.6),river=ford(d),z=river.z+(s<0?-1:1)*(river.width+.64+R()*.84),a=.47+R()*.8;m.rock([path(z)+d,surface(d,z)-a*.33,z],a,a*(.52+R()*.49),a*1.07,WET_STONE2,.86+R()*.32,10)}let bankSeed=random(811042);for(let side2 of[-1,1])for(let j=0;j<18;j++){let d=side2*(3.11+bankSeed()**1.2*7.56),river=ford(d),out=j%2===0?1:-1,z=river.z+out*(river.width+.45+bankSeed()*.95);if(wetBank(d,z,.18))continue;let a=.26+bankSeed()**2.3*.81,top=surface(d,z),grade=hypot6(surface(d+a*.36,z)-surface(d-a*.36,z),surface(d,z+a*.36)-surface(d,z-a*.36))/(a*.72);if(grade>1.05)continue;let p=[path(z)+d,top-a*(.33+.23*grade),z];m.rock(p,a,a*(.47+.26*bankSeed()),a*(.96+bankSeed()*.37),j%4===0?WET_STONE2:ROCK2,.76+.26*bankSeed(),10,j%3===0?1.07:.39),j%5===1&&abs6(d)<6.16&&grade<.45&&fernShape(m,shift2(p,.57*a,a*.48,.36*a),.37+.22*bankSeed(),!1,.86)}for(let[d,z,rx,rz,h]of[[4.31,137.98,1.41,.97,.84],[5.84,138.53,1.87,1.08,.96],[7.52,138.18,1.64,.75,.77],[8.76,139.1,2.44,1.28,1.11],[11.41,138.91,2.01,1.31,.97],[13.02,139.61,2.62,1.51,1.23],[15.4,140.31,2.31,1.37,1.15]])bankLedge(m,d,z,rx,rz,h,3861+Math.round(d*268));for(let[d,z,rx,rz,h]of[[-4.8,130.25,1.22,.68,1.02],[-6.45,129.85,1.53,.74,1.37],[-8.63,129.36,1.59,.81,1.18],[-10.55,129.4,1.81,.73,1.01]])bankLedge(m,d,z,rx,rz,h,7616-Math.round(d*724));for(let[d,z,bend,run]of[[-6.54,129.19,.58,1.3],[-8.83,128.57,-.57,1.46]]){let P=(a,b,y)=>{let zz=z+b,xx=path(zz)+d+a;return[xx,groundY(xx,zz)+y,zz]};m.tube([P(-bend*.6,-.46,-.17),P(bend*.31,-.11,.23),P(bend,.36,.14),P(bend*.68,run,-.15)],[.234,.164,.089,.024],ROOT,10,.85,.61,3.7+d*.19)}let eddies=random(209451);for(let[d,v,a]of[[2.5,.04,.44],[3.78,-.39,.61],[5.1,.35,.68],[6.33,-.52,.53],[8.21,.29,.8],[9.66,-.34,.67],[12.22,.38,.53]]){let r=ford(d),z=r.z+v*r.width,x=path(z)+d,p=[x,r.h-a*.28,z];m.rock(p,a,a*(.58+eddies()*.4),a*(.72+.31*eddies()),WET_STONE2,.73+.23*eddies(),12,1.11,"outcrop"),wake(m,p,a*.81,1979+Math.floor(d*915),[.995,.101],(x2,z2)=>{let q=x2-path(z2),f3=ford(q),u2=(z2-f3.z)/(f3.width+.27);return f3.h+.025*sin9(q*8.41+u2*4.1)+.025*cos9(q*11.4-u2*8)})}for(let k=0;k<10;k++){let z=130.5+k*.71+(R()-.5)*.17,d=(R()-.5)*.53,height=.34+R()*.18,w=.48+R()*.39,b=.37+R()*.2,p=[path(z)+d,floor(z)-height*.82,z];m.rock(p,w,height,b,STEP,.91+R()*.25,11,k%3===0?.46:.13,"outcrop"),k%2===1&&wetBank(d,z)&&wake(m,p,.48+R()*.14,13805+k*713,[.992,.128],(x,z2)=>{let q=x-path(z2),f3=ford(q),u2=(z2-f3.z)/(f3.width+.27);return f3.h+.025*sin9(q*8.41+u2*4.1)+.025*cos9(q*11.4-u2*8)})}shallowGravel(m,fordBottomAt)}function fern(m,p,size,kind=FERN,seat=null){let r=m.R,start=r()*TAU3,shade=.77+.45*r(),count=kind===FERN?7:5,x=p[0],z=p[2],d=x-path(z),close=m.nativeFlora&&(kind===FERN||kind===BUSH)&&bedding(z)&&abs6(d)<4.3,overlap=close&&reservesFlora(d,z)&&p[1]<groundY(x,z)+.32,graft=close&&m.planted<16&&(size>.375||overlap)&&packBeddedFlora(m.nativeFlora,p,size,start,kind===BUSH,groundY,seat);for(let i=0;i<count;i++){let a=start+i*2.4,k=size*(.58+.55*r()),pose=k*(.07+.87*r()),tone=shade*(.78+.4*r()),bend=k*(.2+r()*.19);!graft&&!overlap&&m.spray(p,a,k,k*(kind===FERN?.64:.96),pose,kind,tone,bend)}graft&&(m.append(graft),m.planted++)}function branchCrossesClimb(a,b,r){if(max6(a[2],b[2])<425||min10(a[2],b[2])>548)return!1;let n=max6(2,Math.ceil(hypot6(...sub2(b,a))/.21));for(let j=0;j<=n;j++){let t=j/n,z=mix(a[2],b[2],t);if(z<425||z>548)continue;let d=abs6(mix(a[0],b[0],t)-path(z)),h=mix(a[1],b[1],t)-floor(z);if(d<limit(z)+r+.18&&h>.76-r&&h<2.1+r)return!0}return!1}function cedar2(m,p,radius,height,near){let R=m.R,twist=TAU3*R(),contrasting=near&&p[2]>273&&p[2]<342&&sin9(p[0]*2.19+p[2]*.61)>.39,lean=(R()-.5)*height*(contrasting?.245:.15),extra=(R()-.5)*height*(contrasting?.192:.1),axis=[-.1,.026,.09,.33,.64,.86,1].map((k,i)=>shift2(p,lean*k+sin9(k*8+twist)*k,i===0?-1:k*height,extra*k+.4*k*cos9(k*8))),w=[1.76,1.37,1,.85,.59,.33,.08].map(t=>t*radius),bright=.74+.46*R();if(m.tube(axis,w,BARK,near?16:7,bright,0,void 0,!0),near)for(let i=0;i<7;i++){let a=twist+TAU3*i/7,k=radius*(1.8+R()*1.85),nearGrove=p[2]>271&&p[2]<317,root=[ring(p,a,radius*.54,radius*(nearGrove?1.05:1.86)),ring(p,a+.09,radius*1.13,radius*(nearGrove?.44:.63)),ring(p,a-.19,k*.7,nearGrove?.135:.23),ring(p,a,k,-.11),ring(p,a+.13,k*1.38,-.45)];if(root=root.map((q,j)=>{if(j===0)return q;let d=q[0]-path(q[2]),edge=abs6(d);return q[1]=mix(q[1],groundY(q[0],q[2])+[0,.5,.12,.02,-.21][j],min10(1,j*.4)),edge<1.55&&(q[1]=min10(q[1],floor(q[2])-.12+(j>=3?.08:0))),q}),m.tube(root,(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k2=>k2*radius),ROOT,near?8:6,bright),i%3===0&&k>.85){let fork=root[2],q=ring(fork,a+.78,k*.43,-.038),r=ring(q,a+.53,k*.36,-.087);for(let t of[q,r])t[1]=min10(t[1],groundY(t[0],t[2])+.013);m.tube([fork,q,r],[radius*.16,radius*.078,.014],ROOT,6,bright*.92)}}let b=near?8:4;for(let i=0;i<b;i++){let a=twist+2.4*i,mid=i<2?3:4,primary=axis[mid],len=(.125+.15*R())*height,start=shift2(primary,0,(R()-.5)*.245*height,0),elbow=ring(start,a+.2,len*.39,len*(R()-.25)*.65),tip=ring(elbow,a,len*.61,len*(R()-.46)*.56),thick=radius*(.16+.26*R()),routeClear=()=>!branchCrossesClimb(start,elbow,thick)&&!branchCrossesClimb(elbow,tip,thick*.64);if(!(!routeClear()&&(elbow[1]+=1.26,tip[1]+=1.63,!routeClear()))){(near||i<2)&&m.tube([start,elbow,tip],[thick,thick*.6,.027],LOG,5,bright*.88);for(let j=0;j<(near?6:4);j++){let v=a+(j%2?1:-1)*(.6+R()*.9),from=j<2?elbow:tip,k=.91+R()*2.18,rise2=(R()-.43)*k*1.24,tint=(.76+.72*R())*(i<2?.9:1);if(!branchCrossesClimb(from,ring(from,v,k,rise2),k*.19)&&(m.spray(from,v,k,k*1.12,rise2,j%3===0?NEEDLE:LEAF,tint),near&&j<4)){let q=ring(from,v,k*.65,-.15);branchCrossesClimb(q,ring(q,v-.88,k*.56,.3*k),k*.16)||m.spray(q,v-.88,k*.56,k*.63,.3*k,NEEDLE,1.18)}}}}if(near&&radius>.39&&sin9(p[0]*9.1+p[2]*.73)>.51){let a=twist+.83+R()*.74,total=height*(.24+R()*.24),start=axis[3],elbow=ring(start,a,total*.22,total*.26),fork=ring(elbow,a+.24,total*.23,total*.42),tip=ring(fork,a-.37,total*.16,total*.24);m.tube([start,elbow,fork,tip],[radius*.48,radius*.31,radius*.15,.017],BARK,near?9:6,bright*.92);for(let j=0;j<8;j++){let q=ring(fork,a+j*1.13,.26+R()*1.53,j%3*1.23);m.spray(q,a+j*2.42,1.18+R()*2.22,1.62+R()*.48,.32+R()*.91,j%3===0?NEEDLE:LEAF,bright)}}for(let j=0;j<7;j++)m.spray(axis[5],twist+2.4*j,2.6+R(),3.1,(R()-.44)*5,LEAF,.9+R()*.32)}function forest(m,base){let R=m.R,room=(d,z,r)=>{if(z>543||abs6(d)<1.56+r*1.4||z>262&&z<295&&seepDepth(d,z)>.52||z>213&&z<235&&d>0&&d<10||z>101.9&&z<105.4&&d<0&&d>-4.47&&r>.17||z>352&&z<361.4&&d<0&&d>-5.41&&r>.16||z>386.5&&z<392.65&&d>0&&d<4.42&&r>.16||z>405&&z<424&&abs6(d)<5)return!1;if(z>122&&z<144){let w=ford(d);if(abs6(z-w.z)<w.width+1.1+r)return!1}if(z>239&&z<247&&d<-1.6&&d>-6)return!1;if(z<132){let creek=stream(z);if(abs6(d-creek.x)<creek.width+1.1||z>56&&z<88&&abs6(d)<11)return!1}return!0};for(let i=0;i<264;i++){let z=base+SPAN*R(),sign=R()>.5?1:-1,D=1.28+R()**2*16,d=D*sign,point=[path(z)+d,surface(d,z),z],size=min10(.13+pow(R(),2.55)*1.65,(D-1.05)*.65);if(z<543&&(z<214||z>234||d<0)&&(z<403||z>425||D>4.2)){let above=z>266&&z<274.9&&d>1.75&&d<4.05&&size>.34?m.n:-1,baseFace=m.m,h=size*(.65+.58*R()),rim=D<5.1&&size>.38&&i%3===1&&z>21?.63:0,reach=size*(.65+.4*R()),pivot=point[1]-h*.24;if(size>.37){let[x,,zz]=point,baseHeight=groundY(x,zz),foot=min10(groundY(x-size*.8,zz),groundY(x+size*.8,zz),groundY(x,zz-reach*.76),groundY(x,zz+reach*.76));baseHeight-foot>max6(.59,size*.81)&&(pivot=min10(pivot,foot+h*.48))}let dry=size>.54&&D>2.2&&!wetBank(d,z,.48),fixed=dry&&(z>266&&z<315||z>426&&z<532),exposedBank=dry&&z>25&&z<48&&d<-7,joined=z>=51.7&&z<=56.1&&d<-8.1&&d>-11.1&&size>.67,footing2=joined?min10(pivot,groundY(point[0]+.43,z+.31)-h*.28):pivot,first=m.m,y=m.rock([point[0],footing2,z],joined?size*.84:size,joined?h*.48:h,joined?reach*1.26:reach,ROCK2,.76+.38*R(),D<6&&size>.3?8:5,rim,exposedBank||joined?"bankface":fixed?"rockbank":"ground");if(i%8===0&&D<8&&!wetBank(d,z,.27)){let p=[point[0],y+h*.89,z],scale=.25+.38*R(),seat=m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null;fern(m,p,scale,FERN,seat)}above>=0&&(m.n=above,m.m=baseFace)}if(i<106&&room(d,z,-.36)&&fern(m,onGround(point,-.035),(.29+R()*.68)*(z>280&&z<384?1.3:1),R()>.68?BUSH:FERN),i<62&&z<540&&!wetBank(d,z,.06)){let q=sign*(.75+.55*R());z>18&&(z<56||z>89)&&m.rock([path(z)+q,surface(q,z)-.02,z],.08+.1*R(),.055+.09*R(),.16,z<425?STEP:SCREE,.83+R()*.25,5)}}for(let i=0;i<97;i++){let z=base+SPAN*R(),D=1.8+pow(R(),1.5)*34,d=(i%2?1:-1)*D,width=.18+pow(R(),2.4)*(D>15?.65:.86);if(!room(d,z,width)||abs6(d)<7.6&&(z>280.5&&z<295.7||z>298.25&&z<308.3||z>320.3&&z<332.2)&&(sin9(z*.91+d*.56)>.11||d>1.61&&z>289&&z<304))continue;let pos=onGround([path(z)+d,0,z]),first=m.n,last2=m.m;cedar2(m,pos,width,10+6*width+8*R(),D<9),width>.34&&d>13.4&&d<19.8&&z>80.3&&z<87.1||z<150&&D>4&&steepRoot(pos[0],z,width,groundY)?(m.n=first,m.m=last2):m.stems.push([pos[0],pos[2],width])}for(let j=0;j<4;j++){let z=base+SPAN*R(),d=(j%2?1:-1)*(3+R()*7),run=3.1+R()*5;if(!room(d,z,.3)||z+run>544)continue;let a=onGround([path(z)+d,0,z],.14),b=onGround([path(z+run)+d,0,z+run],.08),c=onGround(shift2(a,.28,0,1.25),.17),elbow=onGround(shift2(c,(b[0]-c[0])*.53,0,(b[2]-c[2])*.53),.15);m.tube([a,c,elbow,b],[.32,.29,.235,.18],LOG,8),m.tube([c,shift2(c,d>0?-.82:.85,1,.5)],[.13,.04],LOG,5)}if(base<137)for(let j=0;j<57;j++){let z=base+SPAN*R(),r=stream(z),d=r.x+(R()-.5)*r.width*2.4;if(z>129||abs6(d)<1.6&&!(z>58&&z<86))continue;let a=.15+1.25*pow(R(),2);m.rock([path(z)+d,r.h-a*.41,z],a,a*(.71+.73*R()),a*.86,ROCK2,.75+R()*.33,8)}}function litter(m,base){let R=random(base*47+194);for(let i=0;i<260;i++){let z=base+R()*SPAN;if(z>542||z<17||z>54&&z<90)continue;let d=(R()<.5?1:-1)*(R()*.84+.5);if(wetBank(d,z,.14))continue;let p=[path(z)+d,surface(d,z)+.046,z],a=R()*TAU3,l=.042+.105*R(),t=ring(p,a,l,.021),s=ring(p,a+1.46,l*.27,.008);m.rect(p,s,t,ring(p,a-1.54,l*.26,.008),17,.63+.54*R())}for(let j=0;j<80;j++){let z=base+R()*SPAN;if(z>541||z>54&&z<89||z>215&&z<230)continue;let d=(R()<.5?1:-1)*(1.21+R()**2*2.8);if(wetBank(d,z,.14))continue;let p=[path(z)+d,surface(d,z)-.03,z],k=.13+R()*.51;for(let q=0;q<5;q++)m.spray(p,TAU3*R(),k*.87,k*.57,k*(.38+R()*.8),q%2?FERN:BUSH,.94+.5*R(),k*.22)}}function footway(m,base){let R=m.R;for(let s=0;s<SPAN*4;s++){let z=base+s*.25,centre=path(z),height=floor(z);if(s%4===0&&(z>=51&&z<55||z>=89&&z<93)&&approachRail(m,z,{path,floor,groundY}),z>=-5&&z<17||z>=55&&z<=89){let suspension=z>=55,width=suspension?1.46:1.83,wobble=.008*sin9(z*19.4)+.004*cos9(z*27.6),grade=(floor(z+.13)-floor(z-.13))*.07+.006*sin9(z*8.2);if(plank(m,{x:centre,y:height+wobble,z,w:width+R()*.055,d:.218+.011*R(),shade:.77+.25*R(),bend:grade,span:suspension}),s%4===0)if(suspension)bridgeStation(m,z,{path,floor,groundY});else for(let sign of[-1,1]){let p=[centre+sign*(width/2-.055),height,z],q=[path(z+1)+sign*(width/2-.055),floor(z+1),z+1];if(s%8===0){let foot=[p[0],min10(p[1]-.29,groundY(p[0],z)-.16),z];m.tube([foot,shift2(p,0,1.07,0)],[.072,.072],LOG,7)}for(let h of[1,.49,-.11]){let thick=h<0?.12:.074;m.tube([shift2(p,0,h,0),shift2(q,0,h,0)],[thick,thick],WOOD,7)}}}else if(s%2===0&&z>17&&z<425){let discard=kusugawaSegment(z),n=m.n,f3=m.m;if(z>260&&z<329){let Q=random(824733+Math.round(z*132)),exposure=.53+.32*sin9(z*.762)+.15*sin9(z*1.81),side2=Q()<.5?-1:1,d=side2*(.51+Q()*.63);if(Q()>.29-exposure*.22){let r=.15+Q()**1.62*.42,h=r*(.44+.23*Q());m.rock(onGround([centre+d,0,z],-h*(.51+Q()*.31)),r,h,r*(.66+.65*Q()),ROCK2,.66+.22*Q(),8,.27)}if(Q()>.73&&exposure>.43){let trace=(q,t,lift)=>onGround([path(z+t)+q,0,z+t],lift);m.tube([trace(d*2.03,-.36,-.185),trace(d*1.06,-.13,-.071),trace(d*.65,.18,-.036),trace(d*.22,.38,-.096)],[.163,.093,.049,.012],ROOT,8,.83,0,Q()*11)}continue}let rise2=floor(z+.3)-floor(z-.3);if((z<130||z>137.2)&&(rise2>.082||R()<.23)){let d=R()*.84-.42,k=.26+R()*.15;if(z>143&&z<409&&R()<.13){let s2=R()<.5?1:-1,fork=(d2,lift,dz)=>[path(z+dz)+d2,surface(d2,z+dz)+lift,z+dz],start=fork(s2*1.59,-.113,-.46),curve2=fork(s2*.73,-.065,-.09),tip=fork(-s2*1.37,-.094,-.31);m.tube([start,curve2,fork(0,-.048,.22),fork(-s2*.54,-.013,.076),tip],[.226,.145,.076,.059,.026],ROOT,9,.83+R()*.23),R()<.65&&m.tube([curve2,fork(s2*.92,-.031,.38),fork(s2*1.61,-.081,.98)],[.081,.047,.016],ROOT,6,.83+R()*.25)}else{let giant=R()<.46,px=giant?.65+R()*.39:.31+R()*.36,base2=approachZ(z)?groundY(centre+d,z)-k*.97:height-(giant?.208:.234);if(m.rock([centre+d,base2,z],px,k,.25+R()*.24,STEP,.77+.29*R(),giant?9:7),!giant||R()<.65){let x=centre-Math.sign(d)*(.45+R()*.35);m.rock([x,approachZ(z)?groundY(x,z+.19)-k*.72:height-.159,z+.19],.23+R()*.42,k*.76,.26+R()*.16,STEP,.62+.39*R(),8)}}}discard&&(m.n=n,m.m=f3)}}}function roughClimb(m,base){if(base+SPAN<=425||base>=548)return;let R=random(249013+base*5561),z0=max6(base,425),zn=min10(base+SPAN,548),at=(d,z,y=0)=>onGround([path(z)+d,0,z],y);for(let z=z0+.32+R()*.43;z<zn;z+=.29+R()**.78*.91){let fade=scramble(z),s=R()>.5?1:-1,eroded=.56+.28*sin9(z*.625+s*.7)+.16*cos9(z*1.848),d=s*(.21+.95*R()**.83);if(R()>.16||eroded>.59){let cluster=1+Math.floor(R()*4*(.53+eroded));for(let j=0;j<cluster;j++){let zz=z+(R()-.5)*.42,dd=d+(R()-.5)*.69,size=.059+.32*R()**1.78,h=size*(.29+.47*R());m.rock(at(dd,zz,-h*(.56+.13*R())),size,h,size*(.48+.82*R()),SCREE,.62+.34*R(),size>.18?9:6)}}if(fade>.2&&eroded>.57&&R()<.34&&abs6(d)>.54){let slab2=.3+R()*.38,h=slab2*(.43+.57*R()),dz=z+(R()-.5)*.44,side2=s*(.72+R()*.7);m.rock(at(side2,dz,-h*.72),slab2,h,slab2*(.76+R()*.72),SCREE,.82+.18*R(),11,R()*.49)}if(fade>.08&&R()<.28){let lead=at(s*(1.21+R()*.52),z+.29,-.16),curve2=at(s*(.5+R()*.25),z,-.075),elbow=at((R()-.5)*.37,z-.23,-.058),tail=at(-s*(.61+R()*.54),z-(.46+R()*.41),-.12);m.tube([lead,curve2,elbow,tail],[.147,.112,.064,.021],ROOT,8,.71+.29*R()),R()<.7&&m.tube([curve2,at(s*.29,z+.19,-.039),at(s*.52,z+.66,-.083)],[.06,.044,.013],ROOT,6,.79+.23*R())}if(R()<.24&&fade>.2){let d0=s*(.56+R()*.23);litterPile(m,at(d0,z),.15+.16*R(),5+Math.round(R()*4))}}for(let[z,d,size]of[[454.5,-.54,.49],[474.1,.62,.47],[491.7,-.46,.57],[501.3,.62,.58],[506.8,-.43,.44],[514.27,-.63,.52],[523.13,.66,.63],[533.6,-.55,.4]]){if(z<z0||z>=zn)continue;let h=size*(.52+.11*R()),point=at(d,z,-h*.58);m.rock(point,size,h,size*(.95+R()*.37),SCREE,.76+.17*R(),12,.85),m.rock(at(d*1.47,z-.24,-h*.68),size*.65,h*.89,size*.54,ROCK2,.73,10,.74);let root=at(d*1.89,z+.71,-.08),bridge=at(d*.79,z+.22,-.079),tip=at(-d*.36,z-.18,-.074);m.tube([root,bridge,tip],[size*.24,size*.105,.022],ROOT,9,.78+.06*R())}}function oldGrowth(m,d,z,height,lean){let R=m.R,p=onGround([path(z)+d,0,z],-.28),w=.87+height*.025,s=Math.sign(d),axis=[p,shift2(p,s*.14,height*.065,-.04),shift2(p,s*.36,height*.163,-.03),shift2(p,s*.4+lean*.11,height*.34,.15),shift2(p,lean*.57,height*.53,.29),shift2(p,lean*.71,height*.73,.52),shift2(p,lean,height*.9,.81),shift2(p,lean*1.1,height,1)];m.tube(axis,[1.37,1.06,.87,.68,.56,.41,.27,.06].map(t=>w*t),OLD_CEDAR,16,.71+.12*R(),1.09);let start=axis[2],b=shift2(start,-s*1.09,height*.084,.64),fork=shift2(b,-s*.58,height*.16,1.03),u2=shift2(fork,s*.36,height*.15,.57),v=shift2(fork,-s*.52,height*.11,1.13);m.tube([start,b,fork,u2],[w*.48,.43,.2,.086],OLD_CEDAR,12,.81),m.tube([b,fork,v],[w*.32,.26,.07],OLD_CEDAR,10,.83);for(let i=0;i<8;i++){let a=i*2.4+.24*R(),r=(1.15+R())*w,from=ring(axis[1],a,w*.56,-.14),hinge=ring(p,a,r*.77,.09);hinge[1]=groundY(hinge[0],hinge[2])+.2;let tail=ring(p,a+.11,r*1.4,0);tail[1]=groundY(tail[0],tail[2])-.2,abs6(tail[0]-path(tail[2]))>1.53&&m.tube([from,hinge,tail],[w*.25,w*.14,.023],ROOT,8,.73+.18*R(),.91)}for(let j=0;j<26;j++){let a=j*2.393+R()*.74,point=j%6<2?shift2(fork,0,.3+1.24*R(),0):axis[4+j%3],l=1.17+R()*2.74;m.spray(ring(point,a,.39+R()*1.38,.56*R()),a,l,l*(.84+.22*R()),(R()-.42)*1.77,j%3===1?BROADLEAF:j%3===2?LEAF:NEEDLE,.77+.326*R(),.17+.32*R())}}function summitCrown(m,p,size,stem){let R=m.R,base=shift2(p,(R()-.5)*size*.71,size*(.58+R()*.27),(R()-.5)*size),foot=onGround(p,-.14),joint=shift2(p,.06,.44*size,0);stem?m.tube([foot,joint,base],[.13*size,.081*size,.032*size],ROOT,7,.7):m.tube([foot,joint,base],[.077*size,.048*size,.024*size],ROOT,5,.68,0,p[0]*.09);let t=TAU3*R(),n=stem?8:6,phase2=.72+R()*.37;for(let i=0;i<n;i++){let a=t+i*2.41+R()*.55,w=size*(.28+.34*R()**1.25),q=ring(base,a,i===0?0:size*(.17+.51*R()),i===0?size*.28:(R()-.52)*size*.64);if(m.rock(q,w*.62,w*(.22+.28*R()),w*(.41+.37*R()),CROWN,phase2*(.72+R()*.21),8),p[2]<566&&i>0){let fork=shift2(base,0,-size*.12,0);m.tube([fork,q],[size*.043,size*.017],ROOT,5,.69,0,i*.3)}let close=stem||p[2]<563;for(let k=0;k<(close?10:5);k++){let t2=a+k*2.39+.84*R(),l=w*(.49+.64*R()),h=ring(q,t2,w*(.16+R()*.56),w*(.16+.62*R()));if(m.spray(h,t2-.32,l,l*(.88+R()*.55),(R()-.56)*l*.76,BROADLEAF,phase2*(.74+.48*R()),l*(.1+R()*.29)),close&&k%3===0){let point=ring(h,t2,l*.37,l*.12),blade=l*(.18+.18*R());leafBlade(m,point,t2+.72,blade,blade*.31,blade*.14,FROND,phase2*(.88+.3*R()))}}}}function graniteShelf(m,h){let shelf=[];for(let j=0;j<=27;j++){let row=[],r=j/27;for(let i=0;i<104;i++){let a=i*TAU3/104,lobe=(1+.077*cos9(a*3+.18)+.031*cos9(5*a-1.7))*r,x=5.31*sin9(a)*lobe,front=cos9(a),rear=1-smooth(-.92,-.38,front),z=(front>0?2.2:3.64)*front*lobe+.018-rear*lobe*lobe*(.64+.108*sin9(a*6)+.08*cos9(a*9)),seam=smooth(.74,.98,sin9(x*1.45+z*.64+.37*sin9(z*1.7)))*.049,fracture=abs6(z-(x*.391-.86+.16*sin9(x*1.57+.11*(z+552)))),fissure=(1-smooth(.02,.127,fracture))*smooth(-4.62,-3.87,x)*(1-smooth(1.94,2.59,x)),rough=.062*sin9(x*1.113+z*2.1)*sin9(z*1.53-.6*x)-seam-.081*fissure,contact=smooth(.48,.94,r)*rear,rounded=(.66+.25*sin9(a-.4)+.11*sin9(a*7))*mix(smooth(.76,1,r),smooth(.5,.99,r),rear)+contact*(.09*x+.06*sin9(a*11)),veins=z+x*.329+.13*sin9(x*1.13+z*.67),surfacePlate=smooth(-.61,-.49,veins)*(1-smooth(.06,.27,veins)),tipPlate=smooth(.7,.83,veins)*(1-smooth(1.18,1.35,veins)),overlap=smooth(-4.93,-4.18,x)*(1-smooth(-2.77,-2.47,x)),split=abs6(x+3.15+.18*z+.18*cos9(z*1.4)),hardEdge=overlap*smooth(-2.79,-1.37,z)*(1-smooth(.12,.99,z)),face2=(.068*surfacePlate-.051*tipPlate+.269*hardEdge-.125*(1-smooth(.054,.22,split))*hardEdge)*(1-smooth(.79,1,r)),roll=.041*sin9(x*1.63+z*.81)*(1-smooth(.76,1,r)),y=h+.16-.26*r*r-rounded+rough+face2+roll;row.push([x,y,552+z])}shelf.push(row)}for(let j=0;j<=27;j++)for(let i=0;i<104;i++){let a=(i+1)%104,b=(i+104-1)%104,along2=sub2(shelf[j][a],shelf[j][b]),out=sub2(shelf[min10(27,j+1)][i],shelf[max6(0,j-1)][i]),q=m.point(shelf[j][i],j?cross3(out,along2):up2,GRANITE2,1,0,0);if(j){let next=i===103?q-i:q+1;m.cell(q-104,next-104,next,q)}}let rim=shelf[27],footing2=rim.map(([x,y,z],i)=>{let a=i*TAU3/104,ledge=.19+.13*cos9(7*a),q=[x+ledge*sin9(a),y,z+ledge*cos9(a)];return q[1]=min10(y-.18,groundY(q[0],q[2])-.31),q}),broken=rim.map((p,i)=>{let b=footing2[i],w=.38+.12*sin9(i*.38)+.067*cos9(i*1.3);return[mix(p[0],b[0],.82),mix(p[1],b[1],w),mix(p[2],b[2],.82)]});for(let i=0;i<104;i++){let k=(i+1)%104;rim[i][1]-footing2[i][1]<.31&&rim[k][1]-footing2[k][1]<.31||(m.rect(rim[i],rim[k],broken[k],broken[i],GRANITE2,.86+.096*cos9(i*.89)),m.rect(broken[i],broken[k],footing2[k],footing2[i],GRANITE2,.71+.081*cos9(i*.95)))}}function perch(axis,radii,x,side2){for(let i=1;i<axis.length;i++){let a=axis[i-1],b=axis[i];if(x<min10(a[0],b[0])||x>max6(a[0],b[0]))continue;let t=(x-a[0])/(b[0]-a[0]),r=mix(radii[i-1],radii[i],t);return[x,mix(a[1],b[1],t)+r*.68,mix(a[2],b[2],t)+clamp(side2,-r*.32,r*.32)]}return axis[0]}function sights(m,base,yakusugi,named){let here=z=>z>=base&&z<base+SPAN;if(here(8)&&cedar2(m,[path(8)+3.1,surface(3.1,8),8],1.17,19,!0),here(162)&&yakusugi)m.append(placeYakusugi(yakusugi,0,groundY));else if(here(162)){let p=[path(162),floor(162),162],left=shift2(p,-2,0,0),right=shift2(p,2.2,0,0);cedar2(m,onGround(left),1.05,21,!0);let arch=[onGround(left,-.48),shift2(left,.2,2.3,0),shift2(p,-.56,3.32,0),shift2(p,.58,3.22,0),shift2(right,-.58,2,0),onGround(right,-.43)],widths=[1.04,.64,.69,.52,.57,.95];m.tube(arch,widths,LOG,11);for(let j=0;j<11;j++){let x=p[0]+m.R()*2.2-1,side2=-.35+m.R()*.67;fern(m,perch(arch,widths,x,side2),.32+m.R()*.43)}}if(here(222)&&hutGeometry(m,{path,floor,groundY}),here(243)&&yakusugi)m.append(placeYakusugi(yakusugi,1,groundY));else if(here(243)){let p=[path(244)+-2.98,surface(-2.98,244),244];cedar2(m,p,1.42,22,!0);let R=m.R,hub=shift2(p,.2,12.4,.4);for(let j=0;j<7;j++){let a=TAU3*j/7,k=1.23+R()*1.22,top=10.6+R()*4.8,q=ring(hub,a,k*.42,.77+R()),r=ring(q,a,k*.78,top*.52),tip=ring(r,a,k*.37,top*.52);m.tube([hub,q,r,tip],[.46,.36,.23,.045],BARK,9,.86+R()*.25);for(let i=0;i<6;i++)m.spray(ring(r,a,.8+i*.21,1.13*i),a+i*2.4,2.2+R()*1.35,2.04+R()*.67,.32+R()*1.34,i%2?LEAF:NEEDLE,1.06)}for(let j=0;j<9;j++){let a=TAU3*R(),q=ring(p,a,1.9+R()*1.45,.1),d2=q[0]-path(q[2]);abs6(d2)>1.1&&fern(m,[q[0],surface(d2,q[2]),q[2]],.54+R()*.64)}}if(here(285)){let R=m.R;for(let i=0;i<24;i++){let z=286+R()*13,d=-2.58-R()**1.5*5.36,point=[path(z)+d,surface(d,z),z],k=.31+R()*.88;i%2===0&&(m.rock(shift2(point,0,-.26*k,0),k,k*(.55+R()*.75),k*.92,ROCK2,.86+R()*.32,11,.81,"rockbank"),mossMat(m,shift2(point,0,-.02,0),k*.91,k*.7,1.13,i%4===0)),fern(m,point,.3+R()*.69)}let a0=(d,z,y)=>[path(z)+d,surface(d,z)+y,z],axis=[a0(-3.05,286.93,.46),a0(-3.7,287.84,.62),a0(-4.15,289.26,.51),a0(-3.64,290.72,.52),a0(-3.28,292.71,.44),a0(-2.54,294.87,.22)],sizes=[.68,.72,.62,.55,.49,.29],logIndex=m.n;m.tube(axis,sizes,LOG,16,.92,1);let loft=17,photos=[[.03,.16],[.49,.72],[.81,.46]];for(let i=0;i<axis.length-1;i++)for(let j=0;j<loft-1;j++){let pa=(logIndex+i*loft+j)*STRIDE4,qa=pa+STRIDE4*loft,ra=qa+STRIDE4;if(!(m.v[pa+4]<.04||sin9(i*1.7+j*.94)>.79))for(let[f3,g]of photos){let at=[0,1,2].map(k=>(1-f3)*m.v[pa+k]+f3*mix(m.v[qa+k],m.v[ra+k],g)),N=unit3(...[3,4,5].map(k=>(1-f3)*m.v[pa+k]+f3*mix(m.v[qa+k],m.v[ra+k],g))),size=(.057+R()**1.58*.18)*(1+.21*sin9(i+j));m.tuft(shift2(at,N[0]*.012,N[1]*.012,N[2]*.012),N,size,.65+.33*R(),Math.round(R()*823641))}}let p=axis[0],forward=unit3(...sub2(axis[1],p)),side2=cross3(up2,forward),crown=cross3(forward,side2),around=(a,r,slide)=>p.map((v,j)=>v+r*(cos9(a)*side2[j]+sin9(a)*crown[j])+forward[j]*slide),center=around(0,0,.041),cut=sizes[0]*.96;for(let i=0;i<21;i++){let a=TAU3*i/21,b=TAU3*(i+1)/21,ra=cut*(.88+.105*cos9(5*a)),rb=cut*(.88+.105*cos9(5*b)),split=.042*sin9(a*11+2)+.14*R()**2,l=around(a,ra,-split),r=around(b,rb,.04*sin9(b*11)),curl=around(a+.08,ra*(.88+.2*R()),-split-.1-R()*.27),mid=around(a+.07,ra*(.4+.17*R()),.04*sin9(a*4));m.rect(center,l,mid,r,SPLINTER,.57+.29*R()),i%4!==0&&m.rect(l,r,curl,mid,SPLINTER,.7+.2*R()),sin9(a)>.19&&i%2===0&&m.tuft(l,unit3(...sub2(l,center)),.115,.83+i/70,435+i*743)}for(let j=0;j<12;j++){let a=.27+j*2.39,pos=around(a,cut*(.27+.22*R()),-.023-R()*.032),t=.033+.09*R();leafBlade(m,pos,a*.67,t,t*(.23+.17*R()),t*.33,FROND,.65+.43*R(),-.3)}let stump=axis[2],branch=shift2(stump,-.73,.35,.2);m.tube([stump,branch,shift2(branch,-.63,.25,-.28)],[.24,.17,.072],ROOT,9,.83,.68),m.rock(shift2(axis[1],.52,-.26,.02),.68,.49,.79,ROCK2,.81,11,1.18),m.rock(shift2(axis[4],-.31,-.18,-.16),.82,.51,.69,ROCK2,.78,10,.94);for(let k=1;k<axis.length;k++){let at=shift2(axis[k],k%2?.12:-.24,sizes[k]*.82,-.065);if(fernShape(m,at,.58+R()*.43,k<=2,.81+.18*R()),k%2){let p2=shift2(at,-.37,-.17,.17),size=.32+R()*.31,seat=m.nativeFlora?m.solidAt(p2,max6(0,m.m-24e3)-max6(0,m.m-24e3)%3):null;fern(m,p2,size,FERN,seat)}}for(let i=0;i<4;i++){let z=287.23+i*1.07,d=-2.15-i*.23;litterPile(m,a0(d,z,0),.23+.08*R(),11)}}if(here(296.6)&&(oldGrowth(m,-5.77,296.6,15.7,-.9),oldGrowth(m,6.44,304.1,18.9,.43)),here(295)){let p=[path(295)+3.6,surface(3.6,295),295];cedar2(m,p,1.43,23,!0);let branch=[shift2(p,0,5,.3),shift2(p,-3,4.4,-.7),shift2(p,-6.1,4.51,-.1),shift2(p,-9.8,5.8,-1.1)],widths=[.52,.31,.22,.09];m.tube(branch,widths,LOG,8);for(let j=0;j<17;j++){let x=p[0]-m.R()*6,side2=m.R()-.95;fern(m,perch(branch,widths,x,side2),.45)}}if(here(356)&&named){for(let i of[0,1])m.append(placeNamedTree(named,i,groundY));namedTreePlaque(m,353.98,-2.04,67,groundY)}else if(here(356)){let a=[path(357)+-2.53,surface(-2.53,357),357],b=[path(361)+2.86,surface(2.86,361),361];cedar2(m,a,.98,23.4,!0),cedar2(m,b,1.17,20.4,!0);for(let j=0;j<22;j++){let t=m.R(),q=m.R()*2+.16,s=j%2?-1:1,e=s*(1.48+.41*q),pz=355+t*9,at=[path(pz)+e,surface(e,pz)-.03,pz];j%6===0?fernShape(m,at,.35+q*.17,!1,.85):fern(m,at,.21+q*.16)}}if(here(390)&&named&&(m.append(placeNamedTree(named,2,groundY)),namedTreePlaque(m,387.83,2.07,68,groundY)),here(414)){rootedSaddle(m,{path,floor,groundY,limit,random,cedar:cedar2,fern});for(let s of[-1,1]){let p2=[path(414)+s*2.6,36,414];m.box(shift2(p2,0,.44,0),.49,.12,2.25,WOOD);for(let t of[-1,1])m.box(shift2(p2,0,.17,t*.88),.36,.55,.19,LOG)}let p=[path(420)-1.86,36,420];m.box(shift2(p,0,.83,0),.14,1.72,.16,WOOD),m.box(shift2(p,.24,1.46,0),1.18,.3,.12,WOOD),m.box(shift2(p,-.14,1.12,0),1,.23,.12,WOOD);let face2=(dx,y,w,h,s)=>m.rect(shift2(p,dx-w,y+h,-.064),shift2(p,dx+w,y+h,-.064),shift2(p,dx+w,y-h,-.064),shift2(p,dx-w,y-h,-.064),SIGN,s);face2(.24,1.46,.54,.125,1),face2(-.14,1.12,.43,.096,.6)}if(here(552)){let h=floor(552),R=m.R,before=m.m;graniteShelf(m,h);let last2=m.m;summitShoulder(m,{floor,groundY,END:552,shelfTop:bedSamples(m,before,last2,k=>k===GRANITE2,547,557)});for(let[x,d,rx,rz]of[[-4.8,-.61,1.32,1.38],[-3.46,1.06,.85,.72],[4.93,1.18,.64,.57],[4.65,-2.35,.94,1.54],[1.9,-2.6,1.12,.62]])m.rock([x,h-.94-R()*.45,552+d],rx,.41+.29*R(),rz,TALUS,.8+.11*R(),13);for(let s of[-1,1])for(let i=0;i<60;i++){let z=541+14*R(),d=s*(2.7+R()*2.5);z>552-2.9&&abs6(d)<4.8||fern(m,[path(z)+d,surface(d,z),z],.59+R()*.51,BUSH)}for(let i=0;i<81;i++){let z=552+1.42+R()**1.22*26.9,d=-5.53-.31*(z-552)-R()**1.41*12.2;if(z<552+3.1&&d>-5.6)continue;let root=[path(z)+d,surface(d,z)-.08,z],size=(.53+R()**1.3*1.32)*(1+.037*max6(0,z-552));summitCrown(m,root,size,i%4===0||z<560&&i%2===0)}for(let[d,z,long,tilt,spread]of[[-8.66,561.7,4.4,-.69,1.11],[-12.4,566.3,7.1,.39,.77]]){let p=onGround([path(z)+d,0,z],-.25),a=shift2(p,-.11,long*.42,.36),b=shift2(a,tilt,long*.44,-.31),c=shift2(b,tilt*.33,long*.14,.09);m.tube([p,a,b,c],[.32,.24,.134,.066],SNAG,13,.83);for(let j=0;j<4;j++){if(j===2&&tilt>0)continue;let f3=j%2?-1:1,q=shift2(a,0,j*long*.091,.085*f3);m.tube([q,shift2(q,f3*(.51+j*.147)*spread,.1+.14*j,.29*f3),shift2(q,f3*(1.44-j*.27)*spread,.36+.095*j,.41*f3)],[(.077-j*.012)*spread,.038,.013],SNAG,8,.85)}}for(let k=0;k<43;k++){let z=553+R()**1.41*20.4,d=-4.4-R()**1.2*13.2,p=[path(z)+d,surface(d,z)-.08,z];if(fern(m,p,.61+R()*.77,BUSH),k===12&&z>556&&d<-11){let q=shift2(p,-.39,2.68,.16),tip=shift2(q,.34,2.68+R()*.7,-.19);m.tube([p,q,tip],[.31,.175,.038],SNAG,8,.72+R()*.27);for(let j=0;j<3;j++){let a=R()*TAU3,start=shift2(q,0,.48+j*.59,0);m.tube([start,ring(start,a,.61+j*.17,.19),ring(start,a+.11,1.06+j*.2,.49)],[.091,.048,.009],SNAG,6,.9)}}}}}function chunk(i,nativeFlora=null,yakusugi=null,named=null){let m=new Mesh(121031+i*11593),base=SPAN*i;m.stems=[];let useNative=Array.isArray(nativeFlora)&&(bedding(base+.001)||bedding(base+SPAN-.001)||bedding(base+SPAN*.5));return m.nativeFlora=useNative?nativeFlora:null,terrain(m,base),base<552&&(footway(m,base),stoneWalk(m,base,SPAN,{path,floor,groundY,wetBank}),treadRoots(m,base,SPAN,{groundY,random},wetBank),roughClimb(m,base),scrambleRibs(m,base,SPAN,{path,floor,limit,groundY,random}),forest(m,base),litter(m,base),waterways(m,base),mossSeep(m,base,SPAN,{path,groundY,random})),sights(m,base,yakusugi,named),paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern,nativeFlora:useNative}),{...m.pack(),stems:m.stems}}function hash(x,y){let h=Math.imul(79847,x)^Math.imul(234791,y);return h=Math.imul(h^h>>>15,73244475),((h^h>>>13)>>>0)/4294967296}function noise(x,y){let u2=Math.floor(x),v=Math.floor(y),a=smooth(0,1,x-u2),b=smooth(0,1,y-v);return mix(mix(hash(u2,v),hash(u2+1,v),a),mix(hash(u2,v+1),hash(u2+1,v+1),a),b)}var anboCenter=z=>13.6+21*sin9(z*.017+1.6)+8.5*sin9(z*.055+.13)+.097*(z-201),anboElevation=z=>-36-.065*(z-115)+2.7*sin9(.025*(z-70));function landscape(){let m=new Mesh(529,153e3),slices=600,rows=39,layers2=[[43,-31,17,.62],[116,-34,35,.98],[291,-14,66,1],[635,36,99,1.38],[1020,89,107,1.24],[1750,94,148,1.37]];for(let k=0;k<layers2.length;k++){let[radius,h,depth,size]=layers2[k],offset=k*4.81,points=[];for(let j=0;j<=rows;j++){let list2=[];for(let i=0;i<slices;i++){let a=i*TAU3/slices,dx=sin9(a),dz=cos9(a),peak=a2=>Math.exp(-a2*a2),front=Math.atan2(dx,dz),t=j/rows,fold=.32*sin9(5*a+offset)+.25*sin9(13*a-offset*.48)+.07*sin9(22*a+offset),rise2=k===3?1.13*peak((front-.145)/.245)+.3*peak((front+.51)/.35):k===2?.22+abs6(dx)*.8:k<2?abs6(dx)*1.3-.25:.44,r=radius*(.35+t*.96+fold*.23),x=r*dx,z=r*dz,channel=sin9(4*a-offset)*.12,tt=t-.69-.08*sin9(3*a+offset)-.039*sin9(9*a-offset),detail=0;for(let b=1;b<=32;b*=2){let stream2=.4-abs6(noise((x/radius*6+offset+tt*.7)*b,z/radius*7*b)-.5),ridge=.32-abs6(noise((a*6.1-tt*1.9+channel+offset)*b,t*2.6*b)-.5);detail+=(stream2*.36+ridge*.29)/pow(b,.79)}let shape2=h+depth*(rise2+fold*.48+detail-size*2.27*abs6(tt)),low=-(.48*radius+38),y=mix(low,shape2,smooth(0,.55,t)*(1-smooth(.78,1,t)));if(k<4&&z>49&&z<406){let d=abs6(x-anboCenter(z)),channel2=band(49,71,343,406,z)*(1-smooth(6.3,65+z*.091,d)),riverbed=anboElevation(z)-.51+max6(0,d-3.9)*(.61+.4*fold);y=mix(y,mix(riverbed,min10(y+6,riverbed),smooth(12,60,d)),channel2)}list2.push([x,y,z+552])}points.push(list2)}for(let j=0;j<=rows;j++)for(let i=0;i<slices;i++){let q=(i+1)%slices,r=(i+slices-1)%slices,tangent=sub2(points[j][q],points[j][r]),radial=sub2(points[min10(rows,j+1)][i],points[max6(0,j-1)][i]),n=cross3(radial,tangent),a=m.point(points[j][i],n,RIDGE,1,k,i/slices);if(j){let b=i===slices-1?a-i:a+1;m.cell(a-slices,b-slices,b,a)}}}for(let i=0;i<=174;i++){let a=i/174,z=68+a*280,x=anboCenter(z),bend=(anboCenter(z+.29)-anboCenter(z-.29))/.58,y=anboElevation(z)+.13+min10(a,1-a)*.23,width=(.43+.13*sin9(z*.135)+.14*cos9(z*.061))*band(.23,.36,.88,1,a)*(.2+.8*(1-band(.46,.51,.57,.63,a))),r=m.n;for(let j of[-1,1])m.point([x+j*width,y,552+z-j*bend*width],up2,ANBO,1,j,a);i&&m.cell(r-2,r-1,r+1,r)}return m.pack()}function detailWindow(z,low=!1){let i=Math.floor(z/DETAIL_SPAN),radius=low?1:2;return Array.from({length:radius*2+1},(_,n)=>i+n-radius).filter(k=>k>=-2&&k<=Math.floor(552/DETAIL_SPAN))}function leafBlade(m,p,a,length,width,rise2,kind,l,roll=0){let tip=ring(p,a,length,rise2),mid=ring(p,a,length*.56,rise2*.56+.066*length),b=ring(mid,a+PI2/2,width,width*roll),c=ring(mid,a-PI2/2,width*.86,-width*roll);m.rect(p,b,tip,mid,kind,l),m.rect(p,mid,tip,c,kind,l*.84)}function fernShape(m,p,size,density,shade){let R=m.R,base=TAU3*R(),selector=R(),type=selector<.28?1:selector>.83?2:0,count=density?7:5;for(let j=0;j<count;j++){let a=base+2.38*j+R()*.3,l=size*(.5+R()*.6),r=(type===1?.2:.42)+R()*.47,f3=u2=>ring(p,a,u2*l,l*(sin9(u2*PI2*(type===2?.69:.91))*r+u2*(type===2?.48:.14))),stems=[f3(0),f3(.28),f3(.66),f3(1)];m.tube(stems,[.012,.009,.006,.002].map(k=>k*size),FROND,3,shade*1.13);let slots=type===1?density?7:5:density?10:7;for(let k=1;k<=slots;k++){let t=k/(slots+1),at=f3(t),span=l*max6(.02,((type===1?.23:.14)+.08*sin9(t*PI2))*(1-t*.61));for(let s of[-1,1]){let dir2=a+s*(.88+(1-t)*.43),w=span*(.67+.45*R()),h=w*(.52-.56*t),wide=type===1?.26+.16*R():.105+.1*R();if(leafBlade(m,at,dir2,w,w*wide,h,FROND,shade*(.79+.34*R())*(type===1?1.01:.94),.58*Math.sin(t*TAU3+s)),density&&type!==1&&k<7&&R()<.52){let q=ring(at,dir2,w*.39,h*.82);leafBlade(m,q,dir2-s*.8,w*.37,w*.075,w*.06,FROND,shade*.82)}}}leafBlade(m,f3(.84),a,l*.19,l*.04,.035,FROND,shade*1.15)}}function mossMat(m,p,rx,rz,strength,rich){let R=m.R,n=rich?12:7;for(let j=0;j<n;j++){let a=TAU3*R(),r=R()**.74,q=shift2(p,rx*cos9(a)*r,0,rz*sin9(a)*r),d=q[0]-path(q[2]),s=(.045+R()**1.46*.16)*strength;if(q[1]=surface(d,q[2])+s*.04,m.rock(q,s,s*(.31+R()*.54),s*(.7+R()*.52),MOSS,.74+.54*R(),5),rich&&j%3===0&&m.tuft(shift2(q,0,s*.57,0),up2,s*.44,.76+.58*R(),Math.floor(R()*11243731)),rich&&j%3===0){let plant=shift2(q,0,s*.51,0);leafBlade(m,plant,a+.7,s*1.15,s*.17,s*.62,MOSS,1.14)}}}function litterPile(m,p,radius,count){let R=m.R;for(let j=0;j<count;j++){let a=R()*TAU3,r=R()**1.04*radius,q=ring(p,a,r,.023),d=q[0]-path(q[2]);q[1]=surface(d,q[2])+.023+R()*.016;let l=.04+.129*R()**1.6,w=l*(.14+.2*R());leafBlade(m,q,a+3*R(),l,w,.009+R()*.016,DRY_LEAF,.52+.57*R(),R()-.5)}}function wetWood(m,z,low){let R=m.R,suspension=z>52,width=suspension?1.46:1.83,height=floor(z),center=path(z),material=suspension?FIXING:PEBBLE;for(let s of[-1,1]){let d=s*(width*.33+R()*.033);if(m.rock([center+d,height-.004,z],.025+.008*R(),.012,.021,FIXING,1.1,6),z%(suspension?1:2)===0){let p=[center+s*(width*.5-.037),height,z];if(suspension)for(let h of[.49,1.002])m.box(shift2(p,0,h,0),.087,.099,.098,material,1.08),m.rock(shift2(p,-s*.048,h,0),.017,.026,.024,FIXING,.78,5);else{for(let j=0;j<(low?3:5);j++){let u2=.34+j*.115+R()*.09,q=shift2(p,-s*.048,u2,(R()-.5)*.047);m.rock(q,.019+R()*.027,.032+R()*.039,.028,MOSS,.82+.3*R(),6,0,"attached")}m.box(shift2(p,-s*.015,1.016,0),.151,.046,.147,22,.72,R()*.06)}}}if(R()<.42&&!suspension){let p=[center+(R()-.5)*1.4,height+.008,z+.09];leafBlade(m,p,R()*TAU3,.11+R()*.1,.028,.021,DRY_LEAF,.83+.3*R())}}function closeDetail(tile,low=!1,nativeFlora=null){let useNative=Array.isArray(nativeFlora),m=new Mesh(928316+tile*10861,low?4500:12e3),R=m.R,base=tile*DETAIL_SPAN,rich=!low,byTrail=(d,z,y=0)=>onGround([path(z)+d,0,z],y);for(let i=0;i<(rich?85:49);i++){let z=base+(i+R())*DETAIL_SPAN/(rich?85:49),garden=band(241,275,382,403,z),bridge=band(49,55,89,97,z),edge=smooth(531,548,z),s=R()>.5?1:-1,d=s*(1.1+R()**1.9*(rich?7:5.35)),habitat=.53+.27*sin9(z*.73+s*4.16)+.16*cos9(d*1.8+z*.27);if(edge>.78){if(i%4===0&&abs6(d)>2.6){let h=floor(z),top=min10(h+.01,surface(d,z)),size=.19+R()**1.55*.55;m.rock([path(z)+d,top-.135,z],size,.17+R()*.16,size*1.44,TALUS,.78+R()*.28,11),z<=552&&abs6(d)>3.25&&R()<.65&&fernShape(m,byTrail(d,z,-.025),.37+R()*.44,!1,.86)}else if(i%3===1&&z<552&&abs6(d)<2.8){let a=.075+R()*.2;m.rock(byTrail(d,z,-.038),a,.045+R()*.035,a*1.2,TALUS,1+R()*.3,7)}continue}if(z>55&&z<89&&abs6(d)<2.7||z>212&&z<231&&d>0&&abs6(d)<10||z>400&&z<424&&abs6(d)>3.1&&R()<.68)continue;let nearRiver=wetBank(d,z,.25);if((i%5===1||nearRiver)&&(!nearRiver||bridge<.78)){let a=.038+R()**2*.27,p=byTrail(d,z,a*.08);m.rock(p,a,a*(.42+R()*.66),a*(.64+R()*.72),PEBBLE,.78+R()*.39,rich?7:6)}if(!nearRiver){if(habitat+.245*garden>.605&&abs6(d)>1.43&&i%2===0){let p=byTrail(d,z);mossMat(m,p,.34+R()*.57,.19+R()*.49,.79+R()*.59,rich&&abs6(d)<3.37)}if(z>17&&bridge<.4&&i%4===0&&habitat>.51){let d0=s*(limit(z)+.13+R()*.63);litterPile(m,byTrail(d0,z),.17+R()*.3,rich?11:5)}if(abs6(d)>1.54&&i%(rich?7:11)===2&&habitat+.36*garden>.47){let p=byTrail(d,z,-.04),size=(.39+R()**1.3*.72)*(1+.21*garden),hidden=useNative&&reservesFlora(d,z),verts=m.n,faces=m.m,graft=!hidden&&useNative&&m.planted<(low?3:5)&&size>.49&&packBeddedFlora(nativeFlora,p,size,TAU3*Math.abs(sin9(z*2.3+d)),!1,groundY);fernShape(m,p,size,rich&&abs6(d)<3.8,.76+.42*R()),rich&&abs6(d)<2.9&&R()<.46&&fernShape(m,byTrail(d+s*.38,z+.34),size*.66,!1,1.09),(hidden||graft)&&(m.n=verts,m.m=faces),graft&&(m.append(graft),m.planted++)}if(z>92&&z<527&&i%12===3&&abs6(d)>1.42&&abs6(d)<4.5){let a=TAU3*R(),p=byTrail(d,z,.078),k=.46+.97*R(),q=ring(p,a,k,.05),r=ring(p,a+.32,k*.43,.066),conform=x=>{let w=x[0]-path(x[2]);return x[1]=surface(w,x[2])+.04,abs6(w)<limit(x[2])&&(x[1]=min10(x[1],floor(x[2])+.02)),x};m.tube([p,conform(r),conform(q)],[.065,.042,.01],PEBBLE,5,.75)}}}for(let i=0;i<DETAIL_SPAN*(rich?4:2);i++){let z=base+i*(rich?.25:.5);(z>=-5&&z<17||z>=55&&z<=89)&&wetWood(m,z,low)}return m.pack()}var cuts=[[1.51,-11.96,1.44,1.13,1.03,.13],[4.66,-12.13,2.69,2.14,1.71,-.27],[8.01,-11.94,2.28,2.26,1.67,.19],[12.11,-12.53,1.93,1.88,1.05,.08],[16.08,-11.88,1.53,1.63,1.18,-.32],[20.41,-12.43,2.06,2.13,1.23,.33],[50.24,-11.88,1.3,1.53,.92,.33],[54.24,-11.64,2.64,2.83,1.14,.12],[57.76,-11.91,2.01,1.64,1.39,-.26],[61.45,-11.42,2.16,1.92,1.08,.41],[54.02,7.31,2.38,1.73,.93,.33],[58.2,10.87,3.1,3.3,1.72,-.26],[60.51,12.85,3.21,3.9,2.55,.41],[63.29,13.71,3.4,4.85,2.39,-.24],[65.45,13.4,2.37,2.92,1.96,.31],[68.1,15.63,3.44,3.91,2.33,.5],[70.33,16.39,3.98,2.49,2.74,.28],[75.17,16.34,3.15,3.17,1.81,-.19],[80.16,15.8,2.83,2.95,1.65,-.3],[85.77,15.01,2.64,2.96,1.93,-.21],[58.85,-13.66,3.38,2.98,2.5,.5],[61.24,-15.39,2.86,3.25,2.55,.49],[64.6,-16.14,3.32,3.75,2.14,-.08],[67.9,-12.55,2.32,2.2,1.52,.29],[71.38,-12.81,2.91,3.62,1.84,-.5],[74.44,-13.85,4.62,4.14,2.99,.12],[78.77,-10.77,3.37,2.03,1.98,-.11],[81.73,-9.68,2.2,1.61,1.47,.38],[83.55,-10.79,3.51,3.22,1.96,.5],[88.48,-9.59,3.47,3.95,2.43,-.09],[89.74,-11.21,4.15,4.61,2.85,-.26],[90.34,14.59,2.37,2.02,1.41,-.17],[93.39,14.16,2.17,2.74,1.66,.34],[96.37,12.91,2.63,2.44,1.95,-.22],[98.71,12.87,2.22,2.03,1.33,.26],[102.68,11.41,2.84,1.51,1.57,-.38],[105.41,12.52,2,1.78,1.39,.15]],sides=16,layers=[[1.09,-.57,.02],[1.23,-.23,-.01],[1.18,.04,-.04],[1,.23,-.02],[.99,.42,.032],[.88,.46,.1],[.84,.66,.141],[.66,.77,.18],[.55,.8,.24],[.36,.94,.26],[.012,1,.28]],A=Math.abs,S=Math.sin,C=Math.cos,norm=(x,y,z)=>{let d=Math.hypot(x,y,z)||1;return[x/d,y/d,z/d]},allowed=(x,z,ex=.51)=>A(x-path(z))>6.9&&(z>49&&z<109.6||z>0&&z<24)&&!wetBank(x-path(z),z,ex);function satsukiCliff(tile,span){let m=new Mesh(40797+tile*77,2750);if(tile<0||tile===1||tile>4)return m.pack();for(let[zz,d,len,height,wide,lean]of cuts){if(Math.floor(zz/span)!==tile)continue;let R=random(Math.round(zz*9157+d*1043)),widths=[],shift4=R()*6.28,side2=Math.sign(d);for(let i=0;i<sides;i++)widths.push(.86+.25*R()+.155*S(i*.91+shift4));let P=[];for(let j=0;j<layers.length;j++){let[scale,h,f3]=layers[j],row=[];for(let i=0;i<sides;i++){let a=i*2*Math.PI/sides,r=widths[i]*scale,u2=Math.sign(C(a))*A(C(a))**.66,v=Math.sign(S(a))*A(S(a))**.72,z=zz+v*len*r+lean*u2*.93,xx=d+u2*wide*r+v*lean*len+side2*f3*wide,x=path(z)+xx,g=groundY(x,z),scar=(.094*S(a*2+shift4)+.056*C(a*4.8+j*.17))*scale,y=g+(h+scar)*height;row.push([x,j<2?Math.min(y,g-.23):y,z])}P.push(row)}if(!P.every(row=>row.every(p=>allowed(p[0],p[2]))))continue;let foliage=[],at=m.n;for(let j=0;j<layers.length;j++)for(let i=0;i<sides;i++){let p=P[j][i],a=P[j][(i+1)%sides],b=P[j][(i+sides-1)%sides],low=P[Math.max(0,j-1)][i],high=P[Math.min(j+1,layers.length-1)][i],u2=a.map((x,k2)=>x-b[k2]),v=high.map((x,k2)=>x-low[k2]),n=norm(v[1]*u2[2]-v[2]*u2[1],v[2]*u2[0]-v[0]*u2[2],v[0]*u2[1]-v[1]*u2[0]),next=at+j*sides+(i+1)%sides,shade=.64+.19*S(shift4+i*.59+zz)+.16*R()+.15*j/layers.length,k=m.point(p,n,73,shade,i/sides,j/10);j&&m.cell(k-sides,next-sides,next,k),j>2&&j<10&&n[1]>.37&&R()<.29&&foliage.push([p,n,R(),R()])}for(let[p,n,k,q]of foliage){let span2=.124+.16*k;if(!(!allowed(p[0]-span2,p[2]+span2)||!allowed(p[0]+span2,p[2]-span2))&&(m.tuft(p,n,span2,.66+.24*R(),Math.round(1e5*q)),n[1]>.59&&q>.48)){let b=[p[0]-.016*n[0],p[1]-.023,p[2]-.012*n[2]];for(let i=0;i<6;i++){let a=i*1.047+9*k,l=(.34+.36*q)*(.68+.44*R());m.spray(b,a,l,.49*l,.37*l,i%4===0?6:5,.79+.21*R(),l*.22)}}}}return m.pack()}var{sin:sin10,cos:cos10,hypot:hypot7,PI:PI3}=Math,TAU4=PI3*2,families=[[27.6,-8.85,1.07,2.22,.82,1.14],[30,-9.72,1.22,2.42,1.05,.16],[31.7,-11.25,1.29,2.87,.83,-.21],[34.4,-9.5,1.66,2.91,1.06,.27],[37.1,-10.82,1.28,2.49,.92,.69],[39.6,-11.69,1.35,2.12,.81,-.36],[41.1,-13.55,2.27,2.96,1.12,.52],[43.9,-11.7,1.65,1.65,.67,-.08],[45.5,-14.28,1.34,1.82,1.25,.52]],clean=(x,z)=>z>24.3&&z<49.7&&x-path(z)<-limit(z)-2.6&&!wetBank(x-path(z),z,.53),u=(a,b,c)=>{let s=hypot7(a,b,c)||1;return[a/s,b/s,c/s]},vec=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];function hiryuBanks(){return sculptBanks(families,clean,88891937)}var ravine=[[54.66,7.52,1.25,2.02,.85,.53],[58.57,9.85,2.12,2.35,1.19,.65],[58.88,-13.12,1.45,1.92,1.21,-.32],[61.24,-13.39,1.48,2.14,1.29,.41],[63.77,-13.82,1.11,2.63,1.15,.21],[65.42,-14.75,1.72,2.4,.91,.64],[67.1,13.38,1.41,2.4,1.24,-.44],[70.37,16.52,1.87,3.4,1.19,.72],[72.9,-15.2,2.03,2.66,1.21,.36],[76.7,-16.38,1.68,2.84,1.37,-.36],[80.19,-12.25,1.48,1.48,.89,.68],[82.62,-12.21,1.2,2.42,1.2,.62],[84.73,14.1,1.08,1.72,.78,.58],[86.22,15.9,1.53,2.01,1.12,.22],[89.14,-8.14,1.76,1.94,.94,.47],[91.3,-9.71,1.83,2.12,1.13,-.58]],bridgeDry=(x,z)=>z>50&&z<95&&Math.abs(x-path(z))>5.4&&!wetBank(x-path(z),z,.66);function satsukiBanks(chunk2,span){let sites4=ravine.filter(([z])=>Math.floor(z/span)===chunk2);return sites4.length?sculptBanks(sites4,bridgeDry,811301+chunk2*991):null}function sculptBanks(list2,allowed2,seed){let m=new Mesh(990872,5600),R=random(seed),profiles=[[.93,-.61],[1.04,-.2],[1.11,.045],[.96,.29],[.86,.48],[.66,.48],[.37,.52],[.01,.568]],N=15;for(let[z,d,rx,rz,h,rotation]of list2){let x=path(z)+d,P=[],soil=groundY(x,z),c=Math.cos(rotation),s=Math.sin(rotation),freq=R()*3+.51,shift4=R()*TAU4,edges=Array.from({length:N},(_,k)=>1+.185*cos10(k/N*TAU4*3+shift4)+.094*sin10(k/N*TAU4*5-freq)+.068*(R()-.5));for(let[width,height]of profiles){let row=[];for(let i=0;i<N;i++){let a=i*TAU4/N,xx=Math.sign(cos10(a))*Math.abs(cos10(a))**.81*rx,zz=sin10(a)*rz,X=x+(c*xx-s*zz)*width*edges[i],Z=z+(s*xx+c*zz)*width*edges[i],g=groundY(X,Z),skew=.089*sin10(a*4.7+shift4)+.055*cos10(a*8.5+freq)-.077*xx,y=g+(soil-g)*.13+height*h+skew*width;row.push([X,height<0?Math.min(y,g-.24):y,Z])}P.push(row)}if(!P.every(row=>row.every(([x2,y,z2])=>allowed2(x2,z2))))continue;let tint=.84+.14*R(),tufts=[];for(let j=0;j<profiles.length;j++)for(let i=0;i<N;i++){let p=P[j][i],a=vec(P[j][(i+1)%N],P[j][(i+N-1)%N]),b=vec(P[Math.min(j+1,profiles.length-1)][i],P[Math.max(0,j-1)][i]),no=u(b[1]*a[2]-b[2]*a[1],b[2]*a[0]-b[0]*a[2],b[0]*a[1]-b[1]*a[0]),k=m.point(p,no,36,tint*(.86+.25*j/6),i/N,j/6);if(j){let next=i===N-1?k-i:k+1;m.cell(k-N,next-N,next,k)}if(j>3&&j<7&&no[1]>.29&&R()>.44&&allowed2(p[0]-.115,p[2]-.12)&&allowed2(p[0]+.115,p[2]+.12)){let size=.048+.063*R();tufts.push([[p[0]+no[0]*.004,p[1]+no[1]*.007,p[2]+no[2]*.004],no,size,.7+.24*R(),Math.round(R()*43943)])}}for(let cluster of tufts)m.tuft(...cluster)}return m.pack()}function mergeBanks(a,b){if(!b?.indices.length)return a;let vertices=new Float32Array(a.vertices.length+b.vertices.length),indices=new Uint32Array(a.indices.length+b.indices.length);vertices.set(a.vertices),vertices.set(b.vertices,a.vertices.length),indices.set(a.indices);for(let j=0;j<b.indices.length;j++)indices[a.indices.length+j]=b.indices[j]+a.vertices.length/10;return{...a,vertices,indices}}var sun=[.433,.797,.421],BEAM_AXIS=Object.freeze(sun.map(k=>k/Math.hypot(...sun))),beamAnchors=Object.freeze([[37.4,-2.4,1.1,10.8,.26],[75.5,3.06,1.25,13.2,.13],[137.9,-1.72,.93,10.4,.24],[237.5,1.46,.78,11.2,.18],[274.72,2.51,.76,13.9,.41],[276.1,-2.29,.93,15.9,.24],[281.5,1.3,1.27,16.6,.3],[285.41,-.29,.63,15.1,.2],[289.82,-3.17,1.25,16.1,.16],[292.41,1.82,.76,14.25,.35],[308.5,2.64,1.02,14.4,.32],[356.9,-1.6,1.28,13.1,.2],[512.4,2.15,.93,10.2,.26]].map(([z,d,r,len,h])=>Object.freeze([path(z)+d,floor(z)+h,z,r,len])));function amount(p,a){let q=p.map((v,i)=>v-a[i]),len=a[4],r=a[3],t=q[0]*BEAM_AXIS[0]+q[1]*BEAM_AXIS[1]+q[2]*BEAM_AXIS[2];if(t<0||t>len)return 0;let radial=Math.hypot(...q.map((v,i)=>v-t*BEAM_AXIS[i]))/(r*(.78+.39*t/len));return(1-smooth(.17,.98,radial))*smooth(.1,2.9,t)*(1-smooth(len*.75,len,t))}var beamAt=p=>Math.max(...beamAnchors.map(a=>amount(p,a)));function isHighCanopyGap(a,b){if(a[2]<266||a[2]>312||a[1]<floor(a[2])+6.9)return!1;let samples2=[a,a.map((v,i)=>(v+b[i])*.5),b],count=0;for(let p of samples2)beamAt(p)>.39&&count++;return count>1}var f2=x=>Number(x.toFixed(5)).toFixed(5),beamPathGLSL=`
+float canopyColumn(vec3 p,vec3 centre,float radius,float len){
+  vec3 axis=normalize(vec3(.433,.797,.421));
+  vec3 q=p-centre;
+  float t=dot(q,axis);
+  if(t<0.||t>len)return 0.;
+  float rad=length(q-t*axis)/(radius*(.78+.39*t/len));
+  return (1.-smoothstep(.17,.98,rad))*smoothstep(.10,2.9,t)*(1.-smoothstep(len*.75,len,t));
+}
+float beamAt(vec3 p){
+  float s=0.;
+  ${beamAnchors.map(([x,y,z,r,l])=>`if(abs(p.z-${f2(z)})<${f2(l*.52+r)})s=max(s,canopyColumn(p,vec3(${f2(x)},${f2(y)},${f2(z)}),${f2(r)},${f2(l)}));`).join(`
+  `)}
+  return s;
+}
+`;var beamIntegrationGLSL=`
+vec2 finiteCanopySpan(vec3 O,vec3 R,vec3 origin,float r,float lengthOfBeam,float maxDepth){
+  vec3 axis=normalize(sun),q=O-origin;
+  float h=dot(q,axis),v=dot(R,axis);
+  vec2 span=vec2(0.,maxDepth);
+  if(abs(v)<.00001){
+    if(h<0.||h>lengthOfBeam)return vec2(0.);
+  }else{
+    vec2 axial=vec2(-h,lengthOfBeam-h)/v;
+    span.x=max(span.x,min(axial.x,axial.y));
+    span.y=min(span.y,max(axial.x,axial.y));
+  }
+  vec3 side=q-axis*h,p=R-axis*v;
+  float A=dot(p,p),B=dot(side,p),C=dot(side,side)-r*r*1.364224;
+  if(A<.0000001){
+    if(C>0.)return vec2(0.);
+  }else{
+    float D=B*B-A*C;
+    if(D<0.)return vec2(0.);
+    vec2 rim=(-B+vec2(-1.,1.)*sqrt(D))/A;
+    span.x=max(span.x,rim.x);span.y=min(span.y,rim.y);
+  }
+  return span;
+}
+float sampleCanopyLight(vec3 p){
+  vec3 at=lightSpace(p)*.5+.5;
+  float cover=1.-smoothstep(.410,.496,max(abs(at.x-.5),abs(at.y-.5)));
+  float light=texture(shade,at-vec3(0.,0.,.00043));
+  return cover*light;
+}
+float integrateColumn(vec3 ray,float dist,vec3 origin,float r,float len,float low){
+  if(abs(eye.z-origin.z)>25.7||dist<.08)return 0.;
+  vec2 reach=finiteCanopySpan(eye,ray,origin,r,len,dist);
+  if(reach.y-reach.x<.028)return 0.;
+  float d=reach.y-reach.x;
+  float light=0.;
+  int count=low>.5?2:5;
+  for(int i=0;i<5;i++){
+    if(i>=count)break;
+    float s=reach.x+(float(i)+.5)*d/float(count);
+    vec3 point=eye+s*ray;
+    float density=canopyColumn(point,origin,r,len);
+    float clear=sampleCanopyLight(point);
+    float variation=.70+.30*sin(dot(point,vec3(.40,.79,.46))+sin(time*.25)*.22);
+    // Thin scatter remains around the edges of a narrow illuminated
+    // lobe even if one foliage sample fully covers its center.
+    float lightPatch=clamp(clear+.17*sampleCanopyLight(point+vec3(.24,.19,-.21)),0.,1.);
+    light+=density*(.079+.921*lightPatch)*variation;
+  }
+  return light*d/float(count);
+}
+float integratedShafts(vec3 ray,float dist,float low){
+  float amount=0.;
+  ${beamAnchors.map(([x,y,z,r,l])=>`amount+=integrateColumn(ray,dist,vec3(${f2(x)},${f2(y)},${f2(z)}),${f2(r)},${f2(l)},low);`).join(`
+  `)}
+  return amount;
+}
+`;var BARK2=2,LOG2=14,ROOT2=31,LEAF2=6,NEEDLE2=25,BROAD=40,{abs:abs7,cos:cos11,sin:sin11,hypot:hypot8,max:max7,min:min11,PI:PI4}=Math,TAU5=2*PI4,shift3=([x,y,z],a,d,h=0)=>[x+cos11(a)*d,y+h,z+sin11(a)*d],interpolate=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);function forestAllowed(d,z){let s=abs7(d),ravine2=z>=50&&z<92;return!(z<24||z>=540||s<2.95||s>(ravine2?25:19)||wetBank(d,z,2.3)||ravine2&&s<9.14||d>13.4&&d<19.8&&z>80.3&&z<87.1||z<49&&s<4.16||z>116&&z<145||z>147&&z<169&&s<8.7||z>201&&z<232&&(d>0||s<7.5)||z>234&&z<250&&s<8.5||z>398&&z<420&&s<6.8||z>268&&z<317&&s<4.15)}function isOpen([x,y,z],r){return abs7(x-path(z))<limit(z)+r+.48&&y>floor(z)-r+.08&&y<floor(z)+r+2.38}function clearBranch(a,b,r){let n=max7(2,Math.ceil(hypot8(...b.map((x,i)=>x-a[i]))/.43));for(let i=0;i<=n;i++)if(isOpen(interpolate(a,b,i/n),r))return!1;return!0}function tree(m,p,r,h,layer,casters){let R=m.R,az=R()*TAU5,lean=(R()-.22)*h*.117,leafy=R()<.54,light2=.64+.34*R(),sides2=layer===0?7:5,bend=shift3(p,az,lean*.23,h*(layer===0?.23:.29)),fork=shift3(p,az+.32,lean*.54,h*.56),crown=shift3(p,az,lean*.89,h*.83),tip=shift3(p,az-.24,lean,h),heel=shift3(p,az+PI4,r*.14);if(m.tube([heel,bend,fork,crown,tip],[r*1.49,r*.93,r*.71,r*.39,r*.065],BARK2,sides2,light2,r*1.5,void 0,!0),layer===0)for(let k=0;k<3;k++){let a=az+k*2.39,stem=shift3(p,a,r*.49,r*2.2),middle=shift3(p,a+.2,r*(1.42+R()*.4)),end=shift3(p,a-.25,r*(2.3+R()*1.2));middle[1]=groundY(middle[0],middle[2])+.026,end[1]=groundY(end[0],end[2])-.13,clearBranch(stem,middle,r*.36)&&clearBranch(middle,end,r*.22)&&m.tube([stem,middle,end],[r*.37,r*.19,r*.045],ROOT2,4,light2*.95)}for(let k=0;k<(layer===2?4:5);k++){let a=az+2.39996*k+.43*R(),reach=h*(.13+.135*R())*(1-k*.063);k<2&&layer===0&&hangingSpray(m,p,bend,a,r,h,light2,leafy);let from=k<3?interpolate(bend,fork,.29+k*.24):interpolate(fork,crown,.28+(k-3)*.48),turn=shift3(from,a+.31,reach*.48,reach*(.02+.15*R())),to=shift3(turn,a,reach*.52,reach*(-.09+.19*R()));if(!clearBranch(from,turn,r*.55)||!clearBranch(turn,to,.31))continue;(layer<2||k<2)&&m.tube([from,turn,to],[r*.32,r*.18,.014],LOG2,4,light2);let sprays=layer===0?5:layer===1?4:3;for(let i=0;i<sprays;i++){let s=interpolate(turn,to,i%3*.5),angle=a+(i%2?1:-1)*(.54+.85*R()),run=h*(.115+.092*R()),rise2=run*(-.3+.6*R()),tip2=shift3(s,angle,run,rise2);if(!clearBranch(s,tip2,run*.38))continue;let kind=leafy?i%3===0?LEAF2:BROAD:NEEDLE2,branchTint=light2*(.89+.44*R()),curve2=layer===0?run*.12:0;isHighCanopyGap(s,tip2)&&i%3!==2||(m.spray(s,angle,run,run*(leafy?.83:.68),rise2,kind,branchTint,curve2),(i===0&&layer<2||i===1&&layer===0&&k%2===0)&&casters.spray(s,angle,run,run*(leafy?.83:.68),rise2,kind,branchTint,curve2))}}for(let j=0;j<5;j++){let run=h*(.094+.053*R()),rise2=(R()-.28)*run,tint=light2*(.96+.29*R()),angle=az+j*2.39996,kind=leafy?BROAD:NEEDLE2;m.spray(crown,angle,run,run*.76,rise2,kind,tint),j%2===0&&layer<2&&casters.spray(crown,angle,run,run*.76,rise2,kind,tint)}}function hangingSpray(m,p,bend,a,r,h,light2,leafy){let R=m.R,base=interpolate(p,bend,.78+.19*R()),run=h*(.14+.12*R()),end=shift3(base,a+.17,run,.22+.24*R());if(clearBranch(base,end,run*.42)){m.tube([base,interpolate(base,end,.46),end],[r*.19,r*.12,.011],LOG2,4,light2);for(let j=0;j<5;j++){let at=interpolate(base,end,.35+j*.15),theta=a+(j%2?1:-1)*(.62+.53*R()),width=run*(.58+.45*R()),fall=width*(-.22+.4*R());clearBranch(at,shift3(at,theta,width,fall),width*.43)&&m.spray(at,theta,width,width*.91,fall,leafy?BROAD:NEEDLE2,light2*(.94+.42*R()),width*.12)}}}function canopyTile(i,side2,stems=[]){let z0=i*SPAN,trees2=[],casters=new Mesh(i*17+side2,2500);if(z0+SPAN<=24||z0>=540)return null;let m=new Mesh(i*128917^(side2>0?95071:53861),4200),R=random(i*721189^(side2>0?87501:35183));for(let layer=0;layer<3;layer++){let count=[10,10,12][layer];for(let j=0;j<count;j++){let z=z0+SPAN*(j+.14+.7*R())/count,lean=sin11(z*.28+side2*1.6)*.58,slope=z>=50&&z<92?[5.98,4.08,4.34][layer]:0,d=side2*([3.08,6.65,11.75][layer]+[2.68,3.96,6.5][layer]*R()+lean+slope),r=[.13,.21,.2][layer]+R()*[.14,.25,.25][layer],h=[4.15,6.8,8.3][layer]+[2.55,4.7,5.9][layer]*R(),x=path(z)+d;if(!forestAllowed(d,z)||abs7(d)-r*1.6<=limit(z)+1.7||steepRoot(x,z,r,groundY)||stems.some(([sx,sz,sr])=>hypot8(sx-x,sz-z)<(sr+r)*1.52+.3)||trees2.some(t=>hypot8(t.x-x,t.z-z)<(t.r+r)*1.44+.43))continue;let a=groundY(x,z),y=min11(a,groundY(x-r,z),groundY(x+r,z),groundY(x,z-r),groundY(x,z+r))-.08;trees2.push({x,y,z,r,layer}),tree(m,[x,y,z],r,h,layer,casters)}}if(trees2.length<3)return null;let mesh=m.pack(),lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let j=0;j<mesh.vertices.length;j+=STRIDE4)for(let k=0;k<3;k++){let p=mesh.vertices[j+k];lo[k]=min11(lo[k],p),hi[k]=max7(hi[k],p)}let bounds=lo.map((a,k)=>(a+hi[k])*.5).concat(lo.map((a,k)=>(hi[k]-a)*.5+.38));return{...mesh,bounds,trees:trees2,shadow:casters.pack()}}function canopyVisible(b,eye,F,R,U,lensX,lensY){let x=b[0]-eye[0],y=b[1]-eye[1],z=b[2]-eye[2],inside=(a,c,d)=>a*x+c*y+d*z+abs7(a)*b[3]+abs7(c)*b[4]+abs7(d)*b[5]>=0;if(!inside(F[0],F[1],F[2]))return!1;for(let[dir2,lens]of[[R,lensX],[U,lensY]])for(let s of[-1,1]){let k=s*lens;if(!inside(F[0]+dir2[0]*k,F[1]+dir2[1]*k,F[2]+dir2[2]*k))return!1}return!0}function buildRouteTile(i,flora=null,rooted=null,named=null){let original=chunk(i,flora,rooted,named),solid=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?mergeBanks(mergeBanks(original,satsukiBanks(i,SPAN)),satsukiCliff(i,SPAN)):i===0||i===4?mergeBanks(original,satsukiCliff(i,SPAN)):original,sides2=[];for(let side2 of[-1,1]){let tile=canopyTile(i,side2,solid.stems);tile&&sides2.push(tile)}return{solid,sides:sides2}}function preloadNext(center,z,previous,cache){let direction=previous===null||z>=previous?1:-1,forward=center+direction*3,other=center-direction*3;return[forward,other].filter(i=>i>=-2&&i<=23&&!cache.has(i))}var airRooms=Object.freeze([[37.4,2.4,4.2,3.6],[98.7,-1.9,2.3,2.5],[184.6,1.9,3.2,3.6],[270.6,-2.21,2.9,4],[281.8,2.63,3.9,4.1],[291.9,-2.1,2.9,4.2],[350.2,2.68,2.8,3.6],[407.8,-2.11,3.4,3.8],[468.2,2,2.7,4.1]].map(Object.freeze)),airRoomAt=z=>airRooms.filter(([p])=>Math.abs(p-z)<20),spiral=n=>n*2.3999632297;function packAir(rooms,ground,rand,high=!0){let vertices=[],indices=[];for(let[z,d,R,Z]of rooms){let random2=rand(177911+Math.round(z*6493)),x=path(z)+d,count=high?30:14;for(let j=0;j<count;j++){let phi=spiral(j),reach=.25+.7*random2(),u2=x+R*reach*Math.cos(phi),v=z+Z*reach*Math.sin(phi),seed=random2(),leaf=j%9===1&&j<count-2,base=vertices.length/10,y=ground(u2,v)+(leaf?4+2.57*random2():.85+3.51*random2()),span=leaf?.039+.063*random2():.0048+.009*random2(),L=leaf?.53+.38*random2():.36+.9*random2(),style=leaf?.2+.74*random2():0,spread=leaf?.24+.42*random2():.07+.18*random2();for(let[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]])vertices.push(u2,y,v,L,span,style,seed,spread,a,b);indices.push(base,base+1,base+2,base,base+2,base+3)}}return{vertices:new Float32Array(vertices),indices:new Uint32Array(indices)}}var airVertex=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 source;
+layout(location=1) in vec3 blade;
+layout(location=2) in vec4 properties;
+uniform vec3 eye,rightDir,upDir,forward;
+uniform vec2 lens;
+uniform float time;
+out vec3 point;
+out vec2 local;
+out float alpha,style,spin;
+void main(){
+  float seed=properties.x;
+  bool leafy=blade.z>.12;
+  float base=seed*19.;
+  float t=fract(time*(leafy?.094:.031)+seed);
+  vec3 p=source;
+  vec2 wind=vec2(sin(time*.42+base),cos(time*.49+base*.81));
+  p.xz+=properties.y*(wind*.17+vec2(sin(t*8.41+base),cos(t*6.61+base)));
+  float fall=leafy?(t*(.46+.54*t))*5.81:.39*sin(time*.58+seed*29.);
+  p.y-=fall*blade.x;
+  point=p;
+  vec3 delta=p-eye;
+  float range=length(delta);
+  float fade=smoothstep(.08,.23,t)*(1.-smoothstep(.63,.90,t));
+  alpha=(1.-smoothstep(11.5,21.8,range))*smoothstep(.80,2.35,range)*fade;
+  local=properties.zw;style=blade.z;
+  spin=time*(.32+seed*2.31)+base;
+  if(leafy){
+    vec3 a=vec3(cos(spin),.36*sin(spin*.82),sin(spin));
+    vec3 b=vec3(-sin(spin)*cos(spin*.77),sin(spin*.77),cos(spin)*cos(spin*.77));
+    p+=a*local.x*(blade.y*.49)+b*local.y*blade.y;
+  }else p+=rightDir*local.x*blade.y+upDir*local.y*blade.y*.83;
+  delta=p-eye;
+  float z=dot(delta,forward);
+  gl_Position=vec4(dot(delta,rightDir)*lens.x,dot(delta,upDir)*lens.y,z*1.000042-.11999,z);
+}`,airFragment=`#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+in vec3 point;
+in vec2 local;
+in float alpha,style,spin;
+uniform sampler2DShadow shade;
+uniform vec3 anchor;
+out vec4 pixel;
+const vec3 sun=vec3(.433,.797,.421);
+float lit(vec3 p){
+  vec3 q=p-anchor,e=normalize(vec3(sun.z,0.,-sun.x));
+  vec3 at=.5+.5*vec3(dot(q,e)/27.,dot(q,cross(e,sun))/27.,-dot(q,sun)/60.);
+  float inMap=1.-smoothstep(.395,.491,max(abs(at.x-.5),abs(at.y-.5)));
+  return inMap*texture(shade,at-vec3(0.,0.,.00038));
+}
+void main(){
+  if(alpha<.006)discard;
+  float sunlit=lit(point);
+  if(style<.12){
+    float rim=1.-smoothstep(.28,1.,dot(local,local));
+    float spot=rim*alpha*.30*smoothstep(.54,.89,sunlit);
+    if(spot<.009)discard;
+    pixel=vec4(.843,.866,.716,spot);
+  }else{
+    float width=(1.-pow(abs(local.y),1.31));
+    float taper=width*(.76+.05*sin(local.y*9.4+2.1*style));
+    float edge=1.-smoothstep(taper-.079,taper,abs(local.x+.14*local.y));
+    if(edge<.035)discard;
+    float vein=(1.-smoothstep(.018,.076,abs(local.x+.15*local.y)))*width;
+    vec3 tone=mix(vec3(.22,.243,.118),vec3(.507,.346,.168),style);
+    float flutter=.73+.27*sin(spin*1.77);
+    tone*=mix(.70,1.44,sunlit*flutter);
+    pixel=vec4(tone+vec3(.133,.071,.025)*vein,alpha*edge*.92);
+  }
+}`;var STRIDE5=10,layout2=[[24.9,4.62,1,.47,.83],[38.6,5.03,0,4.45,1.18],[47.4,6.35,2,-.81,1.01],[95.1,-4.91,1,2.63,1.07],[106.3,-6.24,0,.48,1.04],[115.8,-6.7,2,1.3,1.05],[176.9,-6.1,1,1.6,1.01],[186.4,5.71,2,-2.4,.96],[258.7,-5.93,0,-.3,.98],[264.6,6.96,2,4.8,1.06],[272.5,-5.34,1,.24,1.03],[277.7,7.38,2,1.3,1.1],[285.68,5.78,0,2.3,1.16],[288.8,-5.39,1,.9,1.05],[292.4,5.2,2,1.2,.97],[298.9,5.58,0,.6,1],[305.2,-6.44,1,2.3,1.06],[310.1,5.42,2,3.31,.93],[321,5.18,1,1.9,.91],[343.4,-5.18,0,.32,1.08],[359.5,5.38,2,1.83,1.05],[458.5,5.22,1,.94,.97],[486.1,-5.74,0,-.6,1.01],[511.2,5.18,1,1.17,1.02],[525.1,-5.02,2,1.6,.94]],sites2=Object.freeze(layout2.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s})));function decodeMidstory(bytes){let v=new DataView(bytes);if(v.byteLength<36||v.byteLength>22e4||v.getUint32(0)!==1498107186||v.getUint16(4,!0)!==3||v.getUint16(6,!0)!==18)throw Error("Midstory header");let data=[],p=8;for(let j=0;j<3;j++){if(p+8>v.byteLength)throw Error("Midstory mesh header");let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>5400||m<3||m>14997||m%3||p+n*18+m*2>v.byteLength)throw Error("Midstory size");let vertices=new Float32Array(n*STRIDE5),indices=new Uint32Array(m);for(let k=0;k<n;k++,p+=18){let xyz=[0,2,4].map(i=>v.getInt16(p+i,!0)/1e3),normal=[6,8,10].map(i=>v.getInt16(p+i,!0)),mag=Math.hypot(...normal),kind=v.getUint8(p+12);if(xyz.some(x=>Math.abs(x)>5.8)||mag<1e4||![54,42,51].includes(kind))throw Error("Midstory vertex");vertices.set([...xyz,...normal.map(x=>x/mag),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],k*STRIDE5)}for(let k=0;k<m;k++,p+=2){let i=v.getUint16(p,!0);if(i>=n)throw Error("Midstory index");indices[k]=i}data.push({vertices,indices})}if(p!==v.byteLength)throw Error("Midstory extra bytes");return data}var placements=[[41.8,-15.83,1,.57,1.2],[46.9,-15.74,0,-.92,1.31],[58.9,-13.6,0,-.26,1.42],[61.71,10.29,2,1.43,1.22],[64.75,13.94,1,-.51,1.33],[66.45,-11.65,2,.59,1.17],[70.8,14.83,2,.39,1.42],[73.48,-10.91,1,.91,1.25],[78.4,15.58,0,-3.01,1.26],[83.59,-8.66,2,-.69,1.28],[95.4,16.25,1,-2.44,1.29],[111.3,-8.6,2,.91,1.21],[146.07,-7.53,1,-1.56,1.12],[184.01,6.95,1,1.68,1.23],[244.06,7.02,2,-.73,1.15],[267.9,8.12,1,.61,1.31],[274.7,-7.52,0,1.52,1.31],[279.27,6.56,2,-.92,1.22],[286.7,-7.21,2,.73,1.16],[295.38,6.76,0,-.84,1.14],[303.39,-6.83,1,-1.39,1.21],[312.67,7.53,2,1.18,1.25],[325.2,-7.64,2,-.78,1.2],[340.6,6.92,0,-2.04,1.09],[397.1,7.11,1,-.28,1.14],[459.3,-9.4,2,1.23,1.2]],canopyBankSites=Object.freeze(placements.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s}))),canopyBankNear=z=>canopyBankSites.some(site=>Math.abs(z-site.z)<22);function placeCanopyBank(pack,site,groundY2){let{vertices,indices}=pack[site.kind],out=new Float32Array(vertices),{a,s,d,z}=site,x=path(z)+d,y=groundY2(x,z),c=Math.cos(a),u2=Math.sin(a);for(let p=0;p<out.length;p+=10){let[vx,vy,vz,nx,ny,nz]=vertices.subarray(p,p+6),xx=x+(vx*c-vz*u2)*s,zz=z+(vx*u2+vz*c)*s,local=groundY2(xx,zz),root=1-.95*Math.min(1,Math.max(0,vy)*.54),yy=y+(local-y)*root+vy*s-.15;out.set([xx,yy,zz,nx*c-nz*u2,ny,nx*u2+nz*c],p)}return{vertices:out,indices}}async function loadCanopyBank(){try{let r=await fetch(new URL("./flora/bank-canopy.ykm?v=1",import.meta.url));return r.ok?decodeMidstory(await r.arrayBuffer()):null}catch{return null}}var STRIDE6=10,himesharaSites=Object.freeze([Object.freeze({z:103.66,d:-3.54,a:-.13,s:.94})]),himesharaNear=z=>z>68&&z<123;function decodeHimeshara(buffer){if(buffer.byteLength<40||buffer.byteLength>32e4)throw Error("Himeshara byte size");let v=new DataView(buffer),n=v.getUint32(4,!0),m=v.getUint32(8,!0);if(v.getUint32(0)!==1498105906||n<16||n>12500||m<12||m%3||m>49e3||v.byteLength!==12+18*n+2*m)throw Error("Himeshara header");let vertices=new Float32Array(n*STRIDE6),indices=new Uint32Array(m),p=12;for(let i=0;i<n;i++,p+=18){let[x,y,z]=[0,2,4].map(k=>v.getInt16(p+k,!0)*.001),N=[6,8,10].map(k=>v.getInt16(p+k,!0)),s=Math.hypot(...N),kind=v.getUint8(p+12);if(Math.max(Math.abs(x),Math.abs(z))>4.46||y<-.51||y>15.3||s<1e4||![42,43,54,70,71].includes(kind))throw Error("Himeshara vertex");vertices.set([x,y,z,...N.map(d=>d/s),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],i*STRIDE6)}for(let i=0;i<m;i++,p+=2){let k=v.getUint16(p,!0);if(k>=n)throw Error("Himeshara index");indices[i]=k}return{vertices,indices}}function placeHimeshara(mesh,site,groundY2){let{vertices,indices}=mesh,c=Math.cos(site.a),s=Math.sin(site.a),copy=new Float32Array(vertices),x0=path(site.z)+site.d,y0=groundY2(x0,site.z);for(let i=0;i<vertices.length;i+=STRIDE6){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),zz=site.z+site.s*(s*x+c*z),xx=path(zz)+site.d+site.s*(c*x-s*z),g=groundY2(xx,zz),foot=y0+(g-y0)*(1-.91*Math.min(1,Math.max(0,y)*.59));copy.set([xx,foot+y*site.s-.077,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:copy,indices}}async function loadHimeshara(){try{let r=await fetch(new URL("./flora/himeshara.ykh?v=1",import.meta.url));return r.ok?decodeHimeshara(await r.arrayBuffer()):null}catch{return null}}var STRIDE7=10,ikoiwaSites=Object.freeze([Object.freeze({z:20.78,d:-10.03,a:.212,s:1.07})]),ikoiwaNear=z=>z>4&&z<48;function decodeIkoiwa(buffer){if(buffer.byteLength<40||buffer.byteLength>19e4)throw Error("Ikoiwa byte size");let v=new DataView(buffer),n=v.getUint32(4,!0),m=v.getUint32(8,!0);if(v.getUint32(0)!==1498106161||n<16||n>6200||m<12||m%3||m>3e4||v.byteLength!==12+18*n+2*m)throw Error("Ikoiwa header");let vertices=new Float32Array(n*STRIDE7),indices=new Uint32Array(m),p=12;for(let i=0;i<n;i++,p+=18){let[x,y,z]=[0,2,4].map(k=>v.getInt16(p+k,!0)*.001),N=[6,8,10].map(k=>v.getInt16(p+k,!0)),s=Math.hypot(...N),kind=v.getUint8(p+12);if(Math.max(Math.abs(x),Math.abs(z))>4.46||Math.abs(y)>2.21||s<1e4||![43,66].includes(kind))throw Error("Ikoiwa vertex");vertices.set([x,y,z,...N.map(d=>d/s),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],i*STRIDE7)}for(let i=0;i<m;i++,p+=2){let k=v.getUint16(p,!0);if(k>=n)throw Error("Ikoiwa index");indices[i]=k}return{vertices,indices}}function placeIkoiwa(mesh,site,groundY2){let{vertices,indices}=mesh,c=Math.cos(site.a),s=Math.sin(site.a),copy=new Float32Array(vertices),x0=path(site.z)+site.d,y0=groundY2(x0,site.z);for(let i=0;i<vertices.length;i+=STRIDE7){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),zz=site.z+site.s*(s*x+c*z),xx=path(zz)+site.d+site.s*(c*x-s*z),g=groundY2(xx,zz),foot=y0+(g-y0)*(1-.48*Math.min(1,Math.max(0,y)*.76));copy.set([xx,foot+y*site.s-.27,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:copy,indices}}async function loadIkoiwa(){try{let r=await fetch(new URL("./flora/ikoiwa.yki?v=1",import.meta.url));return r.ok?decodeIkoiwa(await r.arrayBuffer()):null}catch{return null}}function meshBounds(vertices,stride,pad2=.21){let lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let i=0;i<vertices.length;i+=stride)for(let a=0;a<3;a++)lo[a]=Math.min(lo[a],vertices[i+a]),hi[a]=Math.max(hi[a],vertices[i+a]);return vertices.length?lo.map((v,a)=>(v+hi[a])*.5).concat(lo.map((v,a)=>(hi[a]-v)*.5+pad2)):null}function visibleBounds(b,eye,F,R,U,lx,ly){if(!b)return!0;let[x,y,z]=[b[0]-eye[0],b[1]-eye[1],b[2]-eye[2]],inside=(a,c,d)=>a*x+c*y+d*z+Math.abs(a)*b[3]+Math.abs(c)*b[4]+Math.abs(d)*b[5]>=-.12;if(!inside(...F))return!1;for(let[side2,lens]of[[R,lx],[U,ly]])for(let sign of[-1,1]){let m=lens*sign;if(!inside(F[0]+side2[0]*m,F[1]+side2[1]*m,F[2]+side2[2]*m))return!1}return!0}function indexedBounds(vertices,indices,from,stride,pad2=.21){let lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let j=from;j<indices.length;j++){let p=indices[j]*stride;for(let k=0;k<3;k++){let value=vertices[p+k];lo[k]=Math.min(lo[k],value),hi[k]=Math.max(hi[k],value)}}return from<indices.length?lo.map((v,i)=>(v+hi[i])*.5).concat(lo.map((v,i)=>(hi[i]-v)*.5+pad2)):null}var diffuseNear=z=>z>19&&z<535;async function decodeDiffuse(buffer){if(buffer.byteLength<21||buffer.byteLength>115e3||typeof DecompressionStream!="function")throw Error("Diffuse field bounds");let h=new DataView(buffer);if(h.getUint32(0)!==1497975857||h.getUint16(4,!0)!==64||h.getUint16(6,!0)!==277||h.getUint32(8,!0)!==70912)throw Error("Diffuse field header");let rd=new Blob([new Uint8Array(buffer,12)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader(),result=new Uint8Array(70912),off=0;try{for(;;){let{value,done}=await rd.read();if(done)break;if(off+value.byteLength>result.length)throw await rd.cancel(),Error("Diffuse field overflow");result.set(value,off),off+=value.byteLength}}finally{rd.releaseLock()}if(off!==result.length)throw Error("Diffuse field length");return result}async function loadDiffuse(){try{if(typeof DecompressionStream!="function")return null;let r=await fetch(new URL("./materials/forest-irradiance.yil?v=3",import.meta.url));return r.ok?await decodeDiffuse(await r.arrayBuffer()):null}catch{return null}}var diffuseGLSL=`
+uniform sampler2D skyAccess;
+uniform float diffuseMix;
+vec3 diffuseField(vec3 p,vec3 N,float age){
+  vec2 st=vec2((.5+63.*(p.x+26.)/52.)/64.,(.5+.5*p.z)/277.);
+  vec4 shade=texture(skyAccess,clamp(st,vec2(.006),vec2(.994)));
+  float upper=mix(shade.r,shade.g,age);
+  float west=(shade.a-.5)*(N.x*.20+.09);
+  float view=sqrt(clamp(upper+west,0.,1.));
+  vec3 warmth=mix(vec3(1.05,1.035,.93),vec3(.78,1.03,.93),shade.b);
+  vec3 fill=warmth*(.66+.54*view);
+  return mix(vec3(1.),fill,diffuseMix);
+}
+`;var STRIDE8=10,layout3=[[286.45,4.74,0,-.19,.92],[320.22,-4.75,1,.71,.84]],mossBoughSites=Object.freeze(layout3.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s}))),mossBoughNear=z=>z>261&&z<346;function decodeMossBoughs(bytes){let v=new DataView(bytes);if(v.byteLength<36||v.byteLength>145e4||v.getUint32(0)!==1498104113||v.getUint16(4,!0)!==2||v.getUint16(6,!0)!==18)throw Error("Moss bough header");let data=[],p=8;for(let j=0;j<2;j++){if(p+8>v.byteLength)throw Error("Moss bough mesh header");let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>3e4||m<3||m>9e4||m%3||p+n*18+m*2>v.byteLength)throw Error("Moss bough size");let vertices=new Float32Array(n*STRIDE8),indices=new Uint32Array(m);for(let k=0;k<n;k++,p+=18){let xyz=[0,2,4].map(i=>v.getInt16(p+i,!0)/1e3),normal=[6,8,10].map(i=>v.getInt16(p+i,!0)),mag=Math.hypot(...normal),kind=v.getUint8(p+12);if(Math.abs(xyz[0])>10.8||Math.abs(xyz[2])>9||xyz[1]<-1.26||xyz[1]>15.3||mag<1e4||![54,44,43].includes(kind))throw Error("Moss bough vertex");vertices.set([...xyz,...normal.map(x=>x/mag),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],k*STRIDE8)}for(let k=0;k<m;k++,p+=2){let i=v.getUint16(p,!0);if(i>=n)throw Error("Moss bough index");indices[k]=i}data.push({vertices,indices})}if(p!==v.byteLength)throw Error("Moss bough extra bytes");return data}function placeMossBough(pack,site,groundY2){let{vertices,indices}=pack[site.kind],placed=new Float32Array(vertices),c=Math.cos(site.a),s=Math.sin(site.a),center=path(site.z)+site.d,root=groundY2(center,site.z);for(let i=0;i<vertices.length;i+=STRIDE8){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),xx=center+(x*c-z*s)*site.s,zz=site.z+(x*s+z*c)*site.s,w=1-.9*Math.min(1,Math.max(0,y)*.39),yy=root+(groundY2(xx,zz)-root)*w+y*site.s-.032;placed.set([xx,yy,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:placed,indices}}async function unpackMossBoughs(buffer){if(typeof DecompressionStream!="function"||buffer.byteLength<20||buffer.byteLength>84e4)throw Error("Compressed moss bough size");let h=new DataView(buffer),expected=h.getUint32(4,!0);if(h.getUint32(0)!==1498110513||expected<36||expected>145e4)throw Error("Compressed moss bough header");let raw=new Uint8Array(expected),reader=new Blob([new Uint8Array(buffer,8)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader(),offset=0;try{for(;;){let result=await reader.read();if(result.done)break;if(offset+result.value.length>expected)throw await reader.cancel(),Error("Compressed moss bough overflow");raw.set(result.value,offset),offset+=result.value.length}}finally{reader.releaseLock()}if(offset!==expected)throw Error("Compressed moss bough truncated");return decodeMossBoughs(raw.buffer)}async function loadMossBoughs(){try{if(typeof DecompressionStream!="function")return null;let r=await fetch(new URL("./flora/moss-boughs.ykz?v=1",import.meta.url));return r.ok?await unpackMossBoughs(await r.arrayBuffer()):null}catch{return null}}var STRIDE9=10,layout4=[[10.9,2.04,0,-.51,.92],[15.9,2.61,1,1.16,.93],[28.1,2.98,0,-.76,1.12],[40.6,3.5,1,-.95,.94],[45.5,3.7,0,.76,.86],[31.8,-10.73,1,.39,1.22],[35.5,-10.91,0,2.61,1.43],[37.8,-12.08,1,.74,1.36],[42.7,-12.19,0,2.12,1.39],[45.8,-14.09,1,1.75,1.31],[47.3,-12.82,0,1.31,1.47],[50.2,-14.01,1,1.71,1.38],[54.2,3.01,0,-1.08,.97],[59.5,8.83,1,.55,1.02],[59,-14.6,0,1.31,1.39],[61.1,-13.27,1,1.32,1.25],[63.6,-11.89,0,1.21,1.23],[66.4,10.3,0,.56,1.29],[70.6,-13.64,1,.86,1.31],[74.7,13.3,1,1.35,1.47],[79.4,-10.44,0,.67,1.19],[84.3,-9.3,1,1.22,1.29],[86.3,14.8,0,2.02,1.15],[91.55,-4.45,1,2.22,1.01],[103.2,-3.96,0,1.18,.99],[117.7,-3.65,1,2.2,.95],[143.8,3.34,0,.92,1.04],[159.8,-3.73,0,.56,.93],[192.1,3.07,1,1.7,1.09],[232.5,-3.08,0,2.67,.86],[242.8,3.26,1,1.52,1.08],[269.8,-3.58,1,.65,1.06],[279.2,2.74,0,-1.1,1.01],[286.9,-3.13,1,.28,.94],[296.65,4.6,0,2.56,1.01],[310.3,-3.48,0,-1.23,.92],[353.12,-3.67,1,1.35,.92],[388.7,3.46,0,-.84,.87],[433.8,-2.94,1,2.04,.86],[461.2,3.12,0,1.51,.88],[484.8,-2.92,0,1.79,.82],[504.2,3.45,1,-2.1,.78],[525.7,-3.27,1,1.58,.74]],evergreenSites=Object.freeze(layout4.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s}))),evergreenNear=z=>z>6&&z<538&&evergreenSites.some(p=>Math.abs(p.z-z)<20);function decodeEvergreen(bytes){let v=new DataView(bytes);if(v.byteLength<36||v.byteLength>28e4||v.getUint32(0)!==1498104369||v.getUint16(4,!0)!==2||v.getUint16(6,!0)!==18)throw Error("Evergreen header");let data=[],p=8;for(let j=0;j<2;j++){if(p+8>v.byteLength)throw Error("Evergreen mesh header");let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>7200||m<3||m>26e3||m%3||p+n*18+m*2>v.byteLength)throw Error("Evergreen size");let vertices=new Float32Array(n*STRIDE9),indices=new Uint32Array(m);for(let k=0;k<n;k++,p+=18){let xyz=[0,2,4].map(i=>v.getInt16(p+i,!0)/1e3),normal=[6,8,10].map(i=>v.getInt16(p+i,!0)),mag=Math.hypot(...normal),kind=v.getUint8(p+12);if(xyz.some(x=>Math.abs(x)>2.9)||mag<1e4||![54,58,42,51].includes(kind))throw Error("Evergreen vertex");vertices.set([...xyz,...normal.map(x=>x/mag),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],k*STRIDE9)}for(let k=0;k<m;k++,p+=2){let i=v.getUint16(p,!0);if(i>=n)throw Error("Evergreen index");indices[k]=i}data.push({vertices,indices})}if(p!==v.byteLength)throw Error("Evergreen extra bytes");return data}function placeEvergreen(pack,site,groundY2){let{vertices,indices}=pack[site.kind],placed=new Float32Array(vertices),c=Math.cos(site.a),s=Math.sin(site.a),center=path(site.z)+site.d,root=groundY2(center,site.z);for(let i=0;i<vertices.length;i+=STRIDE9){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),xx=center+(x*c-z*s)*site.s,zz=site.z+(x*s+z*c)*site.s,w=1-.72*Math.min(1,Math.max(0,y)),yy=root+(groundY2(xx,zz)-root)*w+y*site.s-.032;placed.set([xx,yy,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:placed,indices}}async function loadEvergreen(){try{let r=await fetch(new URL("./flora/evergreen-shrubs.ykb?v=1",import.meta.url));return r.ok?decodeEvergreen(await r.arrayBuffer()):null}catch{return null}}var STRIDE10=10,motifs=[[24.8,3.27,0,.92,.91],[32.6,3.94,1,.64,1],[46.2,3.78,2,-.33,.96],[99.5,-3.69,1,-.83,1.02],[126.9,-3.47,0,-.13,.9],[141.1,3.22,2,-.42,.86],[264.2,-3.25,1,1.9,.98],[280.1,2.75,0,.43,1.15],[286.6,-3.21,1,.72,1.12],[295.8,3.18,1,-.47,1.05],[326.9,3.8,0,1.59,.98],[463.1,-3.89,2,2.29,.9],[501.3,3.89,1,-.44,.88]],rockSites=Object.freeze(motifs.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s}))),rockNear=z=>z>8&&z<534&&rockSites.some(d=>Math.abs(d.z-z)<27);function decodeSculptedRocks(array){let v=new DataView(array);if(v.byteLength<40||v.byteLength>295e3||v.getUint32(0)!==1498108465||v.getUint16(4,!0)!==3||v.getUint16(6,!0)!==18)throw Error("Sculpted rock header");let parts=[],p=8;for(let k=0;k<3;k++){let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>1e4||m<3||m>20600||m%3||p+18*n+2*m>v.byteLength)throw Error("Sculpted rock counts");let vertices=new Float32Array(n*STRIDE10),indices=new Uint32Array(m);for(let i=0;i<n;i++){let a=i*STRIDE10;for(let j=0;j<3;j++){let x2=v.getInt16(p+j*2,!0)/1e3;if(Math.abs(x2)>3.3)throw Error("Sculpted rock bounds");vertices[a+j]=x2}let x=v.getInt16(p+6,!0),y=v.getInt16(p+8,!0),z=v.getInt16(p+10,!0),d=Math.hypot(x,y,z);if(d<1e4)throw Error("Sculpted rock normals");let material=v.getUint8(p+12);if(material!==41&&material!==43&&material!==74)throw Error("Sculpted rock materials");vertices.set([x/d,y/d,z/d,material,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],a+3),p+=18}for(let i=0;i<m;i++,p+=2){let a=v.getUint16(p,!0);if(a>=n)throw Error("Sculpted rock indices");indices[i]=a}parts.push({vertices,indices})}if(p!==v.byteLength)throw Error("Sculpted rock trailing bytes");return parts}function placeSculptedRock(geometry,site,groundY2){let{vertices,indices}=geometry[site.kind],bed=new Float32Array(vertices),c=Math.cos(site.a),s=Math.sin(site.a),rootX=path(site.z)+site.d,rootY=groundY2(rootX,site.z);for(let i=0;i<vertices.length;i+=STRIDE10){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),a=rootX+(c*x-s*z)*site.s,b=site.z+(s*x+c*z)*site.s,w=1-.28*Math.min(1,Math.max(0,y)),h=groundY2(a,b);bed.set([a,rootY+(h-rootY)*w+y*site.s-.07,b,c*nx-s*nz,ny,s*nx+c*nz],i)}return{vertices:bed,indices}}async function loadSculptedRocks(){try{let r=await fetch(new URL("./flora/grounded-rocks.ykr?v=3",import.meta.url));return r.ok?decodeSculptedRocks(await r.arrayBuffer()):null}catch{return null}}function alphaMipmaps(rgba,size,grid=1){if(size<2||(size&size-1)!==0||rgba.length!==size*size*4||![1,2].includes(grid))throw Error("Bad alpha atlas");let threshold=96,baseCounts=new Float32Array(grid*grid),initial=size/grid,raw=new Uint8Array(size*size);for(let y=0;y<size;y++)for(let x=0;x<size;x++){let i=y*size+x,v=rgba[i*4+3];raw[i]=v,v>=threshold&&baseCounts[Math.floor(y/initial)*grid+Math.floor(x/initial)]++}for(let i=0;i<baseCounts.length;i++)baseCounts[i]/=initial*initial;let levels=[{size,data:rgba}],prev=size;for(;prev>1;){let n=prev>>1,smaller=new Uint8Array(n*n),corrected=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let k=2*y*prev+2*x;smaller[y*n+x]=raw[k]+raw[k+1]+raw[k+prev]+raw[k+prev+1]+2>>2}let g=Math.min(n,grid),side2=n/g;for(let j=0;j<g;j++)for(let i=0;i<g;i++){let span=new Uint32Array(256),from=j*side2*n+i*side2,reference=g===grid?baseCounts[j*grid+i]:baseCounts.reduce((a,b)=>a+b,0)/baseCounts.length;for(let y=0;y<side2;y++)for(let x=0;x<side2;x++)span[smaller[from+y*n+x]]++;let count=0,cut=threshold,target=.905*reference*side2*side2;if(target>.03){for(let k=255;k>0;k--)if(count+=span[k],count>=target){cut=k;break}}let boost=Math.min(1.97,Math.max(.88,1+1.045*(threshold/Math.max(23,cut)-1)));for(let y=0;y<side2;y++)for(let x=0;x<side2;x++){let k=from+y*n+x,f3=255*Math.min(1,smaller[k]/255*boost);corrected[k*4]=corrected[k*4+1]=corrected[k*4+2]=255,corrected[k*4+3]=Math.min(255,Math.round(f3))}}levels.push({size:n,data:corrected}),raw=smaller,prev=n}return levels}var mossBakeNear=z=>z>=20&&z<536;var SOURCES=Object.freeze([[-3.186,1.101,38.418],[-3.742,1.64,39.114],[-4.756,2.574,39.787],[-7.242,5.121,42.37],[-8.601,6.444,43.95]].map(Object.freeze)),nearCascadeSpray=z=>z>20&&z<69;function cascadeSpray(high){let rng=random(994861),vertices=[],indices=[],count=high?46:24;for(let k=0;k<SOURCES.length;k++){let[x,y,z]=SOURCES[k];for(let i=0;i<count;i++){let dir2=(rng()-.5)*.61,along2=.24+.5*rng(),p=[x+(rng()-.5)*.38,y+.023+rng()*.058,z+(rng()-.5)*.29],velocity=[.74*along2+dir2,.61+rng()*(k<3?1.01:.71),-.67*along2+dir2*.64],size=.0087+rng()**1.8*.0183,phase2=rng(),base=vertices.length/10;for(let[u2,v]of[[-1,-1],[1,-1],[1,1],[-1,1]])vertices.push(...p,...velocity,size,phase2,u2,v);indices.push(base,base+1,base+2,base,base+2,base+3)}}return{vertices:new Float32Array(vertices),indices:new Uint32Array(indices)}}var sprayVertex=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 source;
+layout(location=1) in vec3 startVelocity;
+layout(location=2) in vec4 properties;
+uniform vec3 eye,rightDir,upDir,forward;
+uniform vec2 lens;
+uniform float time;
+out vec2 local;
+out float alpha;
+void main(){
+  float t=fract(.96*time+properties.y);
+  float span=.37+.23*properties.y,u=t*span;
+  vec3 p=source+startVelocity*u+vec3(.0,-3.36*u*u,.0);
+  local=properties.zw;
+  vec3 delta=p-eye;
+  float range=length(delta),z=dot(delta,forward);
+  float lifespan=smoothstep(.02,.13,t)*(1.-smoothstep(.59,.91,t));
+  float farFade=1.-smoothstep(9.0,17.5,range);
+  alpha=lifespan*farFade*(.22+.26*properties.y);
+  float size=properties.x*(1.07+.32*t);
+  float vert=1.0+.60*abs(startVelocity.y-6.72*u);
+  p+=rightDir*local.x*size+upDir*local.y*size*vert;
+  delta=p-eye;z=dot(delta,forward);
+  gl_Position=vec4(dot(delta,rightDir)*lens.x,dot(delta,upDir)*lens.y,z*1.000042-.11999,z);
+}`,sprayFragment=`#version 300 es
+precision highp float;
+in vec2 local;
+in float alpha;
+out vec4 pixel;
+void main(){
+  float r=dot(local,local);
+  float a=(1.-smoothstep(.24,1.,r))*alpha;
+  if(a<.011)discard;
+  vec3 ice=mix(vec3(.537,.656,.655),vec3(.81,.876,.84),1.-r);
+  pixel=vec4(ice,a);
+}`;var scanAttribution="Contains modified Copernicus Sentinel data 2023",LAND_RADIUS=704,LAND_SIZE=1024,valleyLandNear=z=>z>=473;var valleyLandGLSL=`
+vec2 valleyLandUV(vec2 p){
+  return .5+(p-vec2(0.,${552}.0))/${LAND_RADIUS*2}.0;
+}
+`;var DUFF_SPAN=DETAIL_SPAN,{abs:abs8,cos:cos12,sin:sin12,hypot:hypot9,PI:PI5}=Math,leave=()=>({vertices:new Float32Array,indices:new Uint32Array}),valid=(x,z,c)=>{let d=x-path(z);return abs8(d)>limit(z)+.22&&abs8(d)<4.62&&!wetBank(d,z,.1)&&!(z>211&&z<232&&d>0)&&!(z>401&&z<424&&abs8(d)<2.7)&&abs8(z-c)<DUFF_SPAN*.5+.14};function unit4(a,b,c){let h=hypot9(a,b,c)||1;return[a/h,b/h,c/h]}function duffTile(tile,lite){let center=DUFF_SPAN*(tile+.5);if(center<95||center>532)return leave();let R=random(173155^tile*1779033703),scene=band(243,269,326,399,center),vertices=[],indices=[];clusters:for(let cluster=0;cluster<(lite?23:36);cluster++){let side2=R()<.5?-1:1,rank=.2+R()**1.65*2.82,z=center+(R()-.5)*8.7,shoulder=side2*(limit(z)+.8+rank),x=path(z)+shoulder,yaw=R()*6.2831853,wide=R()>.68,loose=.37+.56*R(),fallen=3+Math.floor(R()*(lite?6:10));for(let j=0;j<fallen;j++){if(indices.length+48>(lite?2200:4200)*3)break clusters;let t=(j+.5)/fallen,phi=R()*6.2831853,spread=Math.sqrt(R())*loose,xx=x+cos12(phi)*spread+cos12(yaw)*(t-.5)*.8,zz=z+sin12(phi)*spread+sin12(yaw)*(t-.5)*.81,axis=yaw+(R()-.5)*4.2,sn=sin12(axis),cs=cos12(axis),len=(.068+.18*R()**1.45)*(wide?1.28:1),breadth=len*(.16+.21*R()),curve2=(.006+R()*.058)*(1.12-.47*scene),leafType=R()>.66?57:56,lit=.55+R()*.44;if(!valid(xx,zz,center))continue;let base=groundY(xx,zz),pts=[];for(let i=0;i<5;i++){let s=i/4,taper=.084+.916*sin12(PI5*s)**1.12;for(let k of[-1,0,1]){let offset=breadth*k*taper,X=xx+(s-.5)*len*cs-offset*sn,Z=zz+(s-.5)*len*sn+offset*cs;if(!valid(X,Z,center)){pts.length=0;break}let bed=groundY(X,Z);if(abs8(bed-base)>len*.54){pts.length=0;break}let Y=bed+.007+curve2*(.21+.79*s*s)*(.96+.21*abs8(k))+.007*taper*(k===0?1:0);pts.push([X,Y,Z])}if(pts.length!==3*(i+1))break}if(pts.length!==15)continue;let start=vertices.length/STRIDE4;for(let row=0;row<5;row++)for(let k=0;k<3;k++){let p=pts[row*3+k],last2=pts[Math.max(0,row-1)*3+k],next=pts[Math.min(4,row+1)*3+k],a=pts[row*3+Math.max(0,k-1)],dx=pts[row*3+Math.min(2,k+1)].map((v,i)=>v-a[i]),dy=next.map((v,i)=>v-last2[i]),normal=unit4(dx[1]*dy[2]-dx[2]*dy[1],dx[2]*dy[0]-dx[0]*dy[2],dx[0]*dy[1]-dx[1]*dy[0]);if(vertices.push(...p,...normal,leafType,lit,k*.5,row/4),row&&k){let q=start+row*3+k;indices.push(q-4,q-3,q,q-4,q,q-1)}}}}return{vertices:new Float32Array(vertices),indices:new Uint32Array(indices)}}function addDuff(old,tile,lite){let fresh=duffTile(tile,lite);if(!fresh.indices.length)return old;let vertices=new Float32Array(old.vertices.length+fresh.vertices.length);vertices.set(old.vertices),vertices.set(fresh.vertices,old.vertices.length);let indices=new Uint32Array(old.indices.length+fresh.indices.length);indices.set(old.indices);let n=old.vertices.length/STRIDE4,m=old.indices.length;for(let i=0;i<fresh.indices.length;i++)indices[m+i]=n+fresh.indices[i];return{vertices,indices}}var STRIDE11=10,layout5=[[108.6,-4.96,0,-.62,.89],[244.8,5.9,1,1.3,.88],[278.7,-5.86,0,.64,1],[287.5,6.46,1,-1.56,1.02],[321.8,-5.45,1,1.76,.9],[365.8,6.88,0,-1.44,1.11],[468.6,5.91,1,.58,.94],[517.4,-5.53,0,1.67,.87]],livingSites=Object.freeze(layout5.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s}))),livingNear=z=>livingSites.some(site=>Math.abs(z-site.z)<23);function decodeLivingWood(bytes){let v=new DataView(bytes);if(v.byteLength<36||v.byteLength>395e3||v.getUint32(0)!==1498105652||v.getUint16(4,!0)!==2||v.getUint16(6,!0)!==18)throw Error("Living woodland header");let data=[],p=8;for(let j=0;j<2;j++){if(p+8>v.byteLength)throw Error("Living woodland mesh header");let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>7600||m<3||m>22497||m%3||p+n*18+m*2>v.byteLength)throw Error("Living woodland size");let vertices=new Float32Array(n*STRIDE11),indices=new Uint32Array(m);for(let k=0;k<n;k++,p+=18){let xyz=[0,2,4].map(i=>v.getInt16(p+i,!0)/1e3),normal=[6,8,10].map(i=>v.getInt16(p+i,!0)),mag=Math.hypot(...normal),kind=v.getUint8(p+12);if(Math.abs(xyz[0])>6.8||Math.abs(xyz[2])>6.8||xyz[1]<-.83||xyz[1]>16.4||mag<1e4||![54,42,43].includes(kind))throw Error("Living woodland vertex");vertices.set([...xyz,...normal.map(x=>x/mag),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],k*STRIDE11)}for(let k=0;k<m;k++,p+=2){let i=v.getUint16(p,!0);if(i>=n)throw Error("Living woodland index");indices[k]=i}data.push({vertices,indices})}if(p!==v.byteLength)throw Error("Living woodland extra bytes");return data}function placeLivingWood(pack,site,groundY2){let{vertices,indices}=pack[site.kind],placed=new Float32Array(vertices),c=Math.cos(site.a),s=Math.sin(site.a),center=path(site.z)+site.d,root=groundY2(center,site.z);for(let i=0;i<vertices.length;i+=STRIDE11){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),xx=center+(x*c-z*s)*site.s,zz=site.z+(x*s+z*c)*site.s,w=1-.85*Math.min(1,Math.max(0,y)*.48),yy=root+(groundY2(xx,zz)-root)*w+y*site.s-.032;placed.set([xx,yy,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:placed,indices}}async function loadLivingWood(){try{let r=await fetch(new URL("./flora/living-wood.ykg?v=3",import.meta.url));return r.ok?decodeLivingWood(await r.arrayBuffer()):null}catch{return null}}var STRIDE12=10,layout6=[[24.9,4.62,1,.47,.83],[38.6,5.03,0,4.45,1.18],[47.4,6.35,2,-.81,1.01],[95.1,-4.91,1,2.63,1.07],[106.3,-6.24,0,.48,1.04],[115.8,-6.7,2,1.3,1.05],[176.9,-6.1,1,1.6,1.01],[186.4,5.71,2,-2.4,.96],[258.7,-5.93,0,-.3,.98],[264.6,6.96,2,4.8,1.06],[272.5,-5.34,1,.24,1.03],[277.7,7.38,2,1.3,1.1],[285.68,5.78,0,2.3,1.16],[288.8,-5.39,1,.9,1.05],[292.4,5.2,2,1.2,.97],[298.9,5.58,0,.6,1],[305.2,-6.44,1,2.3,1.06],[310.1,5.42,2,3.31,.93],[321,5.18,1,1.9,.91],[343.4,-5.18,0,.32,1.08],[359.5,5.38,2,1.83,1.05],[458.5,5.22,1,.94,.97],[486.1,-5.74,0,-.6,1.01],[511.2,5.18,1,1.17,1.02],[525.1,-5.02,2,1.6,.94]],sites3=Object.freeze(layout6.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s}))),midstoryNear=z=>sites3.some(site=>Math.abs(z-site.z)<23);function decodeMidstory2(bytes){let v=new DataView(bytes);if(v.byteLength<36||v.byteLength>22e4||v.getUint32(0)!==1498107186||v.getUint16(4,!0)!==3||v.getUint16(6,!0)!==18)throw Error("Midstory header");let data=[],p=8;for(let j=0;j<3;j++){if(p+8>v.byteLength)throw Error("Midstory mesh header");let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>5400||m<3||m>14997||m%3||p+n*18+m*2>v.byteLength)throw Error("Midstory size");let vertices=new Float32Array(n*STRIDE12),indices=new Uint32Array(m);for(let k=0;k<n;k++,p+=18){let xyz=[0,2,4].map(i=>v.getInt16(p+i,!0)/1e3),normal=[6,8,10].map(i=>v.getInt16(p+i,!0)),mag=Math.hypot(...normal),kind=v.getUint8(p+12);if(xyz.some(x=>Math.abs(x)>5.8)||mag<1e4||![54,42,51].includes(kind))throw Error("Midstory vertex");vertices.set([...xyz,...normal.map(x=>x/mag),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],k*STRIDE12)}for(let k=0;k<m;k++,p+=2){let i=v.getUint16(p,!0);if(i>=n)throw Error("Midstory index");indices[k]=i}data.push({vertices,indices})}if(p!==v.byteLength)throw Error("Midstory extra bytes");return data}function placeMidstory(pack,site,groundY2){let{vertices,indices}=pack[site.kind],placed=new Float32Array(vertices),c=Math.cos(site.a),s=Math.sin(site.a),center=path(site.z)+site.d,root=groundY2(center,site.z);for(let i=0;i<vertices.length;i+=STRIDE12){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),xx=center+(x*c-z*s)*site.s,zz=site.z+(x*s+z*c)*site.s,w=1-.85*Math.min(1,Math.max(0,y)*.65),yy=root+(groundY2(xx,zz)-root)*w+y*site.s-.032;placed.set([xx,yy,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:placed,indices}}async function loadMidstory(){try{let r=await fetch(new URL("./flora/midstory.ykm?v=1",import.meta.url));return r.ok?decodeMidstory2(await r.arrayBuffer()):null}catch{return null}}var STRIDE13=10,layout7=[[16.9,2.82,1,.79,.95],[18.1,3.65,0,1.89,1.01],[23.2,2.49,2,1.3,1.02],[25.4,3.6,1,2.21,1.07],[31.4,2.3,0,-.52,1.01],[34.7,4.15,2,2.51,1.25],[39.2,2.57,1,-.72,1.23],[46.1,3.13,0,2.4,1],[54.2,5.52,1,.95,.95],[89.5,-2.39,2,-1.2,1.13],[92.1,-3.06,1,.54,.91],[97.8,-2.56,0,.58,.99],[101.7,-3.76,1,-.73,1.16],[107.3,-2.99,2,2.41,1.23],[124.1,-3.02,2,1.2,.97],[126.8,3.88,0,-.3,.91],[132.3,4.96,1,2.2,1.19],[136.8,-3.47,1,2.2,1.12],[142.9,3.28,2,.3,1.22],[145.2,-3.02,0,.8,1.04],[271.3,4.64,2,1.1,1.08],[275.9,-3.16,0,2.3,1.05],[282.5,2.15,1,-1.2,1.24],[282.9,3.04,2,2.6,1.22],[284.3,1.98,0,.34,1.06],[285.3,-2.37,1,1.18,1.26],[286.2,-1.84,2,.71,.98],[285.4,3.84,1,.86,1.48],[287.3,-2.76,2,-.2,1.16],[290.1,2.22,0,.43,1.12],[289.8,1.89,2,1.54,1.14],[291.7,5.02,1,2.72,1.34],[294.1,-3.25,2,2.08,.94],[298,3.95,1,1.26,1.1],[302.3,-3.8,0,2.3,1.2],[307.4,3.06,2,.8,.91],[476.1,-2.76,2,1.9,.95],[485.7,2.97,0,-1.8,1.09],[514.3,-2.91,1,2.01,1.04]],understorySites=Object.freeze(layout7.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s}))),understoryNear=z=>z>=4&&understorySites.some(site=>Math.abs(z-site.z)<23);function unpackUnderstory(bytes){let v=new DataView(bytes);if(v.byteLength<36||v.byteLength>19e4||v.getUint32(0)!==1498109233||v.getUint16(4,!0)!==3||v.getUint16(6,!0)!==18)throw Error("Understory header");let data=[],p=8;for(let j=0;j<3;j++){if(p+8>v.byteLength)throw Error("Understory mesh header");let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>5400||m<3||m>10197||m%3||p+n*18+m*2>v.byteLength)throw Error("Understory size");let vertices=new Float32Array(n*STRIDE13),indices=new Uint32Array(m);for(let k=0;k<n;k++,p+=18){let xyz=[0,2,4].map(i=>v.getInt16(p+i,!0)/1e3),normal=[6,8,10].map(i=>v.getInt16(p+i,!0)),mag=Math.hypot(...normal),kind=v.getUint8(p+12);if(xyz.some(x=>Math.abs(x)>2.2)||mag<1e4||![54,49,51].includes(kind))throw Error("Understory vertex");vertices.set([...xyz,...normal.map(x=>x/mag),kind,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],k*STRIDE13)}for(let k=0;k<m;k++,p+=2){let i=v.getUint16(p,!0);if(i>=n)throw Error("Understory index");indices[k]=i}data.push({vertices,indices})}if(p!==v.byteLength)throw Error("Understory extra bytes");return data}function placeUnderstory(pack,site,groundY2){let{vertices,indices}=pack[site.kind],placed=new Float32Array(vertices),c=Math.cos(site.a),s=Math.sin(site.a),center=path(site.z)+site.d,root=groundY2(center,site.z);for(let i=0;i<vertices.length;i+=STRIDE13){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),xx=center+(x*c-z*s)*site.s,zz=site.z+(x*s+z*c)*site.s,w=.7-.34*Math.min(1,Math.max(0,y)),yy=root+(groundY2(xx,zz)-root)*w+y*site.s-.032;placed.set([xx,yy,zz,nx*c-nz*s,ny,nx*s+nz*c],i)}return{vertices:placed,indices}}async function loadUnderstory(){try{let r=await fetch(new URL("./flora/understory.yku?v=3",import.meta.url));return r.ok?unpackUnderstory(await r.arrayBuffer()):null}catch{return null}}var STRIDE14=10,motifs2=[[104.5,-3.08,2,-.49,.96],[183.5,-2.74,0,-.46,.91],[276.3,-2.78,2,-.26,.91],[284.1,2.86,0,.15,1.09],[297.15,-2.94,1,.88,1.02],[309.6,-2.6,1,.68,.94],[352.8,3.1,1,-.53,1.07],[431.6,-2.92,0,.73,.95],[515.9,-2.9,1,-.81,.83]],deadwoodSites=Object.freeze(motifs2.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s}))),deadwoodNear=z=>deadwoodSites.some(d=>Math.abs(d.z-z)<27);function decodeDeadwood(array){let v=new DataView(array);if(v.byteLength<40||v.byteLength>23e4||v.getUint32(0)!==1498104881||v.getUint16(4,!0)!==3||v.getUint16(6,!0)!==18)throw Error("Deadwood header");let parts=[],p=8;for(let k=0;k<3;k++){let n=v.getUint32(p,!0),m=v.getUint32(p+4,!0);if(p+=8,!n||n>1e4||m<3||m>15e3||m%3||p+18*n+2*m>v.byteLength)throw Error("Deadwood counts");let vertices=new Float32Array(n*STRIDE14),indices=new Uint32Array(m);for(let i=0;i<n;i++){let a=i*STRIDE14;for(let j=0;j<3;j++){let x2=v.getInt16(p+j*2,!0)/1e3;if(Math.abs(x2)>3.3)throw Error("Deadwood bounds");vertices[a+j]=x2}let x=v.getInt16(p+6,!0),y=v.getInt16(p+8,!0),z=v.getInt16(p+10,!0),d=Math.hypot(x,y,z);if(d<1e4)throw Error("Deadwood normals");let material=v.getUint8(p+12);if(material!==53&&material!==41&&material!==42&&material!==43&&material!==55&&material!==54)throw Error("Deadwood materials");vertices.set([x/d,y/d,z/d,material,v.getUint8(p+13)/255,v.getUint16(p+14,!0)/65535,v.getUint16(p+16,!0)/65535],a+3),p+=18}for(let i=0;i<m;i++,p+=2){let a=v.getUint16(p,!0);if(a>=n)throw Error("Deadwood indices");indices[i]=a}parts.push({vertices,indices})}if(p!==v.byteLength)throw Error("Deadwood trailing bytes");return parts}function bedDeadwood(geometry,site,groundY2){let{vertices,indices}=geometry[site.kind],bed=new Float32Array(vertices),c=Math.cos(site.a),s=Math.sin(site.a),rootX=path(site.z)+site.d,rootY=groundY2(rootX,site.z);for(let i=0;i<vertices.length;i+=STRIDE14){let[x,y,z,nx,ny,nz]=vertices.subarray(i,i+6),a=rootX+(c*x-s*z)*site.s,b=site.z+(s*x+c*z)*site.s,w=site.kind===0?.94-.3*Math.min(1,Math.max(0,y)):1,h=groundY2(a,b);bed.set([a,rootY+(h-rootY)*w+y*site.s-(site.kind===1?.132:.06),b,c*nx-s*nz,ny,s*nx+c*nz],i)}return{vertices:bed,indices}}async function loadDeadwood(){try{let r=await fetch(new URL("./hero/deadwood.ykd?v=5",import.meta.url));return r.ok?decodeDeadwood(await r.arrayBuffer()):null}catch{return null}}var forestVolumeGLSL=`
+vec3 forestVolume(vec3 ray,float z,float jitter,float low,bool refined){
+  if(openness>.997)return vec3(0.);
+  float reach=refined?22.7:17.;
+  float d=min(z/max(.291,dot(ray,forward)),reach);
+  float scatter=0.,weight=0.;
+  int probes=refined?(low>.5?12:23):(low>.5?4:7);
+  float core=smoothstep(246.,273.,eye.z)*(1.-smoothstep(312.,343.,eye.z));
+  for(int k=0;k<23;k++){
+    if(k>=probes)break;
+    float along=(float(k)+.35+jitter*.30)/float(probes);
+    vec3 p=eye+ray*d*along;
+    float density=.49+.46*smoothstep(-1.2,2.8,4.5-abs(p.y-eye.y+.8));
+    float channel=refined?lightPools(p.xz):0.;
+    density*=1.+(core*.81+.18)*channel;
+    vec3 at=lightSpace(p)*.5+.5;
+    float cover=1.-smoothstep(.419,.496,max(abs(at.x-.5),abs(at.y-.5)));
+    float sunlit=texture(shade,at-vec3(0.,0.,.00017))*cover;
+    float fade=(.85+.15*along)*density;
+    scatter+=sunlit*fade;
+    weight+=fade;
+  }
+  float facing=max(.0,dot(ray,sun));
+  float field=(1.-exp(-d*(refined?.056:.071)));
+  float vol=field*(.056+.45*pow(facing,4.7))*(1.-.15*core);
+  vec3 shaft=mix(vec3(.995,.861,.625),vec3(.992,.928,.758),core);
+  float opening=lightPools((eye+ray*min(11.,d*.69)).xz);
+  vec3 c=shaft*(scatter/max(.1,weight))*vol*(1.-openness)*(1.+forestMood*.22+opening*.75);
+  float veil=opening*(1.-exp(-d*.058))*(1.-openness)*smoothstep(-.20,.32,ray.y);
+  c+=vec3(.010,.024,.026)*veil;
+  float local=1.-exp(-integratedShafts(ray,d,low)*(.137+.189*core));
+  vec3 airborne=mix(vec3(.497,.576,.471),vec3(.824,.749,.542),.37+.63*pow(facing,2.34));
+  c+=airborne*local*(1.-openness)*(.54+core*.49);
+  c+=garden*vec3(.007,.012,.009)*smoothstep(5.,32.,z);
+  float humid=riverAir*smoothstep(8.,32.,z)*(1.-smoothstep(.025,.235,ray.y));
+  c+=vec3(.019,.029,.023)*humid;
+  return c;
+}
+float volumeDepth(float z){ return log2(1.+min(z,128.))/7.012; }
+`,volumeUpsampleGLSL=`
+uniform sampler2D volumeMap;
+uniform vec2 volumeSize;
+uniform float volumeAvailable;
+vec3 sampleVolume(vec2 uv,float z){
+  vec2 relative=uv*volumeSize-.5, cell=floor(relative),bary=fract(relative);
+  float guide=volumeDepth(z),total=.0;
+  vec3 c=vec3(0.);
+  for(int j=0;j<4;j++){
+    vec2 d=vec2(float(j&1),float(j>>1));
+    vec2 s=(clamp(cell+d,vec2(0.),volumeSize-1.)+.5)/volumeSize;
+    vec4 data=texture(volumeMap,s);
+    vec2 area=mix(1.-bary,bary,d);
+    float weight=area.x*area.y/(.0025+pow(1.7*abs(data.a-guide),2.));
+    total+=weight;c+=data.rgb*weight;
+  }
+  return c/max(total,.001);
+}
+`;var mistPockets=Object.freeze([[-3.86,1.4,37.87,1.26,.36,1.38,.137,0],[-3.1,1.29,35.6,1.36,.29,1.74,.104,0],[-5.77,3.8,41.02,.65,.34,.84,.124,0],[-2.32,-1.25,64.61,1.92,.39,6.08,.027,1],[1.13,-2.91,76.4,3.31,.51,7.31,.025,1],[4.07,6.89,135.85,3.89,.28,1.28,.047,2],[10.12,6.56,137.75,4.15,.38,1.26,.031,2]].map(Object.freeze));var literal=n=>Number(n).toFixed(4),lines=mistPockets.map(([x,y,z,rx,ry,rz,w,group])=>`  if(zone==${group}) mist+=${literal(w)}*pocket(clearance,ray,
+      vec3(${[x,y,z].map(literal).join(",")}),vec3(${[rx,ry,rz].map(literal).join(",")}),${literal(z*.27)});`).join(`
+`),riverMistGLSL=`
+float pocket(float depth,vec3 ray,vec3 center,vec3 size,float phase){
+  vec3 drift=vec3(.21*sin(time*.39+phase),.029*sin(time*.52+phase),.18*cos(time*.28+phase));
+  vec3 off=(eye-center-drift)/size,along=ray/size;
+  float qa=dot(along,along),qb=dot(along,off),qc=dot(off,off);
+  float disc=qb*qb-qa*(qc-1.);
+  if(disc<=0.)return .0;
+  float root=sqrt(disc);
+  float a=max(0.,(-qb-root)/qa),b=min(depth,(-qb+root)/qa);
+  if(a>=b)return .0;
+  // Integral of 1-(ray point in the scaled ellipsoid)^2.
+  float area=(b-a)*(1.-qc-qb*(a+b)-qa*(a*a+a*b+b*b)/3.);
+  vec3 p=eye+ray*(a+b)*.5;
+  float banding=.5+.5*sin(3.72*p.x+2.26*p.z+.84*p.y+sin(p.y*4.9-.36*time));
+  return max(0.,area)*(.68+.32*banding);
+}
+float riverMoisture(vec3 ray,float clearance){
+  if(eye.z<20.||eye.z>151.||eye.z>104.&&eye.z<116.)return .0;
+  int zone=eye.z<52.?0:eye.z<115.?1:2;
+  float mist=.0;
+${lines}
+  return 1.-exp(-min(.38,mist));
+}
+`;var{sin:sin13,cos:cos13}=Math;var leafMotionGLSL=`
+vec2 groveWind(vec3 p,float t){
+  float across=dot(p.xz,vec2(.510,-.861));
+  float wave=.56*sin(.67*t-across*.13)+.28*sin(.31*t-across*.072+.76)
+             +.16*cos(1.21*t-across*.42+p.y*.073);
+  float cover=sin(.031*p.z+1.43);
+  float shelter=.69+.31*cover*cover;
+  float curl=.29*sin(t*.85+.40*p.x+p.z*.019);
+  return vec2(wave,curl)*shelter;
+}
+vec3 leafFlex(vec3 p,float tip,float t){
+  vec2 w=groveWind(p,t);
+  float bow=tip*tip,f=.006*sin(2.04*t+p.x*.81-p.z*.519);
+  return bow*vec3(.025*w.x+.008*w.y+f,
+    .005*w.x+.005*sin(1.64*t+p.x*.29+p.z*.41),
+    -.033*w.x+.006*w.y+.46*f);
+}
+`;var fieldGradeGLSL=`
+float fieldCurve(float y){
+  y=clamp(y,0.,1.);
+  // Cool shadows stay dark. Only the exposed wood and waxy leaves
+  // rise through the upper midrange, with the same white endpoint.
+  return .72*y+.56*smoothstep(.098,.37,y)*pow(1.-y,.92)+.28*y*smoothstep(.48,1.,y)
+    +.137*smoothstep(.28,.63,y)*(1.-smoothstep(.68,1.,y));
+}
+vec3 fieldGrade(vec3 c,float amount){
+  float y=dot(c,vec3(.2126,.7152,.0722));
+  float value=mix(y,fieldCurve(y),amount)/max(.003,y);
+  float foliage=clamp((c.g-c.r)/max(.09,y),0.,1.);
+  float cool=amount*smoothstep(.03,.34,foliage)*(1.-smoothstep(.22,.49,y));
+  // The field photos separate wet, saturated, dark moss from the
+  // neutral warm highlights seen through the brighter side of leaves.
+  vec3 c0=c*value*vec3(1.-.251*.83*cool,1.+.035*cool,1.+.43*.80*cool);
+  float verdant=amount*smoothstep(.052,.34,foliage);
+  float bright=verdant*smoothstep(.258,.601,y);
+  float deep=verdant*(1.-smoothstep(.141,.355,y))*smoothstep(.042,.101,y);
+  return c0*vec3(1.-.136*.97*deep+.15*1.12*bright,1.+.078*1.10*bright,
+                 1.+.12*.97*deep-.15*1.12*bright);
+}
+`;var ridgeWindows=Object.freeze([[-197,935,127,116,.89],[-323,1084,126,172,.68],[152,845,94,101,.56],[308,1168,164,141,.77]].map(Object.freeze));var ridgeLightGLSL=`
+float ridgeWindow(vec3 p,float distance){
+  float fade=smoothstep(95.,180.,distance)*(1.-smoothstep(965.,1415.,distance));
+  float window=0.;
+  ${ridgeWindows.map(([x,z,rx,rz,k])=>`
+    {vec2 s=(p.xz-vec2(${x}.0+time*.075,${z}.0))/vec2(${rx}.0,${rz}.0);
+     window=max(window,${k}*exp(-dot(s,s)));}
+  `).join("")}
+  return fade*window;
+}
+`;var silhouetteGLSL=`
+float gray(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+vec3 settleSilhouette(vec2 p,vec3 src,vec3 l,vec3 r,vec3 d,vec3 u,float z,float low,out float weight){
+  vec4 g=vec4(gray(l),gray(r),gray(d),gray(u));
+  float mid=gray(src);
+  float upper=max(mid,max(max(g.x,g.y),max(g.z,g.w)));
+  float lower=min(mid,min(min(g.x,g.y),min(g.z,g.w)));
+  float span=upper-lower;
+  weight=0.;
+  if(span<.078)return src;
+  vec2 dir=vec2(g.z-g.w,g.y-g.x);
+  float size=length(dir);
+  if(size<.010)return src;
+  dir/=size;
+  // Detect boundaries from depth on both sides of only the dominant
+  // edge. Never use a far depth to spread oozing shadows through trunks.
+  vec2 across=vec2(-dir.y,dir.x)*texel;
+  vec2 diagonal=dir*texel*(low>.5?.59:.89);
+  float dz=max(abs(cameraDepth(clamp(p+across,texel,1.-texel))-z),
+               abs(cameraDepth(clamp(p-across,texel,1.-texel))-z))/max(z,.33);
+  weight=smoothstep(.078,.268,span)*(.105+.413*smoothstep(.075,.52,dz));
+  vec3 A=texture(colorBuffer,clamp(p+diagonal,texel,1.-texel)).rgb;
+  vec3 B=texture(colorBuffer,clamp(p-diagonal,texel,1.-texel)).rgb;
+  return mix(src,(A+B)*.5,weight*(low>.5?.83:1.));
+}
+`;var openings=Object.freeze([[33.7,-2.55,3.8,6.7,.72],[69.1,2.45,3.3,7.1,.68],[101.2,-.8,3.8,7.3,.6],[134.4,.4,7,5.1,.77],[184.9,1.45,3.4,6.5,.62],[237.8,-.1,4,6.7,.52],[277.7,2.9,3.4,5,.61],[288.8,-2.8,4.9,5.5,.79],[306.9,2,4.2,6.7,.68],[350.1,-2.5,5.2,7.5,.61],[407.8,.55,5.1,7.5,.64],[474.1,-3,4.1,8.5,.61],[521.6,2.5,4.8,6.8,.7]].map(([z,d,rx,rz,k])=>Object.freeze([path(z)+d,z,rx,rz,k])));var gl=x=>Number(x.toFixed(4)).toFixed(4),sceneLight=`
+float lightPools(vec2 p){
+  float amount=0.;
+  ${openings.map(([x,z,rx,rz,k])=>`if(abs(p.y-${gl(z)})<${gl(rz*2.7)}){
+   vec2 g=(p-vec2(${gl(x)},${gl(z)}))*vec2(${gl(1/rx)},${gl(1/rz)});
+   amount=max(amount,${gl(k)}*exp(-dot(g,g)));
+  }`).join(`
+  `)}
+  return amount;
+}
+`;var summitAtmosphere=`
+vec2 vapourInterval(vec3 ray,float distance,vec3 centre,vec3 extent){
+  vec3 q=(eye-centre)/extent,v=ray/extent;
+  float a=dot(v,v),b=dot(v,q),c=dot(q,q)-1.;
+  float det=b*b-a*c;
+  if(det<=0.)return vec2(0.);
+  float d=sqrt(det);
+  return vec2(max(0.,(-b-d)/a),min(distance,(-b+d)/a));
+}
+float gorgeDrift(vec3 ray,float depth,vec3 centre,vec3 extent,float w){
+  vec2 hit=vapourInterval(ray,depth,centre,extent);
+  if(hit.y<=hit.x)return 0.;
+  vec3 p=eye+ray*mix(hit.x,hit.y,.59);
+  vec2 at=p.xz*vec2(.012,.008)+vec2(-time*.00062,w);
+  float fray=.81*n(at)+.19*n(at*1.76+vec2(.15,.37));
+  float bellow=1.-clamp(length((p-centre)/extent),0.,1.);
+  return (1.-exp(-(hit.y-hit.x)*.0075))*(.13+.87*smoothstep(.23,.82,fray))*smoothstep(.04,.64,bellow);
+}
+vec3 overGorge(vec3 color,vec3 ray,float dist){
+  if(dist<100.||ray.z<.23||ray.y>.055)return color;
+  float right=gorgeDrift(ray,dist,vec3(143.,33.,975.),vec3(123.,7.6,96.),.7);
+  float valley=gorgeDrift(ray,dist,vec3(-22.,10.,817.),vec3(94.,6.8,83.),.3);
+  float bend=gorgeDrift(ray,dist,vec3(-113.,18.,771.),vec3(172.,8.5,104.),.1);
+  float spur=gorgeDrift(ray,dist,vec3(103.,49.,862.),vec3(122.,8.,84.),.48);
+  float mist=1.-(1.-.43*right)*(1.-.66*valley)*(1.-.48*bend)*(1.-.45*spur);
+  return mix(color,vec3(.639,.742,.760),mist);
+}
+vec4 cloudShoulder(vec3 ray,float dist,vec3 centre,vec3 radius,float salt){
+  vec2 hit=vapourInterval(ray,dist,centre,radius);
+  if(hit.y<=hit.x)return vec4(0.);
+  float delta=(hit.y-hit.x)/4.;
+  vec3 mixed=vec3(0.);
+  float rest=1.;
+  for(int i=0;i<4;i++){
+    vec3 p=eye+ray*(hit.x+(float(i)+.50)*delta);
+    vec3 local=(p-centre)/radius;
+    vec2 at=p.xz*vec2(.0039,.0062)+vec2(time*.00043,salt+local.y*.143);
+    float broad=.62*n(at)+.38*n(at*2.97+vec2(.39,local.y*.184));
+    float fringe=n(at*5.72+vec2(.023+local.y*.11,.70));
+    float envelope=1.-dot(local,local);
+    float density=smoothstep(.036,.72,envelope*.91+.62*(broad-.54)+.17*(fringe-.48));
+    float shade=smoothstep(-.61,.46,local.y+.48*(broad-.49));
+    vec3 cool=vec3(.617,.708,.787),rim=vec3(.985,.973,.937);
+    vec3 illuminate=mix(cool,rim,.27+.69*shade);
+    float a=1.-exp(-delta*density*.014);
+    mixed+=rest*a*illuminate;
+    rest*=1.-a;
+  }
+  return vec4(mixed,1.-rest);
+}
+vec3 ridgeClouds(vec3 color,vec3 dir,float dist){
+  if(openness<.46||dir.z<.30||dir.y<.014||dir.y>.47||dist<325.)return color;
+  // Layer count and extents are independent from the view. Long thin
+  // cloud bands cross the real ridge silhouette instead of following it.
+  vec4 far=cloudShoulder(dir,dist,vec3(-356.+time*.15,187.,1418.),
+                         vec3(248.,23.,129.),.26);
+  vec4 near=cloudShoulder(dir,dist,vec3(168.+time*.13,157.,1160.),
+                          vec3(160.,19.,116.),.68);
+  float ready=smoothstep(.46,.96,openness)*smoothstep(.014,.037,dir.y);
+  color=mix(color,far.rgb+color*(1.-far.a),ready*.84);
+  return mix(color,near.rgb+color*(1.-near.a),ready*.80);
+}
+`;var rippleFieldGLSL=`
+float shoreWeight(float depth,float velocity,float shear,float bubbles){
+  return smoothstep(.006,.031,depth)*(1.-smoothstep(.069,.216,depth))*
+    smoothstep(.11,.48,velocity)*smoothstep(.07,.36,shear)*(.48+.52*smoothstep(.13,.61,bubbles));
+}
+// Pair samples along the bank-to-bank direction of the same world-space
+// current grid we use for advection. The velocity change in the eddy is
+// a soft source of surface curl, anchored to the actual obstruction.
+vec2 bankShear(vec2 worldPoint,vec2 along,float depth,int region){
+  vec2 side=vec2(-along.y,along.x);
+  float wide=.28+.37*smoothstep(.029,.50,depth);
+  vec4 a=currentAt(worldPoint-side*wide,region);
+  vec4 b=currentAt(worldPoint+side*wide,region);
+  float scale=smoothstep(.012,.053,min(a.b,b.b));
+  float difference=dot(b.rg-a.rg,along);
+  return vec2(difference*scale,abs(a.b-b.b));
+}
+`;var CAUSTIC_NEAR=7,CAUSTIC_FAR=18;var bedLightGLSL=`
+float bedLightWeight(float depth,float sun,float distance,float bubbles){
+  return smoothstep(.047,.23,depth)*(1.-smoothstep(.53,1.31,depth))*
+    smoothstep(.24,.85,sun)*(1.-smoothstep(${CAUSTIC_NEAR}.0,${CAUSTIC_FAR}.0,distance))*
+    (1.-.84*smoothstep(.24,.81,bubbles));
+}
+// Two families of convergent wave crests are projected on the actual
+// riverbed hit, not on the upper water. The same solved flow moves both.
+float bladeWeb(vec2 p,float t,float aperture){
+  const mat2 turn=mat2(.81,.588,-.588,.81);
+  vec2 q = (p+vec2(.046,-.035)*t)*4.72;
+  vec2 v=turn*q+vec2(n(q*.089+t*.014),n(q*.061+.23))*.63;
+  float u=sin(v.x*3.51+.83*sin(v.y*1.71+t*.37));
+  float w=sin(v.y*3.12+.75*sin(v.x*1.49-t*.29));
+  float cell=abs(.38*u+.48*w+.14*sin((v.x+v.y)*2.09));
+  float core=1.-smoothstep(aperture,aperture*2.17,cell);
+  float falloff=.45+.55*smoothstep(.24,.78,n(v*.079+.03*t));
+  return core*falloff;
+}
+`;var CURRENT_TILES=Object.freeze([{name:"creek",row:1,width:176,height:343,bounds:[-18,-14,18.6,124.5]},{name:"ford",row:346,width:208,height:144,bounds:[-27,122,21,148.6]},{name:"falls",row:492,width:152,height:148,bounds:[-15,31,4.7,51.7]}].map(t=>Object.freeze({...t,bounds:Object.freeze(t.bounds)})));async function decodeCurrent(input){if(!(input instanceof ArrayBuffer)||input.byteLength<21||input.byteLength>27e4)throw Error("YWF1 bounds");let header2=new DataView(input,0,12);if(header2.getUint32(0)!==1498891825||header2.getUint16(4,!0)!==208||header2.getUint16(6,!0)!==641||header2.getUint32(8,!0)!==533312)throw Error("YWF1 signature");let out=new Uint8Array(533312),reader=new Blob([new Uint8Array(input,12)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader(),size=0;try{for(;;){let{value,done}=await reader.read();if(done)break;if(size+value.byteLength>out.length)throw await reader.cancel(),Error("YWF1 oversized body");out.set(value,size),size+=value.byteLength}}finally{reader.releaseLock()}if(size!==out.length)throw Error("YWF1 truncated body");return out}async function loadCurrent(){if(typeof DecompressionStream!="function")return null;try{let response=await fetch(new URL("./materials/river-current.ywf?v=2",import.meta.url));if(response.ok)return await decodeCurrent(await response.arrayBuffer())}catch{}return null}var float=n=>n.toFixed(4).replace(/0+$/,"").replace(/\.$/,".0"),list=items=>items.map(float).join(","),shapes=CURRENT_TILES.map((t,i)=>`if(region==${i}){ domain=vec4(${list(t.bounds)}); rect=vec4(0.5,${float(t.row+.5)},${float(t.width-1)},${float(t.height-1)}); }`).join(`
+  `),currentGLSL=`
+uniform sampler2D motionMap;
+uniform float motionMix;
+vec4 currentAt(vec2 p,int region){
+  vec4 domain=vec4(0.),rect=vec4(0.);
+  ${shapes}
+  vec2 q=(p-domain.xy)/(domain.zw-domain.xy);
+  if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.))))return vec4(0.);
+  vec4 cell=texture(motionMap,(rect.xy+rect.zw*q)/vec2(${float(208)},${float(641)}));
+  return vec4((cell.rg*255.-128.)*(${float(2.6)}/127.),cell.b*cell.b*2.8,cell.a);
+}
+`;var waterOptics=`
+uniform sampler2D beforeColor;
+uniform highp sampler2D beforeDepth;
+uniform sampler2D probeMap;
+uniform highp sampler2DShadow shade;
+uniform float probeMix, reflectionTier;
+${currentGLSL}
+${bedLightGLSL}
+${rippleFieldGLSL}
+${seepOpticsGLSL}
+float sceneDepth(vec2 p){return .059995/max(.000021,1.000021-texture(beforeDepth,p).r);}
+vec3 eyeRay(vec2 p){
+  vec2 ndc=p*2.-1.;
+  return forward+rightDir*ndc.x/lens.x+upDir*ndc.y/lens.y;
+}
+vec3 screen(vec3 p){
+  vec3 v=p-eye;
+  float z=dot(v,forward);
+  return vec3(.5+.5*vec2(dot(v,rightDir),dot(v,upDir))*lens/max(.013,z),z);
+}
+float margin(vec2 p){return min(min(p.x,p.y),min(1.-p.x,1.-p.y));}
+vec3 linear(vec3 c){return c*c;}
+vec3 encoded(vec3 c){return sqrt(max(c,vec3(0.)));}
+vec3 reflectionProbe(vec3 ray,float lod){
+  vec3 sky=linear(skyColor(ray))*.48;
+  if(probeMix<.016)return sky;
+  vec2 p=vec2(atan(ray.x,ray.z)/6.2831853+.5,acos(clamp(ray.y,-1.,1.))/3.14159265);
+  vec3 light=exp2(textureLod(probeMap,p,lod).rgb*4.)-1.;
+  return mix(sky,light/(1.+light*.66)*.45,probeMix*.89);
+}
+float sunlight(vec3 p,vec3 nor){
+  vec3 q=lightSpace(p+nor*.032)*.5+.5;
+  float fade=1.-smoothstep(.405,.496,max(abs(q.x-.5),abs(q.y-.5)));
+  return mix(.48,texture(shade,q-vec3(0.,0.,.00038)),fade);
+}
+// Near, upward rays can reflect the actual bank or a cedar trunk. Misses
+// and screen edges fade to the directional probe, not to black.
+vec3 geometryReflection(vec3 p,vec3 r,vec3 normal,vec3 fallback){
+  float t=.29,lastT=.06,lastDiff=-1.;
+  vec3 best=fallback;
+  for(int i=0;i<9;i++){
+    vec3 q=screen(p+t*r);
+    if(q.z<.09||margin(q.xy)<.009)break;
+    float d=sceneDepth(q.xy);
+    float diff=q.z-d;
+    if(diff>.0&&lastDiff<.0&&diff<max(.46,t*.54)){
+      float a=lastT,b=t;
+      for(int j=0;j<3;j++){
+        float h=.5*(a+b);
+        vec3 uv=screen(p+h*r);
+        if(uv.z>sceneDepth(uv.xy))b=h;else a=h;
+      }
+      vec3 uv=screen(p+(.5*(a+b))*r);
+      float at=sceneDepth(uv.xy);
+      vec3 hit=eye+eyeRay(uv.xy)*at;
+      float away=dot(hit-p,normal);
+      float weight=smoothstep(.026,.095,margin(uv.xy))*(1.-smoothstep(7.,16.,t))
+                   *smoothstep(.035,.18,away)*.91;
+      if(dot(hit-p,r)>.17){
+        best=mix(fallback,linear(texture(beforeColor,uv.xy).rgb),weight);
+        if(weight>.015)break;
+      }
+    }
+    lastT=t;lastDiff=diff;
+    t=t*1.41+.16;
+  }
+  return best;
+}
+float delta(vec2 s,vec2 di){return n(s+di)-n(s-di);}
+
+// Push the two decorrelated films through the same solved world-space
+// velocity. The slower reset is cross-faded: there is no backwards sweep
+// and a slipstream does not teleport through the boulder it wraps around.
+vec2 streamCoordinates(vec2 q,int region){
+  if(region==1)return vec2(q.y-q.x*.18,q.x)*vec2(1.93,.87);
+  if(region==2)return vec2(q.x*.67+q.y*.74,q.x*.74-q.y*.67)*vec2(2.22,1.18);
+  return vec2(q.x,q.y)*vec2(1.39,.71);
+}
+vec2 trailSample(vec2 p,vec2 velocity,float phase,int region,float high){
+  vec2 q=p-velocity*phase;
+  if(high>.5&&phase>.09){
+    vec4 mid=currentAt(p-velocity*phase*.5,region);
+    if(mid.b>.019)q=p-mix(velocity,mid.rg,.61)*phase;
+  }
+  return streamCoordinates(q,region);
+}
+vec2 filmGradient(vec2 p){
+  return vec2(delta(p,vec2(.016,.0)),delta(p,vec2(.0,.022)));
+}
+void main(){
+  vec3 normal0=normalize(normal);
+  vec3 ray=world-eye;float distanceToWater=length(ray);
+  vec3 dir=ray/max(.002,distanceToWater);
+  bool seep=kind==75;
+  bool cascade=kind==24&&world.z<61.;
+  bool ford=kind==24&&!cascade;
+  // Small surface overlays still have their original grounded curves.
+  // Choose the correct local field for e.g. the toe of a fall, which
+  // joins the creek instead of inheriting the hillside's velocity.
+  int region=ford?1:cascade?2:0;
+  if(kind==27){
+    if(world.z>124.)region=1;
+    if(world.z>34.&&world.z<51.&&world.x<-.93&&normal0.y<.91)region=2;
+  }
+  vec4 field=motionMix>.001?currentAt(world.xz,region):vec4(0.);
+  float solved=motionMix*(region==2?smoothstep(.003,.028,field.b):smoothstep(.007,.060,field.b));
+  vec2 direction=field.rg;
+  float speed=length(direction);
+  vec2 along=speed>.004?direction/speed:region==1?vec2(.99,.13):region==2?vec2(.74,-.67):vec2(.0,-1.);
+  if(cascade){
+    // Gravity speeds up the thin downslope sheet; keep the projection's
+    // angle so separate lanes advect differently before the common toe.
+    vec2 down=vec2(.741,-.671);
+    vec2 v=mix(down,along,smoothstep(.06,.33,speed));
+    direction=normalize(v)*(speed+.27+.34*(1.-normal0.y));
+  }
+  const float loopTime=1.23;
+  float f0=fract(time/loopTime),f1=fract(f0+.5);
+  float front=1.-abs(2.*f0-1.);
+  front=front*front*(3.-2.*front);
+  float high=reflectionTier>.5&&distanceToWater<17.?1.:0.;
+  vec2 stream0=vec2(0.),stream1=vec2(0.);
+  if(solved>.002){
+    stream0=trailSample(world.xz,direction,f0*loopTime,region,high);
+    stream1=trailSample(world.xz,direction,f1*loopTime,region,high)+vec2(12.7,4.3);
+  }
+  if(kind==27){
+    float rope=(1.-smoothstep(.38,1.,abs(uv.x)))*uv.y*(1.-uv.y)*2.26;
+    float bubbles=.58*n(vec2(uv.x*.83+uv.y*.53,uv.y*1.48-time*.57))
+                   +.42*n(vec2(uv.x*.59+uv.y*.24,uv.y*4.21-time*1.08));
+    if(solved>.002){
+      vec2 pattern=vec2(2.58,2.44);
+      bubbles=mix(bubbles,mix(n(stream1*pattern),n(stream0*pattern),front),solved*.86);
+    }
+    float broken=smoothstep(.38,.72,bubbles);
+    float shadow=sunlight(world,normal0);
+    vec3 color=mix(vec3(.57,.68,.65),vec3(.91,.941,.904),shadow);
+    pixel=vec4(color,rope*broken*min(.78,lightness)*(1.-solved*.32));
+    return;
+  }
+  vec2 s=seep?uv*vec2(.57,.78):ford?uv*vec2(.31,.36):cascade?uv*vec2(.69,.48):world.xz*vec2(.19,.36);
+  float rate=seep?.37:ford?-.29:cascade?.62:.22;
+  vec2 flow=s+vec2(.021*time,rate*time);
+  vec2 crossflow=vec2(s.x*1.53+s.y*.29,s.y*.58)+vec2(.036*time,rate*1.51*time);
+  vec2 t=vec2(delta(flow,vec2(.011,.0)),delta(flow,vec2(.0,.018)));
+  vec2 q=vec2(delta(crossflow,vec2(.026,.0)),delta(crossflow,vec2(.0,.023)));
+  vec2 slope=t*.57+q*.46;
+  float quiet=ford?(1.-smoothstep(.16,.57,field.b))*(1.-smoothstep(.10,.51,field.a))*solved:0.;
+  float surge=0.,aeration=0.,shortFoam=0.;
+  if(solved>.002){
+    vec2 wav0=filmGradient(stream0),wav1=filmGradient(stream1);
+    vec2 form=mix(wav1,wav0,front);
+    vec2 side=vec2(-along.y,along.x);
+    vec2 rotated=form.x*side+form.y*along;
+    slope=mix(slope,rotated*(.60+.25*field.a+.28*speed),solved*.93);
+    slope*=1.-quiet*.34;
+    vec2 bankFlakes=cascade?vec2(5.1,2.65):vec2(2.72,2.72);
+    vec2 veins=cascade?vec2(3.94,.74):vec2(1.77,.74);
+    vec2 a=vec2(n(stream0*bankFlakes),n(stream0*veins));
+    vec2 b=vec2(n(stream1*bankFlakes),n(stream1*veins));
+    vec2 shape=mix(b,a,front);
+    surge=shape.x;
+    shortFoam=smoothstep(cascade?.46:.515,cascade?.69:.716,.58*shape.x+.42*shape.y);
+    aeration=field.a;
+  }
+  // The clear pockets retain still bottom texture. Along the edge, the
+  // transverse speed gradients twist small ripples around bedrock.
+  float edgeCurl=0.;
+  if(!cascade&&solved>.027&&distanceToWater<20.&&field.b<.676){
+    vec2 shear=bankShear(world.xz,along,field.b,region);
+    float strength=(1.-smoothstep(11.,20.,distanceToWater))*(.41+.59*aeration);
+    edgeCurl=(smoothstep(.11,.72,abs(shear.x))+.35*smoothstep(.022,.212,shear.y))*strength;
+    vec2 rib=vec2(-along.y,along.x)*shear.x;
+    float drift=n((world.xz-direction*.44*time)*vec2(1.27,1.67)+.29*surge);
+    slope+=rib*.137*strength*(.37+.63*drift);
+  }
+  vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(cascade?.98:1.06));
+  vec3 P=screen(world);vec2 original=clamp(P.xy,vec2(.001),vec2(.999));
+  float zBed=sceneDepth(original);
+  float vFacing=clamp(dot(-dir,N),0.,1.);
+  float distanceUnder=clamp((zBed-P.z)/max(.12,dot(dir,forward)),0.,5.2);
+  float thickness=distanceUnder*max(.13,abs(dot(dir,normal0)));
+  vec3 refracted=refract(dir,N,.7519);
+  float underwaterRay=clamp(thickness/max(.14,abs(dot(refracted,normal0))),0.,5.7);
+  vec3 distorted=screen(world+refracted*underwaterRay);
+  vec2 shift=original+(distorted.xy-original)*(cascade?.41:.81+.055*quiet);
+  float inView=smoothstep(.009,.06,margin(shift));
+  float refractedDepth=sceneDepth(clamp(shift,vec2(.002),vec2(.998)));
+  // Do not pull a dry stone, unrelated riverbank, or the sky through the
+  // surface when the refracted ray leaves the water.
+  float disjoint=abs(refractedDepth-zBed)/max(.64,distanceUnder*.88);
+  float accept=inView*smoothstep(P.z-.009,P.z+.11,refractedDepth)*(1.-smoothstep(.77,2.6,disjoint));
+  vec3 bed=linear(texture(beforeColor,mix(original,shift,accept)).rgb);
+  float canyon=(!cascade&&!seep&&!ford)?smoothstep(43.,61.,world.z)*(1.-smoothstep(96.,112.,world.z)):0.;
+  vec3 attenuation=mix(vec3(.96,.51,.395),vec3(.86,.410,.333),solved);
+  attenuation=mix(attenuation,vec3(1.006,.535,.431),canyon*.77);
+  vec3 extinction=exp(-attenuation*underwaterRay);
+  vec3 scattered=mix(vec3(.035,.108,.098),vec3(.024,.080,.063),solved*.79)*(1.+.20*n(flow*.73));
+  float shadeValue=sunlight(world,N);
+  float shiver=mix(n(crossflow*vec2(2.37,1.35)+slope*.24),surge,solved*.88);
+  float caustic=(1.-smoothstep(.011,.074,abs(shiver-.519)))*smoothstep(.18,.83,shadeValue)
+                *smoothstep(.078,.29,thickness)*(1.-smoothstep(.50,1.31,thickness))*(1.-aeration*.49);
+  // Light lenses are allowed only on a continuous shallow bed under
+  // the refracted ray. In this shaded valley they are sparse, not pool-blue.
+  float webWeight=cascade?0.:bedLightWeight(thickness,shadeValue,distanceToWater,aeration);
+  float fineBed=0.;
+  if(webWeight>.012&&distanceUnder>.07){
+    vec2 bedUV=mix(original,shift,accept);
+    float reproject=sceneDepth(bedUV);
+    vec3 hit=eye+eyeRay(bedUV)*reproject;
+    vec2 advection=direction*(.11*sin(time*.72)+.17*cos(time*.28));
+    fineBed=bladeWeb(hit.xz-advection,time,
+      .041+.044*smoothstep(.23,1.1,thickness))*webWeight;
+  }
+  float spread=.98+caustic*mix(.26,.38,solved)+.12*quiet;
+  vec3 paleBed=bed*spread*(1.+vec3(.85,.94,.78)*fineBed*.82)
+    +vec3(.018,.029,.020)*fineBed;
+  vec3 transmitted=paleBed*extinction+scattered*(1.-extinction);
+  // The river on the bridge look-down has luminous shallow stones, but
+  // the narrow slot below the shaded bank is deep and desaturated.
+  float poolShade=smoothstep(.18,.97,thickness)*canyon;
+  transmitted*=mix(vec3(1.),vec3(.61,.79,.83),poolShade*(.44+.37*(1.-shadeValue)));
+  transmitted=mix(transmitted,transmitted*vec3(.70,.95,1.06),.35*poolShade);
+  vec3 reflectRay=reflect(dir,N);
+  vec3 reflected=reflectionProbe(reflectRay,cascade?2.9:1.5);
+  float fresnel=.0204+.9796*pow(1.-vFacing,5.);
+  if(reflectionTier>.5&&distanceToWater<30.&&fresnel>.073&&reflectRay.y>.037&&!cascade)
+    reflected=geometryReflection(world+N*.038,reflectRay,N,reflected);
+  float rippled=smoothstep(.30,.86,.72*surge+.28*n(crossflow*.94));
+  reflected*=mix(vec3(1.),vec3(.64,.783,.76)+.20*rippled,canyon*(.27+.59*(1.-shadeValue)));
+  vec3 c=mix(transmitted,reflected,fresnel*(cascade?.67:.90-.12*quiet));
+  float banding=.43*n(flow)+.34*n(crossflow*vec2(2.3,.81))+.23*n(s*.61);
+  float bit=smoothstep(.563,.733,banding);
+  float seam=smoothstep(.009,.039,thickness)*(1.-smoothstep(.059,.18,thickness));
+  float sweep=.68*n(flow*vec2(1.61,.85))+.32*n(crossflow*vec2(2.47,1.17));
+  float scatteredFroth=smoothstep(.603,.742,sweep)*smoothstep(.036,.143,thickness)
+    *(1.-smoothstep(.33,.73,thickness));
+  // The steeper sheets entrain air, but glassy pauses between the
+  // drops still show submerged granite. Thin, irregular streams spend
+  // less light on foam than a uniform white strip would.
+  float drop=smoothstep(.071,.48,1.-normal0.y);
+  float spark=smoothstep(.38,.81,.63*n(flow*vec2(2.6,1.41))+.37*n(crossflow*vec2(3.1,.93)));
+  float turbulent=mix(.31,.91,drop)*(.59+.41*spark);
+  float plainFoam=bit*(cascade?turbulent:.019)+seam*smoothstep(.48,.69,banding)*.59+
+    scatteredFroth*(cascade?.21+.23*drop:.20);
+  float clear=smoothstep(cascade?.004:.012,cascade?.031:.046,thickness);
+  // Slope aerates a film even when its refraction depth is below a finger.
+  // Smooth shelves get only small broken flecks; steep drops retain their
+  // narrow white legs without painting opaque colour all over the granite.
+  float falling=cascade?drop*(.088+.74*shortFoam)*(.68+.32*clear):0.;
+  float seeded=smoothstep(.17,.69,aeration)*shortFoam*clear*(cascade?.79:.64);
+  float flecks=seam*smoothstep(.50,.71,surge)*.44+shortFoam*(cascade?.065:.026);
+  float inherit=cascade?.33*drop:0.;
+  float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
+  if(seep)foam=foam*.49+seepMovement(uv,clear);
+  if(!cascade&&edgeCurl>.015){
+    float shape=.63*shortFoam+.37*sweep;
+    float broken=smoothstep(.48,.83,shape)*smoothstep(.23,.76,surge);
+    float wakes=shoreWeight(thickness,speed,edgeCurl,aeration)*broken;
+    foam+=wakes*(.35+.25*bit);
+  }
+  if(cascade){
+    // Aeration begins where the sheet accelerates in the granite slot.
+    // Fine streaks move lengthwise inside a continuous clear/white film;
+    // don't make a second velocity model or an opaque white rectangle.
+    float axis=.737*(world.x+1.52)+.675*(world.z-36.12);
+    float channelT=(-9.32*(world.x+1.52)+10.30*(world.z-36.12))/192.9524;
+    float cut=smoothstep(.115,.315,channelT)*(1.-smoothstep(.755,.917,channelT));
+    float belly=1.-smoothstep(.38,1.07,abs(uv.x));
+    float slit=1.-smoothstep(.43,1.18,abs(axis));
+    float lace=n(vec2(uv.x*1.47+sin(uv.y*.77)*.09,uv.y*.41+time*.72));
+    float body=belly*cut*slit*smoothstep(.069,.33,1.-normal0.y);
+    foam=max(foam,.81*body*(.57+.43*smoothstep(.27,.74,lace)));
+  }
+  float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.)*(seep?.48:1.);
+  c+=solar*vec3(.79,.68,.54)*shadeValue*(.22+.88*mix(n(crossflow),surge,solved*.76));
+  c+=vec3(.13,.19,.24)*smoothstep(.615,.78,mix(sweep,surge,solved*.74))*fresnel*(.38+.62*shadeValue);
+  c=mix(c,vec3(.71,.78,.744)*(.72+.28*shadeValue),clamp(foam,.0,.84));
+  float haze=smoothstep(8.,45.,distanceToWater);
+  if(seep){
+    float seepRipple=smoothstep(.31,.82,n(vec2(uv.x*2.9,uv.y*1.61+time*.81)));
+    c=mix(c,transmitted*.76+reflected*.24,.40+.29*seepRipple);
+    c*=mix(vec3(.55,.71,.74),vec3(.70,.83,.82),seepRipple);
+  }
+  vec3 colour=mix(encoded(c),vec3(.474,.609,.647),haze*.54);
+  float edge=1.-smoothstep(.81,1.045,abs(uv.x));
+  float opacity=(cascade?.86:.95)*(.18+.82*edge);
+  if(seep)opacity*=lightness*mix(.49,1.,smoothstep(.01,.14,thickness));
+  pixel=vec4(colour,opacity);
+}
+`;var materialLight=`
+vec3 schlick(vec3 f0,float facing){
+  float a=1.-clamp(facing,0.,1.),a2=a*a;
+  return f0+(1.-f0)*a2*a2*a;
+}
+vec3 ggxSun(vec3 N,vec3 V,vec3 L,float roughness,vec3 f0){
+  vec3 H=normalize(V+L);
+  float nv=max(.028,dot(N,V)),nl=max(0.,dot(N,L)),nh=max(0.,dot(N,H));
+  float a=roughness*roughness,a2=a*a;
+  float q=nh*nh*(a2-1.)+1.;
+  float distrib=a2/(3.141593*max(.000005,q*q));
+  float v=nl*sqrt(a2+(1.-a2)*nv*nv);
+  float l=nv*sqrt(a2+(1.-a2)*nl*nl);
+  return schlick(f0,max(0.,dot(V,H)))*distrib*.5*nl/max(.07,v+l);
+}
+`,contactLight=`
+float cameraDepth(vec2 p){
+  return .059995/max(.000021,1.000021-texture(zBuffer,p).r);
+}
+vec3 viewPoint(vec2 uv,float z){
+  return vec3((2.*uv-1.)*z/lens,z);
+}
+vec3 vp(vec2 uv){return viewPoint(uv,cameraDepth(uv));}
+float occludePoint(vec2 uv,vec3 C,vec3 N,float radius){
+  vec3 d=vp(uv)-C;
+  float w=length(d);
+  float elevation=max(.0,dot(N,d)/max(.013,w)-.097);
+  return min(.88,elevation)*(1.-smoothstep(radius*.52,radius*1.40,w));
+}
+float contactOcclusion(vec2 p,float z,float low){
+  vec3 C=viewPoint(p,z);
+  vec2 dx=vec2(texel.x*1.5,0.),dy=vec2(.0,texel.y*1.5);
+  vec3 L=C-vp(p-dx),R=vp(p+dx)-C,D=C-vp(p-dy),U=vp(p+dy)-C;
+  vec3 tangent=abs(L.z)<abs(R.z)?L:R;
+  vec3 bitangent=abs(D.z)<abs(U.z)?D:U;
+  vec3 normal=cross(bitangent,tangent);
+  vec3 N=normal*inversesqrt(max(1e-9,dot(normal,normal)));
+  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  vec2 a=vec2(.943,.332),project=lens*.5/max(.54,z);
+  int dirs=low>.5?2:4;
+  float average=.0,deepest=.0;
+  for(int i=0;i<4;i++){
+    if(i>=dirs)break;
+    float ro=(.44+.16*noise),rn=.17+.09*noise;
+    vec2 outer=a*project*ro,inner=a*project*rn;
+    float pos=max(occludePoint(p+outer,C,N,ro),occludePoint(p+inner,C,N,rn));
+    float neg=max(occludePoint(p-outer,C,N,ro),occludePoint(p-inner,C,N,rn));
+    average+=pos+neg;deepest=max(deepest,max(pos,neg));
+    a=mat2(.527,.849,-.849,.527)*a;
+  }
+  return clamp(average*.72/float(dirs)+deepest*.30,.0,.74);
+}
+`;var cloudFormation=`
+const vec3 cloudCentres[9]=vec3[9](
+  vec3(-213.,115.,847.),vec3(-186.,136.,844.),vec3(-99.,148.,894.),
+  vec3(-265.,118.,779.),vec3(-102.,117.,986.),vec3(238.,121.,953.),
+  vec3(260.,144.,931.),vec3(79.,130.,836.),vec3(-19.,153.,458.));
+const vec3 cloudRadii[9]=vec3[9](
+  vec3(93.,25.,98.),vec3(67.,36.,78.),vec3(42.,32.,58.),
+  vec3(81.,32.,68.),vec3(58.,22.,72.),vec3(112.,31.,126.),
+  vec3(83.,39.,89.),vec3(67.,31.,84.),vec3(67.,21.,68.));
+// The same silhouettes also shade the slope, under a directional sun.
+float cloudFormationAt(vec3 p){
+  p.x+=time*.28;
+  float field=-2.;
+  for(int i=0;i<9;i++){
+    vec3 v=(p-cloudCentres[i])/cloudRadii[i];
+    field=max(field,1.-dot(v,v));
+  }
+  return field;
+}
+`,cloudVolume=`
+uniform float lowSky;
+vec2 cloudBounds(vec3 point,vec3 ray){
+  point.x+=time*.28;
+  vec2 hit=vec2(100000.,0.);
+  for(int i=0;i<9;i++){
+    vec3 radius=cloudRadii[i]*1.065;
+    vec3 p=(point-cloudCentres[i])/radius,d=ray/radius;
+    float a=dot(d,d),b=dot(p,d),c=dot(p,p)-1.,q=b*b-a*c;
+    if(q>.0&&a>.00000001){
+      vec2 interval=(-b+vec2(-1.,1.)*sqrt(q))/a;
+      if(interval.y>.0)hit=vec2(min(hit.x,interval.x),max(hit.y,interval.y));
+    }
+  }
+  return hit;
+}
+float vnoise(vec3 p){
+  float i=floor(p.y),r=fract(p.y),s=r*r*(3.-2.*r);
+  vec2 v=p.xz+i*vec2(.173,.413);
+  return mix(n(v),n(v+vec2(.173,.413)),s);
+}
+float cloudField(vec3 p,float high){
+  vec3 world=p*vec3(.0043,.018,.0041)+vec3(.131+time*.00035,.173,.42);
+  world.y+=(n(world.xz*.52)-.5)*.61;
+  float bulk=vnoise(world);
+  float swirl=vnoise(world*vec3(2.68,1.81,2.51)+vec3(.16,.23,bulk*.14));
+  float detail=high>.5?vnoise(world*vec3(6.17,3.13,5.71)+vec3(bulk*.22,.19,swirl*.14)):swirl;
+  return .60*bulk+.29*swirl+.11*detail;
+}
+vec3 cloudSky(vec3 ray,vec3 background){
+  if(openness<.15||ray.y<.005)return background;
+  vec2 hit=cloudBounds(eye,ray);
+  float start=max(max(.0,hit.x),(91.0-eye.y)/ray.y);
+  float end=min(min(1370.0,hit.y),(161.0-eye.y)/ray.y);
+  if(end<=start)return background;
+  int steps=lowSky>.5?8:14;
+  float lengthOfStep=(end-start)/float(steps);
+  float variance=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.50;
+  vec3 scattering=vec3(.0);
+  float left=1.;
+  for(int i=0;i<14;i++){
+    if(i>=steps||left<.025)break;
+    float rayLength=start+lengthOfStep*(float(i)+.52+variance*.21);
+    vec3 point=eye+ray*rayLength;
+    float altitude=(point.y-91.0)/(70.0);
+    float form=smoothstep(.018,.255,altitude)*(1.-smoothstep(.79,.995,altitude));
+    float envelope=cloudFormationAt(point);
+    if(envelope<-.20)continue;
+    float raw=cloudField(point,1.-lowSky);
+    float fringe=smoothstep(.335,.691,raw);
+    float density=smoothstep(.107,.69,envelope+(raw-.53)*1.31)*form*(.37+.63*fringe);
+    if(density<.004)continue;
+    float shadow=smoothstep(.12,.77,cloudFormationAt(point+sun*27.)+(raw-.59)*.36);
+    float rim=1.-smoothstep(.052,.47,envelope);
+    vec3 cool=vec3(.563,.674,.759),warm=vec3(.994,.987,.970);
+    vec3 shade=mix(cool,warm,clamp(.30+altitude*.64+.34*rim-.31*shadow,0.,1.));
+    float opacity=1.-exp(-density*lengthOfStep*.047);
+    scattering+=left*opacity*shade;
+    left*=1.-opacity;
+  }
+  vec3 sky=scattering+left*background;
+  return mix(background,sky,smoothstep(.15,.96,openness)*smoothstep(.018,.049,ray.y)*.82);
+}
+`;var camera=`
+uniform vec3 eye, forward, rightDir, upDir;
+uniform vec2 lens;
+uniform float openness, time, forestMood, riverAir;
+const vec3 sun=vec3(.433,.797,.421);
+`,light=`
+uniform vec3 anchor;
+vec3 lightSpace(vec3 p){
+  vec3 q=p-anchor;
+  vec3 east=normalize(vec3(sun.z,0.,-sun.x));
+  return vec3(dot(q,east)/27., dot(q,cross(east,sun))/27., -dot(q,sun)/60.);
+}
+`,leaves=`
+uniform sampler2D foliage,crownAlpha;
+float leafMask(vec2 uv,int k){
+  if(k==40)return texture(crownAlpha,clamp(uv,vec2(.004),vec2(.996))).a;
+  vec2 at=clamp(uv,vec2(.004),vec2(.996))*.5;
+  if(k==6||k==25)at.x+=.5;
+  if(k==6||k==13)at.y+=.5;
+  return texture(foliage,at).a;
+}
+`,textureFunctions=`
+uniform sampler2D grain;
+float n(vec2 p){return texture(grain,p).r;}
+vec3 skyColor(vec3 dir){
+  float facing=max(0.,dot(dir,sun));
+  float blue=smoothstep(-.04,.55,dir.y);
+  vec3 sky=mix(vec3(.84,.9,.96),vec3(.20,.46,.77),blue);
+  vec2 p=dir.xz/(max(.016,dir.y+.042))*vec2(.014,.024)+vec2(time*.00018,0.);
+  float cloud=.6*n(p)+.27*n(p*2.6+.0003*time)+.13*n(p*5.8);
+  float clouds=smoothstep(.49,.664,cloud)*smoothstep(-.025,.08,dir.y);
+  sky=mix(sky,vec3(1.,.99,.97)-.4*max(0.,.6-cloud),clouds*.87);
+  if(openness>.018){
+    // A soft lower cloud bank, shaped in angular coordinates so the
+    // horizon stays legible and the clouds don't stretch into thin lines.
+    vec2 q=vec2(atan(dir.x,dir.z)*.24,dir.y*.92)+vec2(.131+time*.00011,.337);
+    float bulk=.59*n(q)+.27*n(q*2.7+.047*n(q*6.4)) +.15*n(q*5.9+vec2(0.,q.x*.44));
+    float bias=.076*(1.-smoothstep(-.78,.43,dir.x))-.047*sin(dir.x*4.7);
+    float bank=smoothstep(.485,.635,bulk+bias)*smoothstep(-.13,.066,dir.y)*(1.-smoothstep(.45,.77,dir.y));
+    vec3 cloudLight=mix(vec3(.62,.724,.795),vec3(.985,.989,.967),smoothstep(.42,.693,bulk+.053*n(q*7.)));
+    sky=mix(sky,cloudLight,bank*.68);
+  }
+  sky+=vec3(1.,.80,.48)*(.16*pow(facing,11.)+1.15*pow(facing,480.));
+  vec3 canopy=mix(vec3(.66,.8,.8),vec3(.466,.589,.499),max(forestMood,riverAir*.49));
+  canopy+=mix(vec3(.87,.72,.43),vec3(.93,.81,.45),forestMood)*pow(facing,9.);
+  return mix(canopy,sky,openness);
+}
+`,skyVertex=`#version 300 es
+precision highp float;
+out vec2 xy;
+void main(){
+  xy=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;
+  gl_Position=vec4(xy,1.,1.);
+}`,skyFragment=`#version 300 es
+precision highp float;
+in vec2 xy;
+out vec4 pixel;
+${camera}${textureFunctions}${cloudFormation}${cloudVolume}${summitAtmosphere}
+void main(){
+  vec3 ray=normalize(forward+xy.x*rightDir/lens.x+xy.y*upDir/lens.y);
+  vec3 atmosphere=mix(vec3(.680,.851,.926),vec3(.062,.448,.677),smoothstep(-.059,.45,ray.y));
+  atmosphere+=vec3(.36,.288,.159)*pow(max(0.,dot(ray,sun)),14.);
+  vec3 sky=cloudSky(ray,mix(skyColor(ray),atmosphere,smoothstep(.29,.95,openness)*.63));
+  pixel=vec4(ridgeClouds(sky,ray,2280.),1.);
+}`;function vertex(depth=!1){return`#version 300 es
+precision highp float;
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 norm;
+layout(location=2) in vec4 props;
+${camera}${light}
+out vec3 world,normal;
+out vec2 uv;
+out float lightness;
+flat out int kind;
+${leafMotionGLSL}
+void main(){
+  uv=props.zw;kind=int(props.x+.5);
+  normal=norm;lightness=props.y;
+  vec3 p=position;
+  if(kind==6||kind==5||kind==13||kind==19||kind==25||kind==40||kind==49){
+    float size=kind==40?.51:kind==49?.19:kind==25?.72:.92;
+    p+=leafFlex(p,uv.y,time)*size;
+  }
+  if(kind==50){
+    float tip=clamp((fract(uv.y*2.)*384.-8.5)/367.,0.,1.);
+    // The fern tip shivers in forest air; the base stays on its stem.
+    p+=leafFlex(p,tip,time)*.37;
+  }
+  if(kind==54||kind==58){
+    vec3 flex=leafFlex(p,uv.y,time);
+    p+=flex;
+    normal=normalize(norm+vec3(flex.x*.85,flex.y*.57,flex.z*.83));
+  }
+  world=p;
+  ${depth?"gl_Position=vec4(lightSpace(p),1.);":`
+  vec3 rel=p-eye;
+  float z=dot(rel,forward);
+  gl_Position=vec4(dot(rel,rightDir)*lens.x,dot(rel,upDir)*lens.y,z*1.000042-.11999,z);`}
+}`}var depthFragment=`#version 300 es
+precision highp float;
+in vec2 uv;
+flat in int kind;
+${leaves}
+void main(){
+  if(kind==4||kind==24||kind==27||kind==75)discard;
+  if((kind==5||kind==6||kind==13||kind==25||kind==40)&&leafMask(uv,kind)<.53)discard;
+}`,fragment=`#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+precision highp sampler2DArray;
+in vec3 world,normal;
+in vec2 uv;
+in float lightness;
+flat in int kind;
+out vec4 pixel;
+uniform sampler2DShadow shade;
+uniform sampler2D lettering;
+uniform float shadowStep, garden, coverageAA;
+uniform vec2 detailFade;
+uniform sampler2DArray surfaceColor,surfaceRelief;
+uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
+uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix;
+${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}
+
+float visibleSun(vec3 p,vec3 normal){
+  vec3 q=lightSpace(p+normal*.037)*.5+.5;
+  float weight=1.-smoothstep(.402,.495,max(abs(q.x-.5),abs(q.y-.5)));
+  if(weight<.01)return .35;
+  q.z-=.00036;
+  vec2 d=vec2(shadowStep*(.65+.47*smoothstep(4.,18.,length(p-eye))),0.);
+  float v=.25*(texture(shade,q+vec3(d.xy,0.))+texture(shade,q-vec3(d.xy,0.))
+               +texture(shade,q+vec3(d.yx,0.))+texture(shade,q-vec3(d.yx,0.)));
+  if(fineTier>.5&&v>.045&&v<.955){
+    vec2 a=vec2(.73,.42)*d.x,b=vec2(-.41,.84)*d.x;
+    v=mix(v,.25*(texture(shade,q+vec3(a,0.))+texture(shade,q-vec3(a,0.))
+                +texture(shade,q+vec3(b,0.))+texture(shade,q-vec3(b,0.))),.56);
+  }
+  return mix(.35,v,weight);
+}
+${sceneLight}
+vec3 tone(vec3 c){
+  c=max(c,vec3(0.));
+  return sqrt(c*(1.+.23*c)/(1.+c));
+}
+vec3 probe(vec3 ray,float lod) {
+  vec2 uv=vec2(atan(ray.x,ray.z)/6.2831853+.5,acos(clamp(ray.y,-1.,1.))/3.14159265);
+  vec3 logLight=textureLod(probeMap,uv,lod).rgb;
+  return exp2(logLight*4.)-1.;
+}
+vec3 forestFill(vec3 N){
+  // Cosine hemisphere sums of the licensed linear light probe, six axes.
+  vec3 w=N*N;
+  vec3 x=mix(vec3(.484,.5472,.432),vec3(.7858,.8615,.6536),step(0.,N.x));
+  vec3 y=mix(vec3(.2417,.2756,.239),vec3(1.1364,1.2524,1.0055),step(0.,N.y));
+  vec3 z=mix(vec3(.3919,.4365,.3097),vec3(.6469,.7234,.5194),step(0.,N.z));
+  return (w.x*x+w.y*y+w.z*z)*vec3(.563,.596,.822);
+}
+struct Surface {
+  vec3 tint;
+  vec3 slope;
+  float rough;
+  float cavity;
+};
+vec4 mapped(sampler2DArray map,vec2 site,vec2 dx,vec2 dy,float layer){
+  return textureGrad(map,vec3(site,layer),dx,dy);
+}
+vec2 reliefUV(vec2 st,vec2 dx,vec2 dy,float layer,vec2 ray,float facing,float amplitude,float access){
+  if(amplitude<.0008)return st;
+  vec2 slide=clamp(ray/max(.32,abs(facing)),vec2(-2.24),vec2(2.24))*amplitude;
+  float first=mapped(surfaceRelief,st,dx,dy,layer).a;
+  vec2 mid=st+slide*(first-.70);
+  float second=mapped(surfaceRelief,mid,dx,dy,layer).a;
+  vec2 fast=st+slide*(mix(first,second,.67)-.70);
+  float texelScale=max(length(dx),length(dy));
+  float enabled=step(.5,fineTier)*smoothstep(.019,.039,amplitude)*
+    smoothstep(.35,1.05,length(slide)/max(.001,texelScale))*access;
+  if(enabled<.071)return fast;
+  // Search for the first hit along the view ray, not just the nearest
+  // normal-map sample. The final linear step avoids terrace popping.
+  float q=.958,previous=q-mapped(surfaceRelief,st+slide*(q-.70),dx,dy,layer).a;
+  for(int i=0;i<5;i++){
+    float h=q-.103;
+    float under=h-mapped(surfaceRelief,st+slide*(h-.70),dx,dy,layer).a;
+    if(under<=0.||i==4){
+      float w=clamp(previous/max(1e-4,previous-under),0.,1.);
+      return mix(fast,st+slide*(mix(q,h,w)-.70),enabled);
+    }
+    previous=under;q=h;
+  }
+  return fast;
+}
+float cavityProbe(vec2 st,vec2 dx,vec2 dy,float layer,vec2 sunDir,float amplitude,float access){
+  if(amplitude<.014||access<.43)return 1.;
+  vec2 along=normalize(sunDir+vec2(1.e-5))*(.014+.019*min(1.,amplitude*20.));
+  float a=mapped(surfaceRelief,st,dx,dy,layer).a;
+  float upstream=mapped(surfaceRelief,st+along,dx,dy,layer).a;
+  float occlusion=smoothstep(.029,.271,upstream-a);
+  return 1.-occlusion*access*.48*smoothstep(.013,.042,amplitude);
+}
+Surface sampledSurface(vec3 p,vec3 w,vec3 dx,vec3 dy,float layer,vec3 ray,float amplitude){
+  Surface mat=Surface(vec3(0.),vec3(0.),0.,1.);
+  // Only the dominant projection can justify a deeper height search.
+  // Lesser axes retain the inexpensive continuous estimate at seams.
+  if(w.x>.065){
+    float access=smoothstep(.31,.81,w.x);
+    vec2 st=reliefUV(p.zy+vec2(.16,.38),dx.zy,dy.zy,layer,ray.zy,ray.x,amplitude,access);
+    mat.tint+=mapped(surfaceColor,st,dx.zy,dy.zy,layer).rgb*w.x;
+    vec3 d=mapped(surfaceRelief,st,dx.zy,dy.zy,layer).rgb;
+    mat.slope+=vec3(0.,-.5+d.g,.5-d.r)*w.x;
+    mat.rough+=d.b*w.x;
+    mat.cavity-=(1.-cavityProbe(st,dx.zy,dy.zy,layer,sun.zy,amplitude,access))*w.x;
+  }
+  if(w.y>.065){
+    float access=smoothstep(.31,.81,w.y);
+    vec2 st=reliefUV(p.xz+vec2(.45,.17),dx.xz,dy.xz,layer,ray.xz,ray.y,amplitude,access);
+    mat.tint+=mapped(surfaceColor,st,dx.xz,dy.xz,layer).rgb*w.y;
+    vec3 d=mapped(surfaceRelief,st,dx.xz,dy.xz,layer).rgb;
+    mat.slope+=vec3(.5-d.r,0.,-.5+d.g)*w.y;
+    mat.rough+=d.b*w.y;
+    mat.cavity-=(1.-cavityProbe(st,dx.xz,dy.xz,layer,sun.xz,amplitude,access))*w.y;
+  }
+  if(w.z>.065){
+    float access=smoothstep(.31,.81,w.z);
+    vec2 st=reliefUV(p.xy+vec2(.75,.62),dx.xy,dy.xy,layer,ray.xy,ray.z,amplitude,access);
+    mat.tint+=mapped(surfaceColor,st,dx.xy,dy.xy,layer).rgb*w.z;
+    vec3 d=mapped(surfaceRelief,st,dx.xy,dy.xy,layer).rgb;
+    mat.slope+=vec3(.5-d.r,-.5+d.g,0.)*w.z;
+    mat.rough+=d.b*w.z;
+    mat.cavity-=(1.-cavityProbe(st,dx.xy,dy.xy,layer,sun.xy,amplitude,access))*w.z;
+  }
+  return mat;
+}
+vec3 mountains(vec3 p,vec3 N,vec3 dir,float dist){
+  vec2 at=vec2(p.x+p.z*.52,p.y+p.z*.74)*.002;
+  vec3 aw=abs(N);aw/=dot(aw,vec3(1.));
+  float cover=dot(aw,vec3(n(p.zy*.038),n(p.xz*.038),n(p.xy*.038)));
+  float erosion=n(vec2(p.x*.013+p.z*.019,p.y*.0036-p.z*.0036));
+  float edge=1.-smoothstep(145.,695.,dist);
+  float seedling=n(p.xz*.39+vec2(.051*cover,.063*erosion));
+  float canopy=.57*n(p.xz*.132+.07*erosion)+.43*n(p.zy*.137);
+  float forest=.44*n(at)+.30*cover+.25*n(at*22.)+.18*erosion-.071;
+  float rock=smoothstep(.54,.91,1.-N.y)*smoothstep(.47,.752,n(at*.33));
+  vec3 stem=mix(vec3(.018,.086,.066),vec3(.307,.424,.178),
+    smoothstep(.13,.9,forest+(canopy-.49)*.43*edge));
+  vec3 base=stem*mix(1.,.66+.49*smoothstep(.27,.78,canopy)*(.68+.39*seedling),edge);
+  base=mix(base,vec3(.361,.390,.333),rock*.77);
+  float elevation=clamp((p.y+81.)*.006,0.,1.);
+  float lit=dot(N,normalize(vec3(.72,.54,-.43)));
+  float horizonGlow=smoothstep(.09,.56,elevation);
+  vec3 fill=mix(vec3(.037,.099,.112),vec3(.100,.196,.233),horizonGlow);
+  vec3 val=mix(fill,base,(.59+.31*elevation)*(.87+.14*forest));
+  // Soft cloud shadows break up whole valleys independently of height.
+  vec3 projected=p+sun*max(0.,(122.-p.y)/sun.y);
+  float coverLight=1.-smoothstep(.11,.59,cloudFormationAt(projected));
+  val*=(.51+.25*elevation+1.07*max(.0,lit-.042)*(.55+.45*coverLight))*(.87+.20*erosion);
+  float aerial=1.-exp(-dist*.00086);
+  float humidity=exp(-abs(p.y+14.-17.*(erosion-.42))*.020);
+  float pooled=(1.-exp(-dist*.00156))*humidity;
+  float breaks=smoothstep(.34,.66,.62*n(p.xz*.0057+vec2(time*.00016,.034))+.38*n(at*.53+.045*erosion));
+  vec3 humid=vec3(.400,.565,.658);
+  val=mix(val,humid,pooled*(.19+.30*breaks));
+  vec3 blue=vec3(.534,.689,.872);
+  return mix(val,blue,min(.92,aerial*(.94+.14*smoothstep(-.26,.09,dir.y))));
+}
+uniform sampler2D valleyLand;
+uniform float valleyMix;
+${valleyLandGLSL}
+${ridgeLightGLSL}
+// Regional relief from resampled elevation points. Triplanar shading
+// leaves the lower, green Anbo valley distinct from the blue high crests.
+vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
+  vec3 w=pow(abs(N),vec3(2.1));w/=max(dot(w,vec3(1.)),.001);
+  vec3 slope=N;
+  float hill=dot(w,vec3(n(p.zy*.018+.21),n(p.xz*.017+.11),n(p.xy*.025+.38)));
+  float forestPatch=dot(w,vec3(n(p.zy*.067+.512),n(p.xz*.071+.124),n(p.xy*.068+.666)));
+  float crown=dot(w,vec3(n(p.zy*.321+.36),n(p.xz*.375+.57),n(p.xy*.331+.18)));
+  float textureFade=1.-smoothstep(110.,620.,dist);
+  float micro=dot(w,vec3(n(p.zy*.71),n(p.xz*.77),n(p.xy*.75)));
+  float vegetation=smoothstep(.14,.85,hill*.43+forestPatch*.57);
+  float contour=smoothstep(.40,.90,(1.-N.y)+.16*forestPatch);
+  float altitude=kind==46?uv.x:(1050.+(p.y-69.6)/.19075)*.0005;
+  float aboveTree=smoothstep(.723,.962,altitude+.056*(forestPatch-.5));
+  if(canopyAvailable>.5&&dist<730.&&aboveTree<.91){
+    vec2 warp=vec2(hill+forestPatch*.4,forestPatch-hill*.28)*.21;
+    mat2 turn=mat2(.83,.55,-.55,.83);
+    vec2 at=turn*(p.xz*.046)+warp;
+    vec4 upper=texture(canopyMap,at);
+    if(dist<502.){
+      // One offset window breaks the height and species repetition. Use
+      // it mostly inside coherent stands, not like salt and pepper.
+      float group=smoothstep(.27,.73,.68*forestPatch+.32*hill);
+      vec2 branch=mat2(.53,-.849,.849,.53)*(p.xz*mix(.027,.075,group))+vec2(.48,.31)+warp.yx;
+      vec4 lower=texture(canopyMap,branch);
+      float mixLeaves=(1.-smoothstep(360.,506.,dist))*(.23+.45*group);
+      upper=mix(upper,lower,mixLeaves);
+    }
+    vec4 crowns=upper;
+    if(w.y<.88){
+      vec4 a=texture(canopyMap,mat2(.59,.81,-.81,.59)*(p.zy*.046)+warp.yx+vec2(.37,.12));
+      vec4 b=texture(canopyMap,mat2(.72,-.69,.69,.72)*(p.xy*.045)-warp+vec2(.18,.67));
+      crowns=upper*w.y+a*w.x+b*w.z;
+    }
+    vec2 grad=transpose(turn)*(upper.gb-.5);
+    vec3 surface=normalize(N+vec3(-grad.x,.02,-grad.y)*textureFade*.85);
+    N=normalize(mix(N,surface,textureFade*(1.-aboveTree)*smoothstep(.29,.73,N.y)));
+    crown=mix(crown, crowns.a*.80+crowns.r*.20,textureFade);
+    micro=mix(micro,crowns.r,textureFade*.94);
+  }
+  float canopy=vegetation*.60+.18+(crown-.49)*textureFade*.72;
+  vec3 forest=mix(vec3(.039,.125,.088),vec3(.283,.418,.177),canopy);
+  vec3 trees=mix(forest,vec3(.058,.154,.129),.25*(1.-vegetation));
+  float scrub=clamp(.29*contour+.74*aboveTree*vegetation,0.,.89);
+  trees=mix(trees,vec3(.345,.413,.250)*(.8+.36*forestPatch),scrub*.69);
+  float mantle=smoothstep(.76,.976,(1.-slope.y))*smoothstep(.52,.85,forestPatch+.13*aboveTree);
+  trees=mix(trees,vec3(.446,.437,.357)*(.81+.36*crown),mantle*.70);
+  trees*=1.+(micro-.52)*textureFade*.66;
+  if(kind==48){
+    float shoulder=clamp(uv.x,0.,1.);
+    trees*=mix(vec3(.68,.82,.87),vec3(1.13,1.14,1.004),smoothstep(.035,.91,shoulder));
+    trees*=.96+.086*(lightness-.82);
+  }
+  // A single directional source separates the spine from its leeward
+  // fold; low cloud spots modulate it without painting false contours.
+  float strike=max(0.,dot(N,normalize(vec3(.73,.36,.57))));
+  vec3 layer=mix(vec3(.42,.54,.655),vec3(1.57,1.46,1.139),pow(strike,.92));
+  float cloud=cloudFormationAt(p+sun*max(0.,(142.-p.y)/sun.y));
+    float cloudShade=smoothstep(-.014,.58,cloud);
+  vec3 cloudLight=mix(vec3(1.029,1.01,.968),vec3(.59,.78,.92),cloudShade*.83);
+  trees*=layer*cloudLight;
+  // Larger wet/dry stands blend across the photogrammetric relief
+  // without replacing real folds with regular procedural texture.
+  float sheltered=smoothstep(.18,.69,(1.-slope.y)*.47+hill*.38+forestPatch*.15);
+  float coolStand=sheltered*smoothstep(.38,.71,hill*.67+forestPatch*.33);
+  float warmStand=(1.-sheltered)*smoothstep(.37,.71,vegetation)*pow(strike,.68);
+  trees*=mix(vec3(1.),vec3(.78,.91,1.11),coolStand*.62);
+  trees*=mix(vec3(1.),vec3(1.17,1.09,.84),warmStand*.65);
+  // The cloud-free observation contributes native variations in canopy
+  // and mineral exposure. Scale out the photographed lighting, then
+  // light the actual DEM here, leaving no seam at the scan perimeter.
+  float scan=0.,reliefLight=1.,openAnbo=0.;
+  if(valleyMix>.01&&dist>42.){
+    vec2 uvLand=valleyLandUV(p.xz);
+    float margin=min(min(uvLand.x,uvLand.y),min(1.-uvLand.x,1.-uvLand.y));
+    scan=smoothstep(.001,.155,margin)*smoothstep(44.,114.,dist)*valleyMix;
+    if(scan>.004){
+      vec4 observation=texture(valleyLand,uvLand);
+      vec3 tileLand=observation.rgb;
+      // Atlas alpha stores elevation-ray transmittance, not opacity.
+      // Deep topographic shade changes colors even where mean albedo
+      // would otherwise show the same bright forest on both sides.
+      float sunVisibility=smoothstep(.07,.96,observation.a);
+      reliefLight=mix(1.,sunVisibility,scan*.68);
+      float lumaShift=smoothstep(.085,.62,tileLand.r);
+      // Rare bright sites in the reserved blue range belong to the
+      // observed open river corridor, not to bare rock on other slopes.
+      openAnbo=smoothstep(.658,.919,tileLand.b)*scan;
+      float realMineral=smoothstep(.24,.82,min(.79,tileLand.b/.617))*(1.-.34*tileLand.g);
+      float conifers=smoothstep(.48,.92,tileLand.g);
+      vec3 realTone=mix(vec3(.57,.70,.83),vec3(1.39,1.36,1.10),lumaShift);
+      realTone=mix(realTone,realTone*vec3(.78,.95,.87),conifers*.64);
+      trees*=mix(vec3(1.),realTone,scan*.79);
+      trees=mix(trees,vec3(.398,.384,.308)*layer,scan*realMineral*.61);
+    }
+  }
+  // Broken cloud cover directs the eye: short warm slopes, shaded
+  // sides in cooler diffuse air, and a low far silhouette beyond both.
+  float window=ridgeWindow(p,dist);
+  float lateral=smoothstep(.10,.72,strike);
+  float ridgeBreak=window*(.31+.69*lateral)*(.59+.41*hill);
+  trees*=mix(vec3(.88,.94,1.04),vec3(1.39,1.25,1.04),ridgeBreak*reliefLight);
+  trees*=mix(vec3(.72,.86,.99),vec3(1.),reliefLight)*(.73+.27*reliefLight);
+  float canopySpark=textureFade*ridgeBreak*(smoothstep(.36,.76,crown)*.18);
+    trees+=vec3(.052,.062,.025)*canopySpark;
+  float greenContrast=smoothstep(.17,.69,vegetation)*textureFade*(1.-aboveTree);
+  trees=mix(trees,trees*vec3(.88+micro*.28,.96+micro*.17,1.035-.138*micro),greenContrast*.81);
+  float aerial=1.-exp(-dist*.00106);
+  float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
+  float hazeRay=.85+.18*smoothstep(-.28,.14,dir.y);
+  float ridgeFog=clamp(aerial*hazeRay + below*.083,0.,.92);
+  vec3 blue=mix(vec3(.450,.628,.686),vec3(.405,.553,.704),smoothstep(-.27,.24,dir.y));
+  if(kind==46&&lightness>0.&&abs(uv.y)<18.){
+    float spine=abs(uv.y+.61*sin(.16*p.x+.23*p.z));
+    float wet=lightness*(1.-smoothstep(1.70,8.65,spine));
+    float pools=n(p.xz*vec2(.082,.284)+vec2(.17,.51));
+    float ripples=n(p.xz*vec2(.46,.70)+vec2(time*.014,-time*.009));
+    float shine=smoothstep(.37,.73,.58*pools+.42*ripples)+.17*(1.-smoothstep(1.8,4.3,spine));
+    vec3 river=mix(vec3(.101,.205,.193),vec3(.516,.659,.693),clamp(shine,0.,1.));
+    trees=mix(trees,river,wet*(.46+.43*shine)*(1.-ridgeFog*.44)*(1.-.84*scan));
+  }
+  if(kind==46&&openAnbo>.005){
+    float current=n(p.xz*vec2(.35,.51)+vec2(time*.012,-time*.007));
+    vec3 shallows=mix(vec3(.272,.353,.352),vec3(.702,.724,.665),smoothstep(.29,.75,current));
+    trees=mix(trees,shallows,openAnbo*(.68+.14*(1.-ridgeFog)));
+  }
+  if(altitude<.0025)trees=mix(vec3(.081,.196,.251),trees,smoothstep(.0002,.0025,altitude));
+  return ridgeClouds(overGorge(mix(trees,blue,ridgeFog),dir,dist),dir,dist);
+}
+
+void main(){
+  vec3 p=world,N=normalize(normal);
+  vec3 ray=p-eye;
+  float dist=length(ray);
+  vec3 dir=ray/max(dist,.001);
+  if(kind==46){
+    pixel=vec4(taikoiwaTerrain(p,N,dir,dist),1.);
+    return;
+  }
+  if(kind==48){
+    vec3 canopyNormal=normalize(mix(vec3(0.,1.,0.),N,.34));
+    pixel=vec4(taikoiwaTerrain(p,canopyNormal,dir,dist),1.);
+    return;
+  }
+  if(kind==9){
+    pixel=vec4(mountains(p,N,dir,dist),1.);
+    return;
+  }
+  if(kind==34){
+    float d=n(vec2(uv.y*3.7,time*.012));
+    vec3 water=mix(vec3(.128,.265,.29),vec3(.398,.485,.484),smoothstep(.18,.80,d));
+    float haze=1.-exp(-dist*.0017);
+    pixel=vec4(mix(water,vec3(.433,.557,.625),haze*.60),1.);
+    return;
+  }
+  bool underside=dot(N,dir)>0.;
+  bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
+  bool leaf=cutout||kind==19||kind==28||kind==49||kind==50||kind==54||kind==58;
+  float leafCoverage=1.;
+  if(cutout){
+    float mask=leafMask(uv,kind);
+    if(coverageAA>.5){
+      float edge=clamp(fwidth(mask)*.77,.048,.147);
+      leafCoverage=smoothstep(.375-edge,.375+edge,mask);
+      if(leafCoverage<.026)discard;
+    }else if(mask<.375)discard;
+  }
+  if((kind>=18&&kind<=23)||kind==28||kind==56||kind==57){
+    float grainFade=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    if(smoothstep(detailFade.x,detailFade.y,length(ray.xz))>grainFade)discard;
+  }
+  vec2 st=vec2(p.x+p.y*.59,p.z-p.y*.77);
+  // On steep sculpted boulders, a blended vertex normal can select
+  // an axis that is edge-on to the actual face. That projection streaks
+  // moss horizontally. Correct the texture frame without flattening
+  // the directional lighting of neighbouring rounded faces.
+  vec3 dpdx=dFdx(p),dpdy=dFdy(p);
+  vec3 faceNormal=cross(dpdx,dpdy);
+  faceNormal*=inversesqrt(max(dot(faceNormal,faceNormal),1e-12));
+  if(dot(faceNormal,N)<0.)faceNormal=-faceNormal;
+  bool stoneFace=kind==1||kind==8||kind==10||kind==23||kind==26||
+    kind==35||kind==36||kind==41||kind==52||kind==66||kind==72||kind==73;
+  float misaligned=stoneFace?(1.-smoothstep(.23,.86,dot(N,faceNormal))):0.;
+  vec3 planar=mix(N,faceNormal,misaligned*.92);
+  vec3 axes=planar*planar;
+  axes=axes*axes;
+  axes/=max(dot(axes,vec3(1.)),.001);
+  vec4 tile=texture(grain,p.zy*.116)*axes.x+texture(grain,p.xz*.116)*axes.y+texture(grain,p.xy*.116)*axes.z;
+  vec4 fine=texture(grain,p.zy*.63)*axes.x+texture(grain,p.xz*.63)*axes.y+texture(grain,p.xy*.63)*axes.z;
+  float coarse=dot(axes,vec3(n(p.zy*.026),n(p.xz*.026),n(p.xy*.026)));
+  float grove=smoothstep(244.,271.,p.z)*(1.-smoothstep(324.,391.,p.z));
+  float rockGrove=max(grove,.56*forestMood);
+  float breakup=.53*tile.r+.29*fine.r+.18*fine.g;
+  float facing=max(.0,dot(dir,sun));
+  float gloss=.0;
+  vec3 base;
+  float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=leafCoverage;
+  float bladeRib=0.,bladeWet=0.,bladeAge=0.,leafDew=0.,seamShade=1.,leafTransmission=.52;
+  float channel=kind==0?clamp(uv.y,0.,1.):kind==30?1.:0.;
+  float strength=kind==0?.036:.071;
+  vec3 warp=vec3(tile.r-.5,coarse-.5,tile.b-.5)*strength;
+  vec3 warpX=dFdx(warp),warpY=dFdy(warp);
+  vec2 du=dFdx(uv),dv=dFdy(uv);
+  vec3 original=N;
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52||kind==66||kind==73){
+    bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47;
+    bool trail=kind==0;
+    float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
+    bool summit=kind==10||kind==23||kind==66||trail&&p.z>541.;
+    float rockTongue=smoothstep(541.4,549.4,p.z+(tile.r-.5)*2.3)
+      *(1.-smoothstep(2.74,5.92,abs(uv.x)+(coarse-.5)*1.27));
+    if(trail)rockTongue*=1.-.94*shoulder;
+    float rise=trail?smoothstep(${425}.0,443.,p.z)*(1.-smoothstep(538.,${548}.0,p.z)):0.;
+    float forestTread=trail?treadAmount(p.z):0.;
+    float offset=trail?treadOffset(uv.x,p.z):0.;
+    float worn=abs(uv.x-offset)+(.52-.11*rise)*(tile.r-.5)+.87*(coarse-.5);
+    float wear=trail?1.-smoothstep(mix(.72-.18*forestTread,.40,rise),mix(1.54-.14*forestTread,.94,rise),worn):0.;
+    if(trail&&p.z>212.&&p.z<225.&&uv.x>0.){
+      float spur=smoothstep(212.,215.,p.z)*(1.-smoothstep(222.,225.,p.z));
+      wear=max(wear,spur*(1.-smoothstep(.24,.69,abs(uv.x-(p.z-213.)*.78))));
+    }
+    if(trunk){
+      layer=2.;scan=.89;scale=.79;
+      bool alongWood=kind==14||kind==31||kind==37||kind==42||kind==44;
+      vec2 trunkUV=alongWood?vec2(uv.x*.53,uv.y*.079):vec2((p.x+p.z*.65)*.43,p.y*.043);
+      float fibre=alongWood?n(vec2(uv.x*1.93,uv.y*.055)+.034*tile.r)
+        :mix(n(p.zy*vec2(.88,.059)+.028*tile.r),n(p.xy*vec2(.88,.059)+.031*tile.r),N.z*N.z);
+      float split=n(trunkUV*vec2(3.8,1.6)+.019*tile.r);
+      float ageRidges=n(trunkUV*vec2(2.29,.76)+.038*tile.b);
+      float strips=smoothstep(.44,.57,ageRidges)*smoothstep(.26,.56,tile.r);
+      float bark=.47*fibre+.32*split+.21*breakup-.16*strips;
+      base=mix(vec3(.053,.035,.023),vec3(.61,.464,.35),smoothstep(.18,.78,bark));
+      float root=kind==31?.085:kind==14?.113+.114*garden:.28*exp(-uv.y*.65);
+      moss=smoothstep(.621,.76,.71*coarse+.29*tile.r+.30*N.y+root+.10*garden);
+      if(kind==31)moss*=.48+.29*smoothstep(.43,.68,tile.r);
+      if(kind==14)moss*=.58+.42*smoothstep(.15,.67,N.y+.30*coarse);
+      if(kind==37){
+        float silver=smoothstep(.28,.70,.57*fibre+.43*split);
+        base=mix(vec3(.161,.141,.100),vec3(.593,.575,.514),silver);
+        moss*=.23;
+        scan=.78;
+      }
+      if(kind==38){
+        float seams=smoothstep(.43,.69,.47*strips+.53*fibre);
+        base*=.64+.27*seams;
+        base=mix(base,vec3(.276,.185,.101),.32*seams*(1.-moss));
+        moss*=.63+.34*smoothstep(.42,.72,.73*tile.r+.27*breakup);
+        scale=.69;
+      }
+      if(kind==42){
+        float splitRun=smoothstep(.48,.74,.64*split+.36*ageRidges);
+        base*=.76+.25*splitRun;
+        base=mix(base,vec3(.228,.142,.073),splitRun*.26);
+        moss*=.40+.29*smoothstep(.30,.82,N.y);
+        scan=.83;
+      }
+      if(kind==44){
+        float slit=n(vec2((p.x*.81+p.z*.57)*2.04,p.y*.091)+.058*tile.r);
+        float oldWood=smoothstep(.32,.72,.54*slit+.35*fibre+.11*breakup);
+        base=mix(vec3(.061,.045,.036),vec3(.332,.245,.171),oldWood);
+        moss*=smoothstep(.21,.68,N.y+.28*coarse)*.61;
+        scan=.62;scale=1.36;
+      }
+      if(kind==47){
+        float darkFibre=n(vec2((p.x-p.z*.447)*1.9,p.y*.064)+.042*sin(p.y*.82)+.051*tile.r);
+        float checks=smoothstep(.41,.68,.51*darkFibre+.32*fibre+.17*split);
+        base=mix(vec3(.061,.046,.029),vec3(.326,.247,.177),checks);
+        moss*=.66+.31*smoothstep(.23,.76,N.y+.38*coarse);
+        scale=1.48;scan=.62;
+      }
+      moss*=1.-rockGrove*.22;
+      gloss=.15-.09*moss;
+      wetness=(kind==31?.39:kind==38?.43:kind==42?.42:kind==44?.61:.23)*(1.-moss);
+      N=normalize(N+vec3((split-.5)*.43,(coarse-.5)*.08,(ageRidges-.5)*.46));
+    }else if(summit){
+      // Summit slab, not a flat pale tint: slightly darker mica bands,
+      // wet fissures across weathered granite and occasional pale quartz.
+      layer=0.;scan=.69;scale=1.06;
+      vec2 cut=vec2(p.x*.87+p.z*.49,p.z*.87-p.x*.49);
+      float stria=n(cut*vec2(.245,.037)+tile.r*.049);
+      float quartz=fine.g;
+      float vein=n(st*.091+tile.r*.064+fine.r*.023);
+      base=mix(vec3(.203,.175,.168),vec3(.655,.591,.548),.28*stria+.43*breakup+.29*quartz);
+      base*=.55+.53*smoothstep(.30,.58,stria)+.16*smoothstep(.41,.54,vein);
+      moss=smoothstep(.66,.77,.67*coarse+.31*breakup)*(.70+.30*(1.-smoothstep(.36,.88,N.y)));
+      vec2 ridge=cut*vec2(.196,.217);
+      float fault=n(ridge*.77+tile.b*.10)+.36*n(ridge*3.84);
+      float fracture=(1.-smoothstep(.015,.061,abs(fault-.685)))*smoothstep(.34,.65,coarse);
+      float mica=smoothstep(.63,.91,fine.b)*(.40+.60*fine.g);
+      float quartzEdge=(1.-smoothstep(.021,.068,abs(vein-.545)))*smoothstep(.44,.69,breakup);
+      base=mix(base,vec3(.16,.17,.16),fracture*.62);
+      float crystals=smoothstep(.64,.785,n(cut*2.78+.105*fine.g))*mica;
+      float edgeChalk=smoothstep(.28,.83,abs(N.z))*(.33+.67*stria);
+      base=mix(base,vec3(.828,.805,.747),quartzEdge*.31+mica*.15+crystals*.09);
+      base=mix(base,vec3(.417,.403,.390),edgeChalk*.12);
+      if(kind==66){
+        float oxide=.57*n(cut*vec2(.091,.14)+.049*coarse)+.43*stria;
+        base=mix(base*.83,vec3(.452,.369,.373),smoothstep(.41,.70,oxide)*.51);
+        moss*=.22+.57*(1.-smoothstep(.37,.81,N.y));
+        wetness=max(wetness,.16+.42*fracture);
+      }
+      gloss=.11+.16*mica;
+      wetness=fracture*.19;
+      if(trail){
+        vec3 grit=mix(vec3(.114,.102,.078),vec3(.467,.409,.302),breakup);
+        vec3 leafSoil=mix(grit,vec3(.179,.244,.102),coarse*.32*smoothstep(.91,3.2,abs(uv.x)));
+        base=mix(leafSoil,base,rockTongue);
+        moss*=rockTongue;
+        gloss*=rockTongue;
+        wetness*=rockTongue;
+        layer=mix(1.,0.,step(.49,rockTongue));
+        scan*=.22+.53*rockTongue;
+      }
+
+    }else{
+      vec3 granite=mix(vec3(.095,.106,.11),vec3(.5,.498,.463),smoothstep(.14,.88,breakup));
+      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41||kind==52||kind==73)?0.:1.;
+      scan=kind==26?.82:kind==8?.67:.79;scale=kind==8?.99:kind==30?1.87:kind==52?2.4:.56;
+      if(kind==26||kind==30)granite=mix(vec3(.131,.171,.175),vec3(.71,.675,.594),smoothstep(.09,.83,breakup));
+      if(kind==52){
+        // Small submerged quartz and iron-stained faces. The mineral tone
+        // follows the actual pebbles, not a printed gravel bed.
+        float mineral=n(vec2(uv.x*.23,p.x*.47+p.z*.37));
+        float brightness=smoothstep(.21,.81,.55*fine.b+.45*coarse);
+        vec3 quartz=mix(vec3(.31,.329,.31),vec3(.81,.769,.657),brightness);
+        vec3 oxide=mix(vec3(.29,.224,.152),vec3(.59,.419,.253),brightness);
+        granite=mix(oxide,quartz,smoothstep(.32,.69,mineral));
+        scan=.31;rough=.71;
+      }
+      if(kind==35)granite=mix(vec3(.171,.153,.125),vec3(.62,.551,.447),smoothstep(.16,.87,breakup));
+      if(kind==41){
+        granite=mix(vec3(.074,.101,.107),vec3(.460,.457,.399),smoothstep(.13,.9,breakup));
+        granite*=.74+.28*smoothstep(.33,.77,fine.r);
+        scan=.82;scale=.79;
+      }
+      if(kind==36||kind==73){
+        float stratum=n(vec2(p.x*.127+p.z*.21,p.y*.93-p.z*.071)+vec2(.046*tile.r,.028*fine.g));
+        float cleft=smoothstep(.54,.76,stratum);
+        float mica=smoothstep(.53,.74,fine.b);
+        granite=mix(vec3(.093,.126,.136),vec3(.487,.478,.414),.31*breakup+.59*cleft+.10*mica);
+        granite*=.73+.33*smoothstep(.38,.56,coarse);
+        scan=.77;scale=.93;
+      }
+      if(trail){
+        vec3 soil=mix(vec3(.128,.084,.06),vec3(.57,.405,.265),smoothstep(.18,.83,breakup));
+        base=mix(granite*.84,soil,.72);
+        layer=(wear>.3)?3.:4.;scan=wear>.3?.85:.76;scale=wear>.3?.83:.68;
+        float cliff=gorgeGranite(p,uv.x,N);
+        if(cliff>.04){
+          float pulse=p.y*1.96+p.z*.08+.25*sin(p.z*1.71+p.x*.93);
+          float split=(1.-smoothstep(.023,.142,abs(fract(pulse)-.315)))*(.32+.68*coarse);
+          vec3 g=mix(vec3(.102,.148,.149),vec3(.421,.416,.353),.58*tile.r+.42*fine.g);
+          base=mix(base,g*(1.-.26*split),cliff);
+          layer=cliff>.42?0.:1.;scale=.82;scan=.76;
+          wetness=max(wetness,.38*cliff+.21*cliff*split);
+        }
+        if(forestTread>.002){
+          float edge=1.-smoothstep(.64,1.65,abs(uv.x-offset));
+          float ditch=smoothstep(.11,.46,abs(uv.x-offset))*(1.-smoothstep(.54,1.1,abs(uv.x-offset)));
+          float soilNoise=n(p.xz*vec2(.611,.35)+vec2(.034,coarse*.24));
+          float rainTrack=(1.-smoothstep(.051,.159,abs(soilNoise-.50)))*ditch*(.36+.64*coarse);
+          float scar= .12+.44*smoothstep(.42,.78,.61*tile.r+.39*fine.g);
+          vec3 mineral=mix(vec3(.305,.230,.178),vec3(.55,.463,.324),scar);
+          vec3 humus=mix(vec3(.13,.113,.077),vec3(.292,.301,.193),scar);
+          float damp=smoothstep(.23,.73,.54*tile.b+.46*soilNoise+.28*rainTrack);
+          vec3 floorTint=mix(mineral,humus,damp*.86);
+          base=mix(base,floorTint,forestTread*edge*(.43+.49*wear));
+          wetness=max(wetness,forestTread*edge*rainTrack*.48);
+          gloss+=rainTrack*.154*forestTread;
+        }
+        if(rise>.0){
+          float erosion=.48*n(vec2(p.x*.42,p.z*.16)+fine.g*.059)+.35*fine.r+.17*coarse;
+          float rut=(.73+.46*smoothstep(.24,.75,erosion))*rise*wear;
+          float channel=n(vec2(p.x*.55+p.z*.142,p.z*.043+.076*tile.g));
+          float rill=(1.-smoothstep(.013,.069,abs(channel-.489)))
+            *smoothstep(.40,.69,.57*coarse+.43*fine.r);
+          vec3 wetClay=mix(vec3(.423,.339,.259),vec3(.19,.137,.105),rill*.78);
+          base=mix(base,wetClay*(.65+.67*erosion),rut*.785);
+          wetness=max(wetness,rise*rill*.51);
+          scan*=1.-.24*rise*wear;
+        }
+      }else base=granite;
+      float cover=.39*tile.r+.37*coarse+.24*fine.r+.17*N.y+.055*garden;
+      if(kind==8)cover-=.22;
+      if(kind==20||kind==30)cover-=.19;
+      if(kind==52)cover-=.34;
+      if(kind==26)cover-=.079;
+      if(kind==36)cover+=.08*uv.y-.077;
+      if(kind==73){
+        float joint=p.y*3.8+p.z*.37+1.13*sin(p.z*.51)+1.2*(tile.r-.5);
+        float ledge=1.-smoothstep(.042,.16,abs(fract(joint)-.23));
+        float flake=smoothstep(.38,.71,n(vec2(p.z*.243+.51*p.x,p.y*.49)));
+        float seep=smoothstep(.49,.80,n(vec2(p.z*.86+p.x*.71,p.y*.066)));
+        float salt=smoothstep(.57,.78,.61*tile.r+.39*fine.g);
+        base*=.69+.25*flake+.18*salt;
+        base=mix(base,vec3(.19,.226,.219),(.18+.26*seep)*ledge);
+        cover+=.22*ledge+.16*seep+.21*smoothstep(.15,.78,N.y)-.263;
+      }
+      moss=smoothstep(.55,.677,cover)*(1.-wear);
+      if(kind==41)moss=max(moss*.35,smoothstep(.225,.759,uv.y+(fine.r-.50)*.26)*.95);
+      float byCreek=(1.-smoothstep(89.,111.,p.z))+.7*(smoothstep(123.,130.,p.z)*(1.-smoothstep(138.,146.,p.z)));
+      wetness=max(wetness,clamp((.16+.84*byCreek)*smoothstep(.31,.64,tile.b+.17*(1.-original.y)),0.,1.)*(1.-moss));
+      if(shoulder>.0){
+        // Forest soil/cliff transition on the outside of the exposed shelf.
+        float profile=smoothstep(.22,.7,.42*coarse+.24*tile.r+.34*fine.r);
+        layer=1.;scale=.64;scan=.56;
+        moss=max(moss,shoulder*(.33+profile*.55));
+        base=mix(base,vec3(.143,.206,.102),shoulder*.48);
+        wetness*=.68;
+      }
+      if(kind==26||kind==30||kind==52)wetness=max(wetness,(kind==30?.94:kind==52?.52:.57)*(1.-moss));
+      wetness=max(wetness,rockGrove*(trail?.36:.29)*smoothstep(.23,.74,tile.b+.17*(1.-original.y))*(1.-moss));
+      if(kind==36||kind==73)wetness=max(wetness,(.24+.68*(1.-uv.y))*(1.-moss));
+      if(kind==41)wetness=max(wetness,(.20+.61*uv.y)*(1.-moss*.82));
+      gloss+=(trail?.11:(kind==20||kind==26)?.42:.37)*(1.-moss);
+      moss*=1.-channel*.81;
+      wetness=max(wetness,channel*.77);
+    }
+    vec3 green=mix(vec3(.025,.091,.044),vec3(.51,.578,.201),
+      smoothstep(.28,.88,.45*tile.r+.32*fine.r+.23*fine.g));
+    vec3 wetMoss=mix(vec3(.023,.099,.063),vec3(.243,.493,.191),
+      smoothstep(.24,.77,.44*tile.r+.43*fine.r+.13*fine.g));
+    green=mix(green,wetMoss,rockGrove*.86);
+    base=mix(base,green,moss)*(.82+.36*fine.b);
+    if(dist<13.&&materialMix<.9){
+      float pores=smoothstep(.42,.74,fine.b*.8+.2*fine.g);
+      base*=mix(1.,.87+.28*pores,(1.-smoothstep(6.,13.,dist))*(trunk?.24:.76));
+    }
+    N=normalize(N+(fine.rgb-.5)*vec3(.36,.21,.39)*(1.-.59*materialMix)+(tile.rgb-.5)*.17);
+  } else if(kind==33){
+    // Small shadow notches between broadleaf clusters; near canopy isn't
+    // painted onto the distant mountains and doesn't use flat billboards.
+    float leaves=.46*n(p.xz*2.8)+.34*n(p.zy*3.37)+.20*n(p.xy*6.4);
+    float cavity=smoothstep(.19,.62,leaves);
+    base=mix(vec3(.036,.107,.055),vec3(.293,.428,.153),cavity*.79+.21*coarse);
+    base=mix(base,vec3(.368,.426,.146),smoothstep(.55,.76,tile.r)*.34);
+    float foliageTrace=.58*n(p.xz*vec2(6.1,7.6))+.42*n(p.xy*8.7);
+    base*=mix(.63,1.06,smoothstep(-.50,.83,N.y))*(.79+.35*smoothstep(.33,.71,foliageTrace));
+    N=normalize(N+vec3(fine.r-.5,leaves-.48,fine.g-.5)*.48);
+    gloss=.035+.056*cavity;
+  } else if(kind==18||kind==28||kind==43||kind==45||kind==69){
+    float tiny=smoothstep(.18,.82,.45*tile.r+.33*fine.b+.22*fine.g);
+    base=mix(vec3(.063,.132,.044),vec3(.41,.548,.152),tiny);
+    base=mix(base,vec3(.296,.37,.087),.18*smoothstep(.39,.73,coarse));
+    vec3 damp=mix(vec3(.036,.153,.088),vec3(.302,.517,.212),tiny);
+    base=mix(base,damp,max(rockGrove*.78,kind==45?.88:0.));
+    base*=.93+.14*fine.g;
+    if(N.y<.28)base*=.72+.2*tile.r;
+    gloss=.038+.065*tiny;
+    if(kind==28)base*=mix(.54,1.07,uv.y)*(1.0-.16*smoothstep(.55,.91,fine.g));
+    if(kind==43)base*=mix(vec3(.79,.92,.67),vec3(.99,1.07,.96),smoothstep(.26,.81,uv.x));
+    if(kind==69){
+      base=mix(vec3(.074,.141,.066),vec3(.276,.379,.124),tiny)*
+        (.76+.22*smoothstep(.32,.81,uv.x));
+      wetness=.33;rough=.87;gloss=.035;
+    }
+  } else if(kind==50){
+    if(dot(N,dir)>0.)N=-N;
+    vec2 cell=floor(uv*2.);
+    vec2 across=clamp((fract(uv*2.)*384.-8.5)/367.,0.,1.);
+    vec3 mapped=leafInk>.001?texture(leafAtlas,uv).rgb:vec3(.37,.54,.49);
+    mapped=mix(vec3(.37,.54,.49),mapped,leafInk);
+    float breadth=1.-abs(across.x-.5)*2.;
+    float mainRib=(1.-smoothstep(.012,.082,abs(across.x-.5)))*(1.-across.y*.68);
+    bladeRib=clamp(.75*mainRib+.45*smoothstep(.46,.77,mapped.r),0.,1.);
+    bladeAge=clamp(lightness*.83,0.,1.);
+    float a=clamp(mapped.b*.82+bladeAge*.34+fine.b*.14-.15,0.,1.);
+    vec3 shaded=mix(vec3(.089,.217,.103),vec3(.299,.511,.190),a);
+    vec3 fresh=mix(vec3(.106,.279,.093),vec3(.449,.572,.158),a);
+    shaded=mix(shaded,fresh,smoothstep(.5,1.,cell.y)*(.39+.49*cell.x));
+    if(cell.x>.5&&cell.y<.5)shaded=mix(shaded,vec3(.182,.392,.133),.27*a);
+    float rim=smoothstep(.78,.995,1.-breadth)*smoothstep(.48,.87,mapped.b);
+    base=shaded*(.82+.26*mapped.b);
+    float seam=smoothstep(.39,.65,mapped.r)*leafInk;
+    base*=.87+.26*smoothstep(.38,.62,mapped.b);
+    vec3 dryRib=vec3(.393,.538,.196);
+    base=mix(base,dryRib,max(.28*bladeRib,.47*seam));
+    base=mix(base,base*vec3(1.19,.99,.57),rim*.47);
+    rough=clamp(mapped.g+.086*fine.b,.22,.79);
+    bladeWet=(1.-smoothstep(.28,.57,mapped.g))*(1.-.42*bladeRib);
+    wetness=.28*bladeWet+.16;
+    gloss=.08+.088*bladeWet;
+    if(dist<9.&&leafInk>.05){
+      // A true UV-space bump, on top of the curved, triangulated lamina.
+      // Long-range leaves keep the Blender silhouette without extra taps.
+      float h=mapped.r;
+      float dxLeaf=texture(leafAtlas,uv+vec2(1./768.,0.)).r-h;
+      float dyLeaf=texture(leafAtlas,uv+vec2(0.,1./768.)).r-h;
+      vec3 T=dpdx*dv.y-dpdy*du.y,B=dpdy*du.x-dpdx*dv.x;
+      float signUV=sign(du.x*dv.y-dv.x*du.y);
+      vec3 t=T*signUV*inversesqrt(max(1e-12,dot(T,T)));
+      vec3 b=B*signUV*inversesqrt(max(1e-12,dot(B,B)));
+      float detail=(1.-smoothstep(2.8,9.,dist))*leafInk;
+      N=normalize(N-(t*dxLeaf+b*dyLeaf)*detail*1.30);
+    }
+  } else if(kind==54||kind==58){
+    if(dot(N,dir)>0.)N=-N;
+    float rib=1.-smoothstep(.014,.052,abs(uv.x-.5));
+    float vein=1.-smoothstep(.022,.19,abs(fract(uv.y*10. + abs(uv.x-.5)*2.4)-.5));
+    float age=clamp(.61*lightness+.23*tile.g+.16*fine.b,0.,1.);
+    vec3 shade=mix(vec3(.055,.159,.081),mix(vec3(.269,.405,.179),vec3(.374,.518,.177),
+                   smoothstep(.37,.72,coarse)),smoothstep(.40,.85,age));
+    base=shade*(.87+.13*uv.y)+vec3(.041,.062,.013)*vein;
+    base=mix(base,vec3(.363,.477,.148),rib*.63);
+    if(kind==58){
+      float serration=smoothstep(.30,.50,abs(uv.x-.5))*
+        smoothstep(.52,.79,fine.b)*smoothstep(.14,.62,uv.y);
+      base=mix(base*vec3(1.04,1.09,.81),vec3(.331,.465,.111),serration*.31);
+    }
+    gloss=.169;rough=(kind==58?.29:.33)+.19*breakup;wetness=.52;
+    if(cuticleMix>.002&&dist<26.){
+      vec2 leafUV=(vec2(kind==58?260.:4.,4.)+clamp(uv,0.,1.)*248.)/vec2(512.,256.);
+      vec4 cuticle=texture(cuticleMap,leafUV);
+      float degree=cuticleMix*(1.-smoothstep(16.,26.,dist));
+      float cells=smoothstep(.35,.77,cuticle.b+.12*fine.r);
+      float branch=smoothstep(.593,.821,cuticle.r);
+      float soft=smoothstep(.28,.67,cuticle.b);
+      vec3 tissue=mix(vec3(.044,.146,.066),vec3(.325,.436,.119),soft*.79+.19*age);
+      tissue=mix(tissue,mix(vec3(.235,.346,.141),vec3(.427,.497,.174),age),branch*.41);
+      tissue*=.836+.246*cells;
+      base=mix(base,tissue,degree*.88);
+      float oily=1.-smoothstep(.29,.52,cuticle.g);
+      rough=mix(rough,cuticle.g+(underside?.155:.015),degree*.88);
+      wetness=mix(wetness,.18+.52*oily,degree*(underside?.60:.95));
+      gloss=mix(gloss,.093+.22*oily,degree*(underside?.46:.94));
+      bladeAge=mix(age,soft,degree*.72);
+      bladeRib=max(branch,rib*.65);
+      leafTransmission=mix(leafTransmission,1.-cuticle.a,degree);
+      if(dist<7.2&&fineTier>.5){
+        float dxLeaf=texture(cuticleMap,leafUV+vec2(1./512.,0.)).r-cuticle.r;
+        float dyLeaf=texture(cuticleMap,leafUV+vec2(0.,1./256.)).r-cuticle.r;
+        vec3 T=dpdx*dv.y-dpdy*du.y,B=dpdy*du.x-dpdx*dv.x;
+        float signUV=sign(du.x*dv.y-dv.x*du.y);
+        vec3 t=T*signUV*inversesqrt(max(1e-12,dot(T,T))),b=B*signUV*inversesqrt(max(1e-12,dot(B,B)));
+        N=normalize(N-(t*dxLeaf+b*dyLeaf)*degree*.96*(1.-smoothstep(3.,7.2,dist)));
+      }
+    }
+    // Glassy film traces short runs along the blade, not white painted
+    // dots. When the real highlight is hidden there is no apparent glow.
+    if(fineTier>.5&&dist<4.3&&!underside){
+      float strands=1.-smoothstep(.025,.091,abs(fract(uv.x*12.4+.26*uv.y)-.5));
+      float cluster=smoothstep(.69,.83,n(vec2(uv.y*4.7+.19*fine.r,uv.x*3.6+.49)));
+      leafDew=strands*cluster*(1.-smoothstep(1.2,4.3,dist))*(1.-.55*vein)*(1.-rib);
+    }
+  } else if(kind==74){
+    if(dot(dir,N)>0.)N=-N;
+    float blade=smoothstep(.10,.83,uv.y);
+    float rib=(1.-smoothstep(.03,.22,abs(uv.x-.51)))*blade;
+    vec3 low=mix(vec3(.039,.127,.083),vec3(.134,.311,.110),breakup);
+    vec3 tip=mix(vec3(.134,.260,.095),vec3(.487,.542,.177),.58*coarse+.42*fine.r);
+    base=mix(low,tip,blade*.69)*(1.+rib*.18)*(.63+.37*lightness);
+    wetness=.44+.27*blade;rough=.66-.27*rib;gloss=.08+.15*blade;
+  } else if(kind==51){
+    float stalk=.39*coarse+.36*fine.r+.25*tile.b;
+    base=mix(vec3(.059,.068,.036),vec3(.282,.244,.093),smoothstep(.27,.77,stalk));
+    gloss=.07;wetness=.19;rough=.79;
+  } else if(leaf){
+    if(dot(N,dir)>0.)N=-N;
+    float variation=.52*tile.r+.3*fine.g+.18*uv.y;
+    base=mix(vec3(.052,.146,.058),vec3(.44,.65,.184),variation);
+    if(kind==40){
+      float lower=.38+.62*smoothstep(.04,.85,uv.y);
+      base=mix(vec3(.029,.133,.057),vec3(.394,.552,.208),variation)*(.84+.16*lower);
+    }else if(kind==6||kind==25)base*=vec3(.73,.81,.88);
+    else if(kind==19){
+      float rib=(1.-smoothstep(.0,.096,abs(uv.x-.48)))*(1.-smoothstep(.15,1.,uv.y));
+      base*=vec3(.83,.92,.78)*(.76+.24*tile.r+.23*fine.r+.19*rib);
+    }
+    else if(kind==49){
+      float rib=(1.-smoothstep(.0,.063,abs(uv.x-.5)))*(1.-smoothstep(.37,1.,uv.y));
+      float side=smoothstep(.05,.52,abs(uv.x-.5));
+      base=mix(vec3(.041,.151,.063),vec3(.199,.513,.181),variation*.94)*(.99-.22*side);
+      base=mix(base,vec3(.255,.401,.184),rib*.37);
+    }else base*=.88+.24*cos(uv.y*53.+sin(uv.x*11.));
+    base=mix(base,base*vec3(.78,.95,.93),rockGrove*.66);
+    gloss=.085+rockGrove*.066*smoothstep(.48,.73,fine.b);
+  } else if(kind==27){
+    float fray=texture(grain,vec2(uv.x*1.3+uv.y*.27,uv.y*1.4-time*.38)).r;
+    opacity=(1.-smoothstep(.31,1.,abs(uv.x)))*smoothstep(.28,.58,fray)*uv.y*(1.-uv.y)*1.76;
+    base=vec3(.746,.795,.774);
+  } else if(kind==4||kind==24||kind==75) {
+    bool cascade=kind==24&&p.z<61.;
+    bool ford=kind==24&&!cascade;
+    vec2 at=ford?vec2(uv.x*.21,uv.y*.32):cascade?vec2(uv.x*.47,uv.y*.38):p.xz*vec2(.14,.26);
+    float speed=ford?-.27:cascade?.58:.178;
+    vec4 flow=texture(grain,at+vec2(.041*time,speed*time));
+    vec4 wake=texture(grain,at*vec2(.56,1.55)+vec2(-time*.023,speed*1.45*time));
+    float current=n(at*vec2(3.6,.52)+vec2(.02*time,(speed*1.31)*time));
+    float gravel=texture(grain,st*.74+flow.b*.022).r;
+    float eddy=n(st*.057+vec2(.0,.017*time));
+    float whitewater=cascade?.104:ford?-.022:-.03;
+    float foam=smoothstep(.573,.715,.31*flow.r+.19*wake.r+.24*current+.26*eddy+.04*abs(uv.x)+whitewater);
+    N=normalize(original+vec3((flow.r-.5)*.85,0.,(wake.r-.5)*.74));
+    float glint=.025+.975*pow(1.-clamp(dot(-dir,N),.0,1.),4.35);
+    opacity=clamp(.274+glint*.62+foam*.43+(cascade?.25:.0),.18,.97);
+    opacity*=mix(1.,.065,smoothstep(.76,1.04,abs(uv.x)));
+    if(kind==75)opacity*=lightness*.71;
+    vec3 shallows=mix(vec3(.043,.175,.16),vec3(.225,.378,.326),gravel);
+    vec3 rayReflection=reflect(dir,N);
+    vec3 reflected=skyColor(rayReflection)*.69+vec3(.028,.047,.07);
+    if(probeMix>.01)reflected=mix(reflected,tone(probe(rayReflection,cascade?2.74:1.73))*.73,probeMix*.82);
+    vec3 wet=mix(shallows,reflected,.05+min(.91,glint*.81+current*.093));
+    wet+=vec3(.18,.27,.32)*smoothstep(.56,.7,current)*glint*.32;
+    wet=mix(wet,vec3(.90,.934,.921),(cascade?.97:.85)*foam);
+    wet+=.75*vec3(.69,.84,1.)*pow(max(0.,dot(reflect(dir,N),sun)),35.);
+    base=wet;gloss=.24;
+  } else if(kind==55){
+    if(dot(N,dir)>0.)N=-N;
+    // The nurse log opening is an annular shell; the fitted grain is
+    // darkest deeper inside, and lighter along torn fibres on the lip.
+    float pore=n(vec2(uv.x*13.8,uv.y*.53)+vec2(.057*tile.r,.13));
+    float split=smoothstep(.37,.71,.65*pore+.35*tile.r);
+    float depth=smoothstep(.03,.77,uv.y);
+    vec3 bark=mix(vec3(.081,.048,.029),vec3(.363,.249,.152),split);
+    base=bark*(.91-.59*depth)*(.88+.24*fine.r);
+    rough=.76+.12*coarse;
+    wetness=.21+.37*split*depth;
+    gloss=.046+.08*split;
+  } else if(kind==53){
+    if(dot(N,dir)>0.)N=-N;
+    // Decayed Cryptomeria: narrow raised latewood follows the exposed
+    // endgrain rather than the world axes. Sapwood is warm but never polished.
+    float f=uv.y*12.9+1.37*(tile.r-.5)+.52*n(st*1.88+vec2(uv.x,.41));
+    float cell=fract(f);
+    float ring=smoothstep(.70,.84,cell)*(1.-smoothstep(.895,.977,cell));
+    float checking=n(vec2(uv.x*7.12,uv.y*.39)+st*.027);
+    float rot=smoothstep(.49,.81,.43*coarse+.57*fine.r);
+    vec3 heart=mix(vec3(.105,.060,.036),vec3(.433,.246,.123),.44+.39*coarse);
+    vec3 sap=mix(vec3(.204,.131,.074),vec3(.60,.389,.206),fine.b*.65+.22);
+    base=mix(heart,sap,smoothstep(.46,.95,uv.y)*.79);
+    base*=1.-ring*.18-rot*.23-.20*smoothstep(.66,.78,checking);
+    // Fissures in the years-old break keep the deep heartwood dark.
+    // On old broken wood the damp fibres never look like exposed bone.
+    float ruin=smoothstep(.32,.72,.50*checking+.39*tile.r+.11*fine.r);
+    if(p.z>270.&&p.z<301.)base*=mix(vec3(.56,.54,.47),vec3(.96,.85,.70),ruin);
+    gloss=.063+.084*rot;
+    wetness=.23+.19*rot;
+    rough=.79;
+  } else if(kind==32){
+    float cracks=n(st*vec2(.37,1.9)+vec2(fine.r*.058,tile.r*.012));
+    float knots=n(p.xy*.63+fine.r*.11);
+    base=mix(vec3(.097,.054,.027),vec3(.534,.377,.205),smoothstep(.16,.79,knots));
+    float latewood=smoothstep(.38,.63,cracks);
+    base*=.63+.48*latewood+.19*tile.g;
+    base=mix(base,base*vec3(.51,.57,.57),smoothstep(.63,.76,fine.r)*.77);
+    gloss=.073;
+  } else if(kind==56||kind==57){
+    float vein=(1.-smoothstep(.016,.10,abs(uv.x-.50)))*(1.-.47*uv.y);
+    float lace=(1.-smoothstep(.05,.20,abs(fract(uv.y*8.+abs(uv.x-.5)*2.05)-.50)));
+    float rot=smoothstep(.35,.78,.54*tile.r+.46*fine.g);
+    float edge=smoothstep(.43,.90,abs(uv.x-.5)*1.93+.24*fine.b);
+    vec3 umber=mix(vec3(.105,.057,.030),vec3(.451,.287,.107),.48*lightness+.52*rot);
+    vec3 faded=mix(vec3(.154,.080,.035),vec3(.608,.399,.148),.62*lightness+.38*fine.g);
+    base=(kind==56?umber:faded)*(.97+.13*lace+.20*vein-.20*edge);
+    float wet=1.-smoothstep(.34,.71,fine.b+.14*vein);
+    wetness=.15+.47*wet;rough=.57+.23*rot;gloss=.076+.082*wet;
+  } else if(kind==17||kind==21){
+    float autumn=.8*coarse+.2*tile.r;
+    base=mix(vec3(.153,.064,.029),vec3(.613,.393,.170),smoothstep(.24,.72,autumn));
+    base=mix(base,vec3(.24,.327,.112),.54*smoothstep(.57,.76,tile.r));
+    gloss=.046;
+  } else if(kind==70||kind==71){
+    if(dot(N,dir)>0.)N=-N;
+    vec2 at=vec2(uv.x*3.7+p.z*.034,uv.y*.87+p.x*.14);
+    float orange=smoothstep(.21,.74,.58*n(at*.58)+.27*n(at*2.48)+.15*fine.b);
+    float grain=smoothstep(.51,.79,n(at*vec2(3.8,1.56)));
+    vec3 under=mix(vec3(.296,.128,.067),vec3(.666,.315,.139),orange);
+    vec3 peel=mix(vec3(.160,.088,.057),vec3(.474,.311,.225),fine.r);
+    base=mix(under,peel,kind==71?.77:grain*.31);
+    float mossLine=smoothstep(.67,.87,coarse+.096*tile.b)*(1.-smoothstep(.55,3.2,p.y-eye.y));
+    base=mix(base,vec3(.143,.242,.097),mossLine*.37);
+    gloss=kind==71?.086:.36;
+    wetness=kind==71?.23:.43;
+    rough=kind==71?.78:.47+.18*grain;
+  } else if(kind==64){
+    if(dot(N,dir)>0.)N=-N;
+    // Amber-red cavities and old ruptures where the root arches over
+    // the trail. Unlike the log's cut end, grain runs along the split.
+    float rasp=n(vec2(uv.x*8.3+.077*tile.b,uv.y*1.65));
+    float checks=smoothstep(.34,.72,.44*rasp+.31*fine.r+.25*tile.g);
+    float heart=smoothstep(.30,.79,.68*coarse+.32*fine.b);
+    vec3 cedar=mix(vec3(.124,.055,.039),vec3(.452,.255,.151),checks);
+    base=mix(cedar,vec3(.548,.377,.226),.31*heart);
+    base*=1.-.22*smoothstep(.559,.69,rasp);
+    gloss=.064;wetness=.42;rough=.80;
+  } else if(kind==61){
+    // Flat-moist masonry with wide runs under the roof and fine white
+    // calcium marks, rather than wood grain pasted onto a wall.
+    vec2 at=vec2(p.x*.59+p.z*.44,p.y);
+    float streak=smoothstep(.48,.75,n(at*vec2(3.8,.29)+vec2(.026*fine.g,.15)));
+    float pale=smoothstep(.34,.72,.53*fine.r+.47*tile.g);
+    float damp=(1.-smoothstep(15.91,17.43,p.y))*(.47+.53*streak);
+    base=mix(vec3(.606,.577,.484),vec3(.744,.703,.596),pale);
+    base*=1.-.26*damp-.105*streak;
+    base=mix(base,vec3(.257,.329,.195),smoothstep(.68,.90,tile.r+.16*damp)*.17);
+    wetness=damp*.39;rough=.86;gloss=.037;
+  } else if(kind==72){
+    vec2 cut=vec2(p.x*.76+p.z*.49,p.z*.84-p.x*.41);
+    float grainBand=n(cut*vec2(1.61,.46)+p.y*.59);
+    float damp=smoothstep(.34,.79,.48*tile.r+.35*coarse+.17*grainBand);
+    float oxide=smoothstep(.41,.77,.57*grainBand+.43*n(cut*.91));
+    float edge=1.-smoothstep(.4,.98,N.y);
+    float mica=smoothstep(.54,.88,.63*fine.g+.37*tile.b);
+    base=mix(vec3(.242,.231,.203),vec3(.467,.455,.397),.39*breakup+.34*grainBand+.27*oxide);
+    base=mix(base,vec3(.553,.515,.458),mica*.18);
+    moss=smoothstep(.51,.78,.62*damp+.22*edge+.16*n(st*.34))*(.42+.58*edge);
+    base=mix(base,vec3(.204,.273,.126),.63*moss);
+    wetness=.20+.39*damp;rough=.65-.12*damp-.14*mica;gloss=.10+.14*mica;
+    layer=0.;scale=.71;scan=.49;
+  } else if(kind==62){
+    float facingGlass=abs(dot(dir,N));
+    float patina=smoothstep(.47,.78,.50*tile.r+.31*fine.r+.19*coarse);
+    vec3 capture=probe(reflect(dir,N),3.0+patina*1.9);
+    vec3 reflectedSky=capture/(.80+.64*capture);
+    base=mix(vec3(.035,.049,.044)*(.66+.49*lightness),reflectedSky,
+             (.17+.29*pow(1.-facingGlass,3.7))*probeMix);
+    base+=vec3(.034,.041,.029)*patina;
+    gloss=.464;wetness=.20;rough=.23+.22*patina;
+  } else if(kind==63||kind==65||kind==67||kind==68){
+    float slot=kind==63?2.:kind==65?3.:kind==67?4.:5.;
+    float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(slot+1.-uv.y)/6.)).a;
+    base=mix(vec3(.177,.135,.096)*(.79+.33*fine.r),vec3(.82,.767,.60),label);
+    rough=.70;gloss=.067;
+  } else if(kind==59){
+    // Galvanized steel holds a cool broad highlight and restrained zinc
+    // mottling, not the same warm wood or near-black handrail material.
+    vec2 at=vec2(p.x*.54+p.z*.71,p.y*.48);
+    float patina=smoothstep(.27,.77,.55*n(at*.48)+.32*fine.r+.13*coarse);
+    float waterTrack=n(vec2(at.x*2.87,at.y*.36)+vec2(.17*coarse,.26));
+    float oxide=smoothstep(.67,.88,waterTrack)*smoothstep(.48,.72,coarse);
+    base=mix(vec3(.218,.265,.253),vec3(.54,.579,.544),patina);
+    base=mix(base,vec3(.228,.218,.157),oxide*.51);
+    rough=.385+.24*patina;wetness=.21+.19*waterTrack;gloss=.43;
+  } else if(kind==60){
+    float sand=smoothstep(.32,.66,.56*fine.r+.44*tile.g);
+    float pores=smoothstep(.56,.75,n(p.xz*3.18+p.y*.87));
+    base=mix(vec3(.206,.218,.194),vec3(.53,.522,.454),sand);
+    base*=1.-.27*pores;
+    base=mix(base,vec3(.132,.214,.100),.53*smoothstep(.56,.82,coarse+.11*fine.r));
+    rough=.90;wetness=.36*pores;gloss=.045;
+  } else if(kind==22){
+    base=mix(vec3(.14,.151,.155),vec3(.355,.271,.179),smoothstep(.34,.74,tile.r));
+    gloss=.34;
+  } else if(kind==7) {
+    // Plaited galvanized steel (the entry rails are the wood material).
+    // Follow the actual tube tangent so each meter cannot restart a
+    // visibly thick copper-looking helix.
+    vec3 tan=dpdy*du.x-dpdx*dv.x;
+    tan*=sign(du.x*dv.y-dv.x*du.y)*inversesqrt(max(1e-12,dot(tan,tan)));
+    float longitudinal=dot(tan,p);
+    float lash=uv.x*7.+longitudinal*29.46;
+    float crest=.5+.5*cos(6.283185*lash);
+    float seam=(1.-smoothstep(.078,.23,abs(fract(lash)-.07)));
+    float filt=1.-smoothstep(.145,.59,fwidth(lash));
+    float pitting=smoothstep(.36,.75,.61*fine.r+.39*tile.r);
+    float oxide=smoothstep(.62,.87,.39*fine.g+.49*tile.r+.12*coarse);
+    vec3 galvanized=mix(vec3(.111,.134,.147),vec3(.361,.395,.401),pitting*.82+.08);
+    galvanized=mix(galvanized,vec3(.284,.214,.153),oxide*.39);
+    base=galvanized*(.81+.18*crest*filt-.105*seam*filt+.23*fine.b);
+    rough=.37+.26*pitting-.08*crest*filt;wetness=.23+.28*pitting;
+    gloss=.31+.106*crest*filt;
+  } else if(kind==11)base=vec3(.275,.19,.156)*(.75+.48*tile.r);
+  else if(kind==15){base=vec3(.102,.194,.217);gloss=.4;}
+  else {
+    vec2 grainUV=vec2((p.z+p.y)*.485,p.x*.079);
+    float lines=n(grainUV*vec2(4.82,.6)+vec2(.034*tile.r,.032*coarse));
+    float timber=smoothstep(.16,.83,.41*n(grainUV)+.23*tile.r+.19*fine.g+.17*lines);
+    float grainFissure=smoothstep(.575,.71,lines)*smoothstep(.32,.67,fine.r);
+    base=mix(vec3(.167,.125,.085),vec3(.604,.514,.394),timber);
+    if(kind==12)base=vec3(.678,.643,.53)*(.82+tile.r*.28);
+    if(kind==16){
+      float stamp=texture(lettering,vec2(uv.x,(uv.y+step(lightness,.7))/6.)).a;
+      base=mix(base*.74,vec3(1.28),stamp);
+    }
+    if(kind==3||kind==29){
+      layer=5.;scan=kind==29?.55:.33;scale=.75;wetness=smoothstep(.46,.72,.68*tile.r+.4*coarse)*.51;
+      base*=.88+.18*fine.b;
+      base=mix(base,base*.48,grainFissure*.43);
+      base=mix(base,vec3(.209,.283,.128),smoothstep(.62,.76,.7*coarse+.22*tile.r)*.79);
+    }
+    gloss=.095;
+  }
+  if(layer>=0.&&materialMix>.01&&dist<50.){
+    vec3 weights=axes;
+    // Bark photo grain follows the dominant axis. Raised moss reduces the
+    // photographed substrate rather than ink-painting the same moss everywhere.
+    float alive=materialMix*(1.-smoothstep(27.,50.,dist))*(1.-.68*moss);
+    if(fineTier<.5&&max(weights.x,max(weights.y,weights.z))>.83)
+      weights=step(vec3(.78),weights);
+    Surface mat;
+    if(kind==29){
+      // The planks span the bridge. Restart the grain for each board so
+      // the photo's seams cannot run along its entire length.
+      float board=floor(p.z*4.+.51);
+      float season=fract(sin(board*.918+9.69)*4372.183);
+      vec3 site=p.zyx*scale+vec3(season*.729,0.,season*.339);
+      mat=sampledSurface(site,weights.zyx,dpdx.zyx*scale,dpdy.zyx*scale,layer,dir.zyx,0.);
+      mat.slope=mat.slope.zyx;
+      float gray=dot(mat.tint,vec3(.3,.59,.11));
+      mat.tint=mix(vec3(gray)*vec3(1.09,1.034,.937),mat.tint,.16+.43*wetness);
+      mat.tint*=.81+.24*season;
+      // Cedar grain is visible at walking distance, but filters away
+      // toward the other bank. Fine cracks follow rather than cross it.
+      float id=floor(p.z*4.+.51),crosscut=fract(p.z*4.+.51);
+      float grainAmp=1.-smoothstep(.017,.076,length(fwidth(p.xz)));
+      float knots=n(vec2(p.x*.78+id*.13,id*.113+2.));
+      float seam=smoothstep(.22,.78,crosscut)*smoothstep(.19,.61,1.-crosscut);
+      float fibre=n(vec2(p.x*2.1+season*3.,(crosscut+.098*knots)*5.9+id*.386));
+      float crack=smoothstep(.54,.83,fibre)*smoothstep(.45,.71,knots)*seam;
+      float patina=smoothstep(.45,.75,n(vec2(p.x*1.9,p.z*.54+id*.021)));
+      mat.tint*=mix(vec3(1.),vec3(.73,.79,.74),.70*patina+.28*(1.-seam));
+      mat.tint*=1.-crack*.45*grainAmp;
+      wetness=max(wetness,patina*.48);
+    }else if(kind==14||kind==31||kind==37||kind==42||kind==44){
+      // Along-axis UVs are transported by the rings of limbs and logs.
+      // Derivatives keep the photographed relief in that same tangent frame.
+      vec2 grainUV=vec2(uv.x,uv.y*.81);
+      vec2 dx=vec2(du.x,du.y*.81),dy=vec2(dv.x,dv.y*.81);
+      vec3 tint=mapped(surfaceColor,grainUV,dx,dy,layer).rgb;
+      vec3 relief=mapped(surfaceRelief,grainUV,dx,dy,layer).rgb;
+      float handed=sign(dx.x*dy.y-dy.x*dx.y);
+      vec3 x=(dpdx*dy.y-dpdy*dx.y)*handed,y=(dpdy*dx.x-dpdx*dy.x)*handed;
+      x*=inversesqrt(max(1e-12,dot(x,x)));
+      y*=inversesqrt(max(1e-12,dot(y,y)));
+      if(kind==37){
+        float gray=dot(tint,vec3(.296,.611,.093));
+        tint=mix(vec3(gray*.97+.074)*vec3(1.058,1.013,.921),tint,.23);
+      }
+      mat=Surface(tint*(kind==31?.79:kind==42?.84:1.),x*(.5-relief.r)+y*(relief.g-.5),relief.b,1.);
+    }else{
+      // Unique material phases on neighbouring stones, with a gentle
+      // domain warp that avoids obvious straight texture repeats.
+      vec3 drift=warp;
+      if(kind==1||kind==8||kind==20||kind==23||kind==26||kind==35||kind==41)
+        drift+=vec3(.133,.049,.089)*uv.x;
+      float nearRelief=(1.-smoothstep(4.2,11.5,dist))*surfaceDetail;
+      float relief=(kind==0?.059:kind==35?.042:kind==1||kind==26||kind==36?.075:.051)*
+        scale*nearRelief*(.54+.46*fineTier)*(1.-.55*moss);
+      mat=sampledSurface(p*scale+drift,weights,dpdx*scale+warpX,dpdy*scale+warpY,layer,dir,relief);
+    }
+    vec3 tint=mat.tint;
+    if(kind==10||kind==23||kind==66||(kind==0&&p.z>545.&&layer<.5)){
+      float value=dot(tint,vec3(.29,.61,.10));
+      tint=mix(tint*.73,vec3(value*.71+.132)*vec3(1.040,.980,.944),.88);
+    }else if(layer<1.5){
+      tint*=1.-wetness*.34;
+      if(kind==35)tint=mix(tint,vec3(.343,.283,.202),.31);
+      if(kind==36)tint*=.77+.24*smoothstep(.15,.75,uv.y);
+      if(kind==41)tint*=.662+.23*smoothstep(.31,.70,coarse);
+      if(kind==8)tint*=.72+.21*coarse+.04*step(p.z,149.);
+      if(kind==26)tint*=mix(vec3(1.),vec3(.76,.86,.89),rockGrove*.63);
+    }else if(layer>2.5&&layer<4.5){
+      tint*=1.-wetness*.22;
+    }
+    base=mix(base,tint,scan*alive);
+    if(kind==44||kind==47)base*=.49+.34*smoothstep(.24,.83,breakup);
+    if(kind==31||kind==38)base*=mix(1.,.81+.13*smoothstep(.28,.73,tile.r),rockGrove);
+    if(kind==0){
+      vec3 sediment=vec3(.282,.337,.319)*(1.+.42*(fine.b-.54));
+      base=mix(base,sediment,channel*.38);
+      if(p.z>541.&&p.z<551.){
+        // Carry moss and loose earth into the weathered edges rather
+        // than switching to stone at a straight route coordinate.
+        float fade=smoothstep(541.,543.,p.z)*(1.-smoothstep(549.7,551.,p.z));
+        float edge=smoothstep(1.13,3.7,abs(uv.x)+.81*(tile.r-.5));
+        vec3 shoreMoss=mix(base,vec3(.199,.293,.126)*(1.+.30*(fine.b-.5)),fade*edge*.50);
+        base=mix(shoreMoss,base,smoothstep(.36,.93,breakup));
+      }
+      vec3 rainClay=base*vec3(.84,.79,.71)+vec3(.022,.009,.008);
+      base=mix(base,rainClay,grove*.51);
+    }
+    vec3 tangent=mat.slope-N*dot(N,mat.slope);
+    float tactile=surfaceDetail*(1.-smoothstep(9.,22.,dist))*(1.-.5*moss);
+    float reliefPower=(kind==3||kind==29)?.68:kind==2?.89:kind==14?.69:1.02;
+    N=normalize(N+tangent*reliefPower*alive*(1.+.32*tactile));
+    if(kind==1||kind==26||kind==36||kind==41)wetness=max(wetness,
+      tactile*.57*smoothstep(.28,.71,1.-mat.rough)*(.44+.56*riverAir)*(1.-.68*moss));
+    seamShade=mix(1.,mat.cavity,alive);
+    rough=mix(rough,mat.rough,alive);
+  }
+  if(kind==10&&p.z>549.){
+    float trace=abs((p.z-552.)-(p.x*.391-.86+.16*sin(p.x*1.57+.11*p.z)));
+    float split=(1.-smoothstep(.032,.104,trace))*smoothstep(-4.62,-3.87,p.x)*(1.-smoothstep(1.94,2.59,p.x));
+    float quartz=smoothstep(.64,.89,n(p.xz*2.40+.037*tile.r));
+    base=mix(base,base*.49,split*.54);
+    base=mix(base,vec3(.848,.817,.734),quartz*.084);
+    float stratum=n(vec2(p.x*.21+p.z*.34,p.y*.39-p.z*.102)+vec2(.049*tile.r,.018*fine.g));
+    float rusty=n(p.xz*.33+.032*tile.b);
+    float iron=smoothstep(.43,.77,rusty)*smoothstep(.11,.64,1.-N.y);
+    base=mix(base,base*vec3(1.01,.81,.65),iron*.27);
+    float darkBand=smoothstep(.58,.77,stratum)*smoothstep(.29,.60,coarse);
+    base*=1.-.17*darkBand;
+    // The old slab is pale only on its high, dry faces. Dark pools
+    // collect in shallow depressions and continue into the worn split.
+    float eroded=n(p.xz*vec2(.15,.23)+vec2(1.74,-.068)+.061*tile.b);
+    float dryRim=smoothstep(.09,.76,.72*N.y+.28*coarse);
+    float puddle=smoothstep(.49,.77,.68*eroded+.32*coarse+.18*split)*dryRim;
+    float seam=smoothstep(.42,.79,n(vec2((p.x+p.z*.61)*.79,p.y*1.42-p.z*.20))
+      +.15*tile.b-.06)*smoothstep(.30,.63,eroded);
+    base=mix(base,base*vec3(.55,.65,.64),max(.34*puddle,.37*seam));
+    float lichen=smoothstep(.62,.86,.53*tile.g+.31*fine.b+.16*eroded)
+      *smoothstep(.30,.68,coarse)*(1.-smoothstep(.26,.58,puddle));
+    base=mix(base,vec3(.335,.389,.246),lichen*.52);
+    wetness=max(wetness,puddle*.72);
+    rough=mix(rough,.29,puddle*.65);
+    // Granite is a collection of grains and slightly different sheets.
+    // In particular the lip faces turn cold rather than reflecting the
+    // same pale light as the flat face next to the player's feet.
+    float cutAxis=(p.z-552.)+p.x*.329+.13*sin(p.x*1.13+(p.z-552.)*.67);
+    float plates=smoothstep(-.66,-.48,cutAxis)*(1.-smoothstep(.04,.23,cutAxis));
+    float lower=smoothstep(.71,.87,cutAxis)*(1.-smoothstep(1.15,1.38,cutAxis));
+    float shell=plates*smoothstep(.12,.78,eroded)+lower*.69;
+    float pits=smoothstep(.56,.88,.52*fine.r+.48*fine.b);
+    float faceAge=(1.-smoothstep(.23,.91,N.y))*.68+.32*shell;
+    base*=mix(vec3(1.039,1.005,1.016),vec3(.70,.769,.804),faceAge);
+    float silver=smoothstep(.25,.76,.52*breakup+.48*fine.r);
+    float cloudy=smoothstep(.32,.76,.57*coarse+.43*eroded);
+    vec3 feldspar=mix(vec3(.224,.224,.259),vec3(.617,.589,.609),silver);
+    base=mix(base,feldspar*(.86+.26*cloudy),openness*.50*(1.-.46*shell));
+    base=mix(base,vec3(.29,.33,.233),lichen*.49+shell*pits*.16);
+    base*=1.-pits*.18*(.26+.74*shell);
+    gloss+=.10*quartz*(1.-darkBand)+.12*puddle+.079*shell;
+  }
+  if(dist<36.&&p.z>120.&&p.z<151.&&
+    (kind==0||kind==1||kind==18||kind==26||kind==30||kind==43||kind==52)){
+    // The capillary band follows the crossing's river cut, rather than
+    // painting every rock beside the trail equally. Water geometry and
+    // transparency are unchanged.
+    float pathX=(4.*sin(p.z*.071)-1.65*sin(p.z*.139)+6.*sin(p.z*.034))*smoothstep(90.,123.,p.z);
+    float shoreX=p.x-pathX;
+    float centre=134.1+1.34*sin(.206*shoreX)+.133*shoreX+.3*sin(.73*shoreX);
+    float breadth=1.56+.38*sin(.26*shoreX+.41)+.10*cos(1.14*shoreX);
+    float freeboard=p.y-(6.25-.056*shoreX+.022*sin(.38*shoreX));
+    float flood=(1.-smoothstep(.50,2.20,abs(p.z-centre)-breadth))
+        *(1.-smoothstep(.21,1.06,freeboard+.21*(tile.r-.5)));
+    float rockSkin=kind==26||kind==30||kind==52||kind==1?1.:.63;
+    float edge=(1.-smoothstep(.052,.186,abs(freeboard-.16+.19*(coarse-.5))))*flood;
+    base=mix(base,base*vec3(.67,.815,.85),flood*.52*rockSkin);
+    base=mix(base,base*vec3(.66,.75,.56),edge*.41*rockSkin);
+    rough=mix(rough,.31,flood*.76*rockSkin);
+    gloss=max(gloss,.27*flood*rockSkin);
+    wetness=max(wetness,.83*flood*rockSkin);
+  }
+  float mossResponse=kind==18||kind==28||kind==43||kind==45?1.:moss;
+  float dew=.0;
+  if(mossResponse>.075&&dist<20.&&kind!=9){
+    vec2 uv,dx,dy;
+    vec3 blend=abs(N);
+    int tangent=blend.x>blend.y&&blend.x>blend.z?0:blend.y>blend.z?1:2;
+    if(tangent==0){uv=p.zy;dx=dpdx.zy;dy=dpdy.zy;}
+    else if(tangent==1){uv=p.xz;dx=dpdx.xz;dy=dpdy.xz;}
+    else{uv=p.xy;dx=dpdx.xy;dy=dpdy.xy;}
+    float scale=mix(.83,1.41,bakedMoss);
+    vec4 micro=textureGrad(mossMicro,uv*scale,dx*scale,dy*scale);
+    float rim=(1.-smoothstep(8.,20.,dist))*smoothstep(.075,.91,mossResponse);
+    float tint=smoothstep(.15,.75,micro.b);
+    vec3 tip=mix(vec3(.59,.715,.55),vec3(1.33,1.21,.956),tint);
+    tip=mix(tip,mix(vec3(.60,.75,.68),vec3(1.17,1.22,1.05),tint),rockGrove);
+    vec2 flex=(micro.rg-.5)*1.15*rim;
+    vec3 slope=tangent==0?vec3(0.,flex.y,flex.x):
+      tangent==1?vec3(flex.x,0.,flex.y):vec3(flex.x,flex.y,0.);
+    if(bakedMoss>.04&&dist<12.&&max(blend.x,max(blend.y,blend.z))<.94){
+      // Blend the neighboring projection only at a close fold; changing
+      // from top to side never leaves a rectangular seam in the moss.
+      vec3 w=blend*blend;
+      int secondary=tangent==0?(w.y>w.z?1:2):tangent==1?(w.x>w.z?0:2):(w.x>w.y?0:1);
+      vec2 uvB=secondary==0?p.zy:secondary==1?p.xz:p.xy;
+      vec2 dxB=secondary==0?dpdx.zy:secondary==1?dpdx.xz:dpdx.xy;
+      vec2 dyB=secondary==0?dpdy.zy:secondary==1?dpdy.xz:dpdy.xy;
+      vec4 second=textureGrad(mossMicro,uvB*scale+vec2(.19,.37),dxB*scale,dyB*scale);
+      vec2 b=(second.rg-.5)*1.15*rim;
+      vec3 normalB=secondary==0?vec3(0.,b.y,b.x):secondary==1?vec3(b.x,0.,b.y):vec3(b.x,b.y,0.);
+      float wB=(secondary==0?w.x:secondary==1?w.y:w.z)/max(.01,w.x+w.y+w.z);
+      slope=mix(slope,normalB,wB*bakedMoss);
+      micro=mix(micro,second,wB*bakedMoss*.77);
+    }
+    float fineGreen=smoothstep(.32,.66,micro.b);
+    vec3 leafDark=vec3(.64,.79,.64),leafVeil=vec3(1.27,1.18,.91);
+    tip=mix(tip,mix(leafDark,leafVeil,fineGreen),bakedMoss*.69);
+    base*=mix(vec3(1.),tip,.90*rim);
+    N=normalize(N+(slope-N*dot(slope,N)));
+    dew=mix(micro.a,max(0.,micro.a-.168)*1.36,bakedMoss)*rim;
+  }
+  if(underside&&(kind==49||kind==50||kind==54||kind==58)){
+    base*=vec3(.91,1.02,.88);
+    wetness*=.48;rough=max(.49,rough);
+    gloss*=.70;
+  }
+  float beam=visibleSun(p,N);
+  const vec3 skylightDirection=normalize(vec3(-.37,.71,-.58));
+  float treeGap=dist<58.?lightPools(p.xz+vec2(.41,.35)*min(6.,dist*.12)):0.;
+  float skyBounce=max(0.,dot(N,skylightDirection));
+  float face=leaf?.095+.905*abs(dot(N,sun)):max(0.,dot(N,sun));
+  float top=.5+.5*N.y,canopy=(.59+.41*beam)*(1.-openness)+openness;
+  vec3 sky=mix(vec3(.234,.299,.353),vec3(.72,.825,.927),top);
+  if(probeMix>.01)sky=mix(sky,forestFill(N),probeMix*(1.-openness)*.71);
+  vec3 bounce=vec3(.157,.198,.064)*(1.-top*.62)*(.51+garden*.43);
+  vec3 fill=(sky+bounce)*(.77+.29*coarse)*(.75+.25*canopy);
+  // Shaded wood has green-blue diffuse fill only; sunlight through the
+  // broken upper canopy brings back the crisp chartreuse at leaf edges.
+  fill*=mix(vec3(1.),vec3(.72,.90,.868)+vec3(.16,.12,.032)*beam,rockGrove*.83);
+  // Soft opposing sky windows interrupt the wall of uniform shadow.
+  // Blend in world coordinates so they are stable through a camera turn.
+  float pocketLight=0.;
+  if(grove>.03){
+    vec2 w0=(p.xz-vec2(-6.1,292.5))*vec2(.118,.09);
+    vec2 w1=(p.xz-vec2(4.1,281.9))*vec2(.146,.126);
+    float lowLight=(1.-smoothstep(16.,35.,dist))*.48+.52;
+    pocketLight=max(.86*exp(-dot(w0,w0)),exp(-dot(w1,w1)))*grove*lowLight;
+    fill+=pocketLight*vec3(.10,.26,.17)*(.42+.58*top);
+  }
+  // Keep the bright patches associated with actual mesh shadows. Cool
+  // diffuse sky fills the back of each object, not its specular layer.
+  fill*=1.-.17*(1.-beam)*(1.-openness)*(.26+.74*(1.-top));
+  fill+=vec3(.18,.39,.42)*treeGap*(.20+.80*skyBounce)*(1.-openness);
+  if(diffuseMix>.007&&dist<52.&&p.z>12.&&p.z<546.){
+    // Fold dynamic direct light over the baked skylight access. The
+    // bake can color the shade but never moves a cast shadow or a beam.
+    bool woodWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71;
+    float upper=leaf?.81:woodWall?.48+.43*smoothstep(.13,.62,uv.y):.16+.17*(1.-top);
+    float influence=smoothstep(12.,23.,p.z)*(1.-smoothstep(528.,546.,p.z));
+    influence*=(1.-openness)*(1.-smoothstep(38.,52.,dist));
+    vec3 room=diffuseField(p,N,upper);
+    fill*=mix(vec3(1.),room,influence);
+  }
+
+  vec3 daylight=mix(vec3(2.94,2.417,1.64),vec3(3.05,2.64,1.70),rockGrove*.64);
+  daylight=mix(daylight,vec3(2.73,2.675,2.492),openness*.74);
+  vec3 direct=daylight*face*beam;
+  direct*=1.+treeGap*(.40+.15*(leaf?1.:0.))*(1.-openness);
+  vec2 nearWindow=(p.xz-vec2(1.12,296.4))*vec2(.245,.16);
+  vec2 farWindow=(p.xz-vec2(-3.23,312.5))*vec2(.185,.115);
+  float windows=max(exp(-dot(nearWindow,nearWindow)),.76*exp(-dot(farWindow,farWindow)));
+  float falling=smoothstep(22.,31.,p.y)*(1.-smoothstep(35.,43.,p.y));
+  vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
+  if(kind==61)fill+=vec3(.17,.162,.115)*(.63+.37*top);
+  vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*lightness*lightness;
+  bool porous=kind==18||kind==28||kind==43||kind==45||kind==69;
+  float coat=wetness*(1.-moss*.89);
+  float r=mix(max(.43,rough),.217,coat*.94);
+  r=max(r,moss*.78+.07);
+  if(leaf)r=(kind==54||kind==58)?rough:kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
+  bool mature=kind==44||kind==47;
+  float barkWet=smoothstep(.52,.77,coarse*.57+.43*tile.b);
+  if(mature)r=max(r,.77-.22*barkWet);
+  if(porous)r=.82+.13*fine.r;
+  vec3 f0=mix(vec3(.033,.036,.032),vec3(.022,.025,.025),coat);
+  if(kind==59)f0=mix(vec3(.17,.21,.19),vec3(.41,.45,.42),smoothstep(.27,.73,.52*tile.r+.48*fine.r));
+  if(kind==7)f0=mix(vec3(.114,.141,.145),vec3(.223,.263,.266),fine.b);
+  if(leaf)f0=kind==50?vec3(.024,.028,.022)+vec3(.007)*bladeWet:vec3(.025,.031,.018);
+  float facingView=clamp(dot(N,-dir),0.,1.);
+  vec3 reflected=reflect(dir,N);
+  vec3 spec=ggxSun(N,-dir,sun,r,f0);
+  vec3 incoming=mix(vec3(.081,.145,.207),vec3(.41,.53,.63),top);
+  if(probeMix>.01&&dist<22.&&((leaf&&dist<10.)||coat>.27)){
+    vec3 capture=probe(reflected,1.6+5.4*r);
+    incoming=mix(incoming,capture/(1.+.55*capture),probeMix*.71*(1.-openness));
+  }
+  float exposed=clamp((.17+.83*gloss)*(1.-moss*.71)+coat*.61+(leaf?.21:0.),.02,1.);
+  if(mature)exposed*=.26+.22*barkWet;
+  if(kind==50)exposed*=.54+.43*bladeWet;
+  if(leaf)exposed*=1.+treeGap*max(0.,skyBounce)*.23;
+  if(kind==26||kind==41||kind==36)exposed*=1.+treeGap*coat*.48;
+  c+=exposed*beam*seamShade*min(vec3(1.29),spec*vec3(2.91,2.37,1.69));
+  if(leafDew>.01){
+    float glint=pow(max(0.,dot(reflected,sun)),79.);
+    c+=leafDew*glint*beam*vec3(.195,.24,.221);
+  }
+  if(dew>.01){
+    float glisten=pow(max(0.,dot(reflected,sun)),42.);
+    c+=dew*glisten*beam*vec3(.19,.251,.221);
+  }
+  c+=exposed*schlick(f0,facingView)*incoming*(.48+.52*canopy)*(1.-r*.56)*.90;
+  if(leaf){
+    float back=max(0.,dot(-N,sun)),through=pow(facing,2.1);
+    if(kind==50){
+      float tissue=(1.-.62*bladeRib)*(.34+.66*bladeAge);
+      vec3 transmission=vec3(.115,.230,.042);
+      c+=transmission*(.043+.072*top+(pow(back,1.61)*beam*(.14+.32*through)))*tissue;
+    }else if(kind==54||kind==58){
+      vec3 transmission=mix(vec3(.103,.216,.070),vec3(.31,.388,.081),bladeAge*.61);
+      float tissue=(.51+.53*leafTransmission)*(1.-.31*bladeRib);
+      c+=transmission*tissue*beam*(.073+.62*pow(back,1.50))*(.39+.61*through)*(1.-.39*top);
+    }else c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top);
+  }
+  if(channel>.05){
+    float ripple=n(p.xz*vec2(.37,.82)+vec2(.026*time,-.19*time));
+    c+=vec3(.024,.042,.036)*smoothstep(.58,.74,ripple)*(.25+.75*beam)*channel;
+  }
+  // A slight cold response in the darkest exposed mineral light; warm
+  // directional highlights remain legible against the shaded ravine.
+  float shadowTone=1.-smoothstep(.18,.70,beam);
+  if((kind==1||kind==41||kind==36||kind==26||kind==73)&&dist<26.){
+    float mineralPatch=smoothstep(.35,.75,.54*coarse+.46*tile.g);
+    c*=mix(vec3(1.),vec3(.76,.91,1.05),shadowTone*mineralPatch*.21);
+  }
+  if(kind==4||kind==24||kind==27)c=mix(c,base*base,(kind==24||kind==27)?.79:.67);
+  if(kind==15)c+=vec3(.1,.17,.16)*(.23+.54*(1.-tile.r));
+  vec3 col=tone(c);
+  if(dist<25.&&forestMood>.04&&(kind==18||kind==43||kind==49||kind==54||kind==58||kind==69)){
+    // Cool reflected light in the near shadows; preserve the contrast
+    // between leaf surfaces, deep hollows and rain-dark wood.
+    float pocket=1.-smoothstep(.13,.51,col.g);
+    float growth=.49+.51*smoothstep(.24,.73,breakup);
+    col+=vec3(.012,.047,.019)*growth*pocket*forestMood*(1.-smoothstep(8.,25.,dist));
+  }
+  float humid=1.-smoothstep(1.75,12.2,p.y-eye.y);
+  float fogScale=(.017+.0085*garden)*(.69+.42*humid)*(1.-.92*openness);
+  fogScale*=mix(1.,.88,forestMood);
+  // Give the near trunks true contrast; light from gaps is visible only
+  // across the middle of the forest, not as a milky camera overlay.
+  fogScale*=1.+pocketLight*.37*smoothstep(7.,19.,dist);
+
+  float mist=1.-exp(-pow(dist*fogScale,1.47));
+  mist=mix(mist,1.,smoothstep(37.5,52.,dist)*(1.-openness));
+  vec3 fog=mix(mix(vec3(.477,.564,.574),vec3(.427,.561,.581),humid),vec3(.70,.819,.905),openness);
+  vec3 groveAir=mix(vec3(.313,.438,.368),vec3(.414,.526,.426),1.-humid);
+  fog=mix(fog,groveAir,max(forestMood*.86,riverAir*.29)*(1.-openness));
+  fog+=pow(facing,6.)*mix(vec3(.38,.335,.173),vec3(.46,.425,.232),forestMood);
+  col=mix(col,fog,mist);
+  col+=vec3(.46,.365,.22)*pow(facing,18.)*(.046+.157*mist);
+  pixel=vec4(col,opacity);
+}`,waterFragment=`#version 300 es
+precision highp float;
+in vec3 world,normal;
+in vec2 uv;
+in float lightness;
+flat in int kind;
+out vec4 pixel;
+${camera}${light}${textureFunctions}${waterOptics}
+`,forestVolumeFragment=`#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+in vec2 xy;
+out vec4 pixel;
+uniform highp sampler2D zBuffer;
+uniform sampler2DShadow shade;
+uniform vec2 texel;
+uniform float garden,lowCost;
+${camera}${light}${contactLight}${sceneLight}${beamPathGLSL}${beamIntegrationGLSL}${forestVolumeGLSL}
+void main(){
+  vec2 p=.5+.5*xy;
+  float z=cameraDepth(p);
+  vec3 ray=normalize(forward+xy.x*rightDir/lens.x+xy.y*upDir/lens.y);
+  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  pixel=vec4(forestVolume(ray,z,jitter,lowCost,true),volumeDepth(z));
+}`,finishFragment=`#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+in vec2 xy;
+out vec4 pixel;
+uniform sampler2D colorBuffer;
+uniform highp sampler2D zBuffer;
+uniform sampler2DShadow shade;
+uniform vec2 texel;
+uniform float garden, lowCost;
+${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}${beamIntegrationGLSL}${fieldGradeGLSL}${riverMistGLSL}${forestVolumeGLSL}${volumeUpsampleGLSL}
+void main(){
+  vec2 p=.5+.5*xy;
+  vec3 centre=texture(colorBuffer,p).rgb;
+  float z=cameraDepth(p);
+  vec3 l=texture(colorBuffer,p-vec2(texel.x,0.)).rgb;
+  vec3 r=texture(colorBuffer,p+vec2(texel.x,0.)).rgb;
+  vec3 d=texture(colorBuffer,p-vec2(0.,texel.y)).rgb;
+  vec3 u=texture(colorBuffer,p+vec2(0.,texel.y)).rgb;
+  vec3 close=(l+r+d+u)*.25;
+  float resolvedEdge;
+  vec3 c=settleSilhouette(p,centre,l,r,d,u,z,lowCost,resolvedEdge);
+  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  if(z<24.){
+    float near=contactOcclusion(p,z,lowCost)*(1.-smoothstep(11.,24.,z));
+    c*=1.-vec3(.49,.43,.35)*pow(near,.89);
+  }
+  vec3 ray=normalize(forward+xy.x*rightDir/lens.x+xy.y*upDir/lens.y);
+  vec3 shafts=volumeAvailable>.5?sampleVolume(p,z):forestVolume(ray,z,jitter,lowCost,false);
+  c+=shafts;
+  float moisture=riverMoisture(ray,min(37.,z/max(.31,dot(ray,forward))));
+  if(moisture>.001){
+    float luminance=.22+.52*smoothstep(.12,.84,max(c.r,max(c.g,c.b)));
+    vec3 whiten=mix(vec3(.49,.61,.58),vec3(.87,.91,.835),luminance);
+    c=mix(c,whiten,moisture*(.65+.35*smoothstep(-.50,.41,dot(ray,sun))));
+  }
+  vec3 edges=centre-close;
+  c+=clamp(edges,vec3(-.049),vec3(.049))*(lowCost>.5?.095:.185)*(1.-resolvedEdge*1.51);
+  float glow=max(0.,max(close.r,max(close.g,close.b))-.81);
+  c+=glow*glow*vec3(.170,.121,.064);
+  // Soft rolloff protects sky and wet-rock highlights; the black
+  // point stays low rather than adding a green haze across the picture.
+  c=max(vec3(0.),(c-.224)*(1.081+.033*forestMood)+.224);
+  vec3 shoulder=max(vec3(0.),c-.69);
+  c-=.19*shoulder*shoulder;
+  float photographic=clamp(.16+.51*forestMood+.257*riverAir+.18*garden,0.,.81)*(1.-openness);
+  c=fieldGrade(c,photographic);
+  c*=1.-.091*dot(xy,xy);
+  pixel=vec4(c+(jitter-.5)/238.,1.);
+}`;var SHEETS=["base.webp","relief.webp"];function image(url){return new Promise((resolve,reject)=>{let img=new Image;img.onload=()=>resolve(img),img.onerror=reject,img.src=new URL(url,import.meta.url).href})}var surfaceSourceSize=672,surfaceAtlasSize=low=>low?384:768;var surfaceDetailNear=z=>z>=21,DETAILS=["surface-hd.webp","relief-hd.webp"];function loadMaterials(gl2,low){let target=gl2.TEXTURE_2D_ARRAY;function reserve(tile){return SHEETS.map((_,i)=>{let texture=gl2.createTexture();gl2.activeTexture(gl2.TEXTURE0+6+i),gl2.bindTexture(target,texture),gl2.texStorage3D(target,1+Math.floor(Math.log2(tile)),gl2.RGBA8,tile,tile,6),gl2.texParameteri(target,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR_MIPMAP_LINEAR),gl2.texParameteri(target,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.texParameteri(target,gl2.TEXTURE_WRAP_S,gl2.REPEAT),gl2.texParameteri(target,gl2.TEXTURE_WRAP_T,gl2.REPEAT);let aniso=gl2.getExtension("EXT_texture_filter_anisotropic");return aniso&&gl2.texParameterf(target,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(low?2:6,gl2.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))),{tex:texture,usable:!!texture&&gl2.getError()===gl2.NO_ERROR}})}let initial=low?256:512,textures=reserve(initial);function mount(img,id,group,tile,from){if(!group[id].usable||gl2.isContextLost()||img.naturalWidth!==from*3||img.naturalHeight!==from*2)return!1;let scaling=document.createElement("canvas");scaling.width=scaling.height=tile;let ctx=scaling.getContext("2d",{willReadFrequently:!0});if(!ctx)return!1;ctx.globalCompositeOperation="copy",gl2.activeTexture(gl2.TEXTURE0+6+id),gl2.bindTexture(target,group[id].tex);for(let i=0;i<6;i++){ctx.drawImage(img,i%3*from,Math.floor(i/3)*from,from,from,0,0,tile,tile);let data=ctx.getImageData(0,0,tile,tile).data;gl2.texSubImage3D(target,0,0,0,i,tile,tile,1,gl2.RGBA,gl2.UNSIGNED_BYTE,data)}return gl2.generateMipmap(target),!gl2.isContextLost()&&gl2.getError()===gl2.NO_ERROR}let enhanced=null;function details(){return enhanced||(enhanced=Promise.all([surfaces,...DETAILS.map(n=>image("./materials/"+n+(n==="relief-hd.webp"?"?v=2":"?v=1")))]).then(result=>{if(!result[0]||gl2.isContextLost()||result.slice(1).some(img=>img.naturalWidth!==3*surfaceSourceSize||img.naturalHeight!==2*surfaceSourceSize))return!1;let tile=surfaceAtlasSize(low),next=reserve(tile),ok=!1;try{ok=next.every((_,i)=>mount(result[i+1],i,next,tile,surfaceSourceSize))}catch{}if(ok){for(let entry of textures)gl2.deleteTexture(entry.tex);textures=next}else{for(let i=0;i<textures.length;i++)gl2.activeTexture(gl2.TEXTURE0+6+i),gl2.bindTexture(target,textures[i].tex);for(let entry of next)gl2.deleteTexture(entry.tex)}return ok}).catch(()=>!1)),enhanced}let lighting=gl2.createTexture(),target2=gl2.TEXTURE_2D;gl2.activeTexture(gl2.TEXTURE8),gl2.bindTexture(target2,lighting),gl2.texImage2D(target2,0,gl2.RGBA,1,1,0,gl2.RGBA,gl2.UNSIGNED_BYTE,new Uint8Array([0,0,0,255])),gl2.texParameteri(target2,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR),gl2.texParameteri(target2,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE);let probe=!!lighting&&gl2.getError()===gl2.NO_ERROR?image("./materials/forest-probe.webp").then(img=>gl2.isContextLost()||img.naturalWidth!==256||img.naturalHeight!==128?!1:(gl2.activeTexture(gl2.TEXTURE8),gl2.bindTexture(target2,lighting),gl2.texImage2D(target2,0,gl2.RGBA,gl2.RGBA,gl2.UNSIGNED_BYTE,img),gl2.texParameteri(target2,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR_MIPMAP_LINEAR),gl2.generateMipmap(target2),gl2.getError()===gl2.NO_ERROR)).catch(()=>!1):Promise.resolve(!1),surfaces=Promise.all(SHEETS.map((name,i)=>image("./materials/"+name).then(img=>mount(img,i,textures,initial,448)))).then(v=>v.every(Boolean),()=>!1);return{surfaces,probe,details}}function mossMicroTile(n=128){let s=5421371,R=()=>(s=Math.imul(s,1664525)+1013904223>>>0,s*23283064365e-20),sites4=Array.from({length:256},()=>[.14+.72*R(),.14+.72*R(),.39+.48*R(),Math.PI*2*R(),.72+.56*R(),.3+.7*R(),R()]),heights=new Float32Array(n*n),colour=new Float32Array(n*n),water=new Uint8Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let sx=(x+.5)*16/n,sy=(y+.5)*16/n,ix=Math.floor(sx),iy=Math.floor(sy),relief=0,hue=.153,w=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){let k=sites4[(iy+j&15)*16+(ix+i&15)],a2=(sx-ix-i-k[0])*k[4],b=(sy-iy-j-k[1])/k[4],r=Math.hypot(a2,b)/k[2];if(r>1.075)continue;let theta=Math.atan2(b,a2)+k[3],arc=.86+.173*Math.cos(7*theta+4.41*r)+.085*Math.sin(11*theta-r*4.1),q=Math.max(0,1-r/arc),h=q**.62*(.73+.24*Math.cos(theta*3-r*13.9));h>relief&&(relief=h,hue=.205+k[5]*.28+h*.44+.16*Math.cos(theta*7+r*16)*q,w=k[6]>.55&&q>.27&&q<.87&&Math.cos(theta*13.7+r*16.4)>.72?(.28+.72*k[6])*h:0)}let p=y*n+x,fine=(Math.sin(x/n*113.0973+y/n*169.646)+Math.cos(x/n*188.496-y/n*144.513))*.016;heights[p]=relief+fine,colour[p]=hue+fine,water[p]=Math.min(255,w*255)}let a=new Uint8Array(n*n*4),byte=v=>Math.max(0,Math.min(255,Math.round(v)));for(let y=0;y<n;y++)for(let x=0;x<n;x++){let p=y*n+x,dx=heights[y*n+(x+n-1)%n]-heights[y*n+(x+1)%n],dy=heights[(y+n-1)%n*n+x]-heights[(y+1)%n*n+x];a[p*4]=byte(127+dx*99),a[p*4+1]=byte(127+dy*99),a[p*4+2]=byte(colour[p]*255),a[p*4+3]=water[p]}return a}var HERO_Z=285.16,heroSite=[path(HERO_Z)-3.26,floor(HERO_Z)-.19,HERO_Z],heroNear=z=>z>=244&&z<=324,STRIDE15=10,record=18,header=16,magic=1498105905;function decodeHero(buffer,position=heroSite){if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<header||buffer.byteLength>2e5)throw Error("YKH1 byte size");let data=new DataView(buffer);if(data.getUint32(0)!==magic||data.getUint16(4,!0)!==record||data.getUint16(6,!0)!==1)throw Error("YKH1 format");let count=data.getUint32(8,!0),indicesCount=data.getUint32(12,!0);if(!count||count>12e3||indicesCount<3||indicesCount%3!==0||indicesCount>27e3||header+count*record+indicesCount*2!==buffer.byteLength)throw Error("YKH1 counts");let vertices=new Float32Array(count*STRIDE15),indices=new Uint32Array(indicesCount);for(let i=0;i<count;i++){let p=header+i*record,k=i*STRIDE15,x=data.getInt16(p,!0)*.001,y=data.getInt16(p+2,!0)*.001,z=data.getInt16(p+4,!0)*.001;if(Math.abs(x)>3||Math.abs(z)>3||y<-.9||y>3.3)throw Error("YKH1 bounds");vertices[k]=x+position[0],vertices[k+1]=y+position[1],vertices[k+2]=z+position[2];let a=data.getInt16(p+6,!0),b=data.getInt16(p+8,!0),c=data.getInt16(p+10,!0),mag=Math.hypot(a,b,c);if(mag<1e4)throw Error("YKH1 normal");vertices[k+3]=a/mag,vertices[k+4]=b/mag,vertices[k+5]=c/mag;let kind=data.getUint8(p+12);if(kind!==41&&kind!==42&&kind!==43)throw Error("YKH1 material");vertices[k+6]=kind,vertices[k+7]=data.getUint8(p+13)/255,vertices[k+8]=data.getUint16(p+14,!0)/65535,vertices[k+9]=data.getUint16(p+16,!0)/65535}for(let i=0,p=header+count*record;i<indicesCount;i++,p+=2){let j=data.getUint16(p,!0);if(j>=count)throw Error("YKH1 index");indices[i]=j}return{vertices,indices}}async function loadHero(){try{let r=await fetch(new URL("./hero/moss-roots.ykm?v=1",import.meta.url));return r.ok?decodeHero(await r.arrayBuffer()):null}catch{return null}}function program(gl2,vert,frag){let p=gl2.createProgram();for(let[type,source]of[[gl2.VERTEX_SHADER,vert],[gl2.FRAGMENT_SHADER,frag]]){let shader=gl2.createShader(type);if(gl2.shaderSource(shader,source),gl2.compileShader(shader),!gl2.getShaderParameter(shader,gl2.COMPILE_STATUS))throw new Error(gl2.getShaderInfoLog(shader));gl2.attachShader(p,shader),gl2.deleteShader(shader)}if(gl2.linkProgram(p),!gl2.getProgramParameter(p,gl2.LINK_STATUS))throw new Error(gl2.getProgramInfoLog(p));let u2={};for(let i=0;i<gl2.getProgramParameter(p,gl2.ACTIVE_UNIFORMS);i++){let name=gl2.getActiveUniform(p,i).name;u2[name]=gl2.getUniformLocation(p,name)}return{p,u:u2}}function deferredProgram(gl2,extension,vert,frag){let queued=!1,temp=null,value=null,done=!1;function start(){if(!(queued||done||gl2.isContextLost())){if(queued=!0,!extension){try{value=program(gl2,vert,frag)}catch{}done=!0;return}if(temp=gl2.createProgram(),!temp){done=!0;return}for(let[type,source]of[[gl2.VERTEX_SHADER,vert],[gl2.FRAGMENT_SHADER,frag]]){let shader=gl2.createShader(type);if(!shader){gl2.deleteProgram(temp),temp=null,done=!0;return}gl2.shaderSource(shader,source),gl2.compileShader(shader),gl2.attachShader(temp,shader),gl2.deleteShader(shader)}gl2.linkProgram(temp)}}function get(){if(!queued&&!done&&start(),done)return value;if(!temp||!gl2.getProgramParameter(temp,extension.COMPLETION_STATUS_KHR))return null;if(done=!0,!gl2.getProgramParameter(temp,gl2.LINK_STATUS))return gl2.deleteProgram(temp),temp=null,null;let u2={};for(let i=0;i<gl2.getProgramParameter(temp,gl2.ACTIVE_UNIFORMS);i++){let key=gl2.getActiveUniform(temp,i).name;u2[key]=gl2.getUniformLocation(temp,key)}return value={p:temp,u:u2},temp=null,value}return{start,get}}function texels(n){let rgba=new Uint8Array(n*n*4),R=random(93931),sum=new Float32Array(n*n);for(let cells=8;cells<=n;cells*=2){let LUT=Float32Array.from({length:cells*cells},()=>R()-.5),mask=cells-1,weight=.96/(cells/8)**.53;for(let j=0;j<n;j++){let y=j*cells/n,i=Math.floor(y),a=i*cells,b=(i+1&mask)*cells,t=smooth(0,1,y-i);for(let x=0;x<n;x++){let q=x*cells/n,l=Math.floor(q),r=l+1&mask,k=j*n+x,f3=smooth(0,1,q-l),value=mix(mix(LUT[a+l],LUT[a+r],f3),mix(LUT[b+l],LUT[b+r],f3),t);sum[k]+=value*weight,cells===128&&(rgba[k*4+2]=(value+.5)*255)}}}for(let i=0;i<n*n;i++)rgba[i*4]=Math.min(255,Math.max(0,127+sum[i]*133)),rgba[i*4+1]=255*R(),rgba[i*4+3]=255;return rgba}function plants(){let c=document.createElement("canvas");c.width=1024,c.height=1024;let ctx=c.getContext("2d"),R=random(304);ctx.fillStyle=ctx.strokeStyle="white",ctx.lineCap="round";function stroke(x,y,a,b,w){ctx.beginPath(),ctx.moveTo(x,y),ctx.lineTo(a,b),ctx.lineWidth=w,ctx.stroke()}function petal(x,y,a,b,w){let dx=a-x,dy=b-y;ctx.beginPath(),ctx.moveTo(x,y),ctx.quadraticCurveTo(x+dx*.54-w*dy,y+dy*.54+w*dx,a,b),ctx.quadraticCurveTo(x+dx*.38+w*dy,y+dy*.38-w*dx,x,y),ctx.fill()}stroke(256,0,256,497,4);for(let j=0;j<25;j++)for(let s of[-1,1]){let y=33+j*17.8+(s+1)*3,k=(1-(j/27)**2)*(.8+.2*R()),x=256+s*245*k;stroke(256,y,x,y+57*k,2);for(let i=0;i<18;i++){let t=i/18;petal(256+t*(x-256),y+t*57*k,256+(t+.1)*(x-256),y+t*57*k+(i%2?11:-11)*(.55+k*.45),.33)}petal(256,y,256+s*73*k,y+11,.09)}petal(256,460,256,509,.19),stroke(768,0,768,497,6.4);for(let j=0;j<20;j++){let side2=j%2?1:-1,y=23+24*j,taper=Math.sin((j+.8)*Math.PI/22)**.65,k=96+R()*145*taper,x=768+side2*k,end=Math.min(494,y+26+k*.07);stroke(768,y,x,end,2.4+R()*2);for(let i=1;i<=19;i++){let t=i/21,px=768+side2*k*t,py=y+(end-y)*t;for(let s of[-1,1]){let w=(1-.57*t)*(12+R()*27),q=px+side2*w*(.7+.42*R()),h=Math.min(505,Math.max(5,py+s*w*(.32+.44*R())));stroke(px,py,q,h,1.7+R()*1.4),petal(px,py,q,h,.058+.033*R()),petal(px+w*.32*side2,py+(h-py)*.35,q+side2*w*.48,h-s*4.2,.074)}}}ctx.save(),ctx.translate(-512,512),stroke(768,0,768,462,7);for(let j=0;j<12;j++){let y=18+33*j,s=j%2?1:-1,len=212*(1-.43*(j/12)**2)*(.7+R()*.3),x=768+len*s,b=y+105;stroke(768,y,x,b,3);for(let i=0;i<14;i++){let k=i/15,dx=768+len*k*s,dy=y+105*k,t=i%2?1:-1,size=21+43*R();petal(dx,dy,dx+s*size*(.58+t*.36),dy+size*(.48-t*.94),.27+.18*R())}}petal(768,417,763,507,.25),ctx.restore(),ctx.save(),ctx.translate(0,512),stroke(768,0,768,501,5);for(let b=0;b<18;b++){let s=b%2?1:-1,y=16+b*25,k=(117+R()*106)*Math.sin((b+1)*Math.PI/23)**.63,x=768+s*k,h=y+k*(.15+R()*.22);stroke(768,y,x,h,.027*k);for(let n=0;n<11;n++){let t=(n+.4)/11,xx=768+s*k*t,yy=y+(h-y)*t,len=(14+R()*40)*(1-.51*t);petal(xx,yy,xx+s*len*(.4+R()*.65),yy+len*(n%2?-.48:.78),.42+R()*.16),petal(xx+s*11,yy+5,xx+s*len,yy+.27*len,.26)}}return ctx.restore(),c}function crownPattern(){let c=document.createElement("canvas");c.width=c.height=256;let g=c.getContext("2d"),R=random(798152);g.fillStyle=g.strokeStyle="#fff";function leaf(x,y,p,l,w){let dx=Math.cos(p)*l,dy=Math.sin(p)*l;g.beginPath(),g.moveTo(x,y),g.quadraticCurveTo(x+dx*.32-dy*w,y+dy*.32+dx*w,x+dx,y+dy),g.quadraticCurveTo(x+dx*.67+dy*w,y+dy*.67-dx*w,x,y),g.fill()}let tangents2=[-.92,-.79,-.55,-.18,.23,.47,.72,.92];for(let k=0;k<31;k++){let f3=(k+.5)/31,side2=k%2?1:-1,width=(.47+.53*Math.sin(Math.PI*f3))*(.6+.4*R()),x=127+side2*(14+98*width*R()),y=18+217*f3,a=(side2===-1?Math.PI:0)+tangents2[k%tangents2.length]*.74,length=21+R()*38;g.beginPath(),g.moveTo(129,248-218*f3),g.lineTo(x,y),g.lineWidth=1.2+R()*1.9,g.stroke();for(let j=0;j<6;j++){let t=(j+.31)/6,angle=a+(j%2===0?-1:1)*(.81+R()*.72),atX=x+t*length*Math.cos(a),atY=y+t*length*Math.sin(a),len=(.47+.57*R())*(14+13*(1-t));leaf(atX,atY,angle,len,.17+.18*R())}}return c}function createRenderer(canvas2){let gl2=canvas2.getContext("webgl2",{alpha:!1,antialias:!1,powerPreference:"high-performance"});if(!gl2)throw Error("WebGL 2");let sky=program(gl2,skyVertex,skyFragment),terrain2=program(gl2,vertex(),fragment),depth=program(gl2,vertex(!0),depthFragment),finish=program(gl2,skyVertex,finishFragment),optics=null,spray=null,drops=null,coatTier=null,warmStep=!1,parallelShaders=gl2.getExtension("KHR_parallel_shader_compile"),volumePipeline=deferredProgram(gl2,parallelShaders,skyVertex,forestVolumeFragment),airPipeline=deferredProgram(gl2,parallelShaders,airVertex,airFragment),sprayPipeline=deferredProgram(gl2,parallelShaders,sprayVertex,sprayFragment);try{optics=program(gl2,vertex(),waterFragment)}catch{}let phone=matchMedia("(pointer: coarse)").matches||innerWidth<700,edge=phone?1024:2048,maxArea=phone?96e4:198e4,developed=1/0,lit=1/0,surfaceDetailed=1/0,detailJob=null,loaded=loadMaterials(gl2,phone),surfaces=loaded.surfaces.then(ok=>(ok&&(developed=performance.now()),ok)),env=loaded.probe.then(ok=>(ok&&(lit=performance.now()),ok)),T=gl2.TEXTURE_2D,texture=unit5=>{gl2.activeTexture(gl2.TEXTURE0+unit5);let t=gl2.createTexture();return gl2.bindTexture(T,t),t},motion=texture(15),clockGL=()=>performance.now(),riverAt=1/0;gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.texImage2D(T,0,gl2.RGBA,1,1,0,gl2.RGBA,gl2.UNSIGNED_BYTE,new Uint8Array([128,128,0,0]));let currentReady=optics?loadCurrent().then(data=>!data||gl2.isContextLost()||(gl2.activeTexture(gl2.TEXTURE0+15),gl2.bindTexture(T,motion),gl2.texImage2D(T,0,gl2.RGBA,208,641,0,gl2.RGBA,gl2.UNSIGNED_BYTE,data),gl2.getError()!==gl2.NO_ERROR)?!1:(riverAt=clockGL(),!0)).catch(()=>!1):Promise.resolve(!1),ready=Promise.all([surfaces,env,currentReady]).then(args=>args.every(Boolean));texture(0),gl2.texImage2D(T,0,gl2.RGBA,512,512,0,gl2.RGBA,gl2.UNSIGNED_BYTE,texels(512)),gl2.generateMipmap(T);let mossMap=texture(11),mossJob=null,mossAt=1/0,mossSize=128;gl2.texImage2D(T,0,gl2.RGBA,mossSize,mossSize,0,gl2.RGBA,gl2.UNSIGNED_BYTE,mossMicroTile(mossSize)),gl2.generateMipmap(T);function uploadFoliage(unit5,canvas3,grid){let tex=texture(unit5);try{let pixels=canvas3.getContext("2d").getImageData(0,0,canvas3.width,canvas3.height).data,levels=alphaMipmaps(pixels,canvas3.width,grid);for(let[level,{size,data}]of levels.entries())gl2.texImage2D(T,level,gl2.RGBA,size,size,0,gl2.RGBA,gl2.UNSIGNED_BYTE,data);if(gl2.getError()!==gl2.NO_ERROR)throw Error("Canopy mips")}catch{gl2.texImage2D(T,0,gl2.RGBA,gl2.RGBA,gl2.UNSIGNED_BYTE,canvas3),gl2.generateMipmap(T)}return gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR_MIPMAP_LINEAR),tex}uploadFoliage(1,plants(),2),uploadFoliage(12,crownPattern(),1),texture(3);let sign=document.createElement("canvas");sign.width=512,sign.height=768;let s=sign.getContext("2d");s.fillStyle="white",s.textAlign="center",s.textBaseline="middle",s.font="600 76px serif",s.fillText("太 鼓 岩 →",256,66),s.fillText("← 白谷小屋",256,194),s.font="600 68px serif",s.fillText("白谷小屋",256,322),s.fillText("辻 峠",256,450),s.font="600 64px serif",s.fillText("武家杉・公家杉",256,578),s.fillText("かみなりおんじ",256,706),gl2.texImage2D(T,0,gl2.RGBA,gl2.RGBA,gl2.UNSIGNED_BYTE,sign),gl2.generateMipmap(T);let shadow=texture(2);gl2.texImage2D(T,0,gl2.DEPTH_COMPONENT24,edge,edge,0,gl2.DEPTH_COMPONENT,gl2.UNSIGNED_INT,null),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_COMPARE_MODE,gl2.COMPARE_REF_TO_TEXTURE),gl2.texParameteri(T,gl2.TEXTURE_COMPARE_FUNC,gl2.LEQUAL);let target=gl2.createFramebuffer();if(gl2.bindFramebuffer(gl2.FRAMEBUFFER,target),gl2.framebufferTexture2D(gl2.FRAMEBUFFER,gl2.DEPTH_ATTACHMENT,T,shadow,0),gl2.drawBuffers([gl2.NONE]),gl2.readBuffer(gl2.NONE),gl2.checkFramebufferStatus(gl2.FRAMEBUFFER)!==gl2.FRAMEBUFFER_COMPLETE)throw Error("Depth texture");gl2.bindFramebuffer(gl2.FRAMEBUFFER,null);let scene=gl2.createFramebuffer(),colors=texture(4),distances=texture(5),prevW=0,prevH=0;function frame2(w,h){if(gl2.bindFramebuffer(gl2.FRAMEBUFFER,scene),!(prevW===w&&prevH===h)){prevW=w,prevH=h;for(let n=0;n<2;n++){let id=n?distances:colors;gl2.activeTexture(gl2.TEXTURE4+n),gl2.bindTexture(T,id),n?gl2.texImage2D(T,0,gl2.DEPTH_COMPONENT24,w,h,0,gl2.DEPTH_COMPONENT,gl2.UNSIGNED_INT,null):gl2.texImage2D(T,0,gl2.RGBA8,w,h,0,gl2.RGBA,gl2.UNSIGNED_BYTE,null),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,n?gl2.NEAREST:gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,n?gl2.NEAREST:gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.framebufferTexture2D(gl2.FRAMEBUFFER,n?gl2.DEPTH_ATTACHMENT:gl2.COLOR_ATTACHMENT0,T,id,0)}if(gl2.checkFramebufferStatus(gl2.FRAMEBUFFER)!==gl2.FRAMEBUFFER_COMPLETE)throw Error("Scene buffer")}}let ms=null,blockedMS=!1,formats=[gl2.RGBA8,gl2.DEPTH_COMPONENT24];function dropMS(){if(ms){gl2.deleteFramebuffer(ms.target);for(let it of ms.buffers)gl2.deleteRenderbuffer(it);ms=null}}function beginMS(w,h,low){if(blockedMS||low||scale<.87||w*h>17e5)return dropMS(),!1;if(ms?.w===w&&ms?.h===h)return gl2.bindFramebuffer(gl2.FRAMEBUFFER,ms.target),!0;dropMS();try{let count=formats.map(f3=>gl2.getInternalformatParameter(gl2.RENDERBUFFER,f3,gl2.SAMPLES)).every(a=>Array.from(a).includes(2))?2:0;if(!count)throw Error("No supported sample count");ms={target:gl2.createFramebuffer(),buffers:[],w,h,checked:!1},gl2.bindFramebuffer(gl2.FRAMEBUFFER,ms.target);for(let i=0;i<formats.length;i++){let b=gl2.createRenderbuffer();ms.buffers.push(b),gl2.bindRenderbuffer(gl2.RENDERBUFFER,b),gl2.renderbufferStorageMultisample(gl2.RENDERBUFFER,count,formats[i],w,h),gl2.framebufferRenderbuffer(gl2.FRAMEBUFFER,i===0?gl2.COLOR_ATTACHMENT0:gl2.DEPTH_ATTACHMENT,gl2.RENDERBUFFER,b)}if(gl2.checkFramebufferStatus(gl2.FRAMEBUFFER)!==gl2.FRAMEBUFFER_COMPLETE||gl2.getError())throw Error("Multisample unavailable");return!0}catch{return blockedMS=!0,dropMS(),gl2.bindFramebuffer(gl2.FRAMEBUFFER,scene),!1}}function resolveMS(w,h){if(gl2.bindFramebuffer(gl2.READ_FRAMEBUFFER,ms.target),gl2.bindFramebuffer(gl2.DRAW_FRAMEBUFFER,scene),gl2.blitFramebuffer(0,0,w,h,0,0,w,h,gl2.COLOR_BUFFER_BIT|gl2.DEPTH_BUFFER_BIT,gl2.NEAREST),gl2.bindFramebuffer(gl2.FRAMEBUFFER,scene),!ms.checked){if(gl2.getError())return blockedMS=!0,dropMS(),!1;ms.checked=!0}return!0}let backdrop=null,lastWaterAt=-1/0;function releaseBackdrop(){backdrop&&(gl2.deleteFramebuffer(backdrop.buffer),gl2.deleteTexture(backdrop.base),gl2.deleteTexture(backdrop.depth),backdrop=null)}function captureWater(w,h){if(!optics)return!1;try{let resize=!backdrop||backdrop.w!==w||backdrop.h!==h;if(resize){releaseBackdrop();let buffer=gl2.createFramebuffer(),base=texture(9),depth2=texture(10);backdrop={buffer,base,depth:depth2,w,h},gl2.bindFramebuffer(gl2.FRAMEBUFFER,buffer);for(let[unit5,id,format,storage,kind,filter]of[[9,base,gl2.RGBA,gl2.RGBA8,gl2.UNSIGNED_BYTE,gl2.LINEAR],[10,depth2,gl2.DEPTH_COMPONENT,gl2.DEPTH_COMPONENT24,gl2.UNSIGNED_INT,gl2.NEAREST]])gl2.activeTexture(gl2.TEXTURE0+unit5),gl2.bindTexture(T,id),gl2.texImage2D(T,0,storage,w,h,0,format,kind,null),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,filter),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,filter),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.framebufferTexture2D(gl2.FRAMEBUFFER,unit5===9?gl2.COLOR_ATTACHMENT0:gl2.DEPTH_ATTACHMENT,T,id,0);if(gl2.checkFramebufferStatus(gl2.FRAMEBUFFER)!==gl2.FRAMEBUFFER_COMPLETE)throw Error("Water capture unavailable")}if(gl2.bindFramebuffer(gl2.READ_FRAMEBUFFER,scene),gl2.bindFramebuffer(gl2.DRAW_FRAMEBUFFER,backdrop.buffer),gl2.blitFramebuffer(0,0,w,h,0,0,w,h,gl2.COLOR_BUFFER_BIT|gl2.DEPTH_BUFFER_BIT,gl2.NEAREST),resize&&gl2.getError()!==gl2.NO_ERROR)throw Error("Water capture unsupported");return!0}catch{return releaseBackdrop(),optics=null,!1}finally{gl2.bindFramebuffer(gl2.FRAMEBUFFER,scene)}}function upload({vertices,indices}){let{ordered,opaque}=packLayers(vertices,indices),vao=gl2.createVertexArray(),v=gl2.createBuffer(),e=gl2.createBuffer();gl2.bindVertexArray(vao),gl2.bindBuffer(gl2.ARRAY_BUFFER,v),gl2.bufferData(gl2.ARRAY_BUFFER,vertices,gl2.STATIC_DRAW),gl2.bindBuffer(gl2.ELEMENT_ARRAY_BUFFER,e),gl2.bufferData(gl2.ELEMENT_ARRAY_BUFFER,ordered,gl2.STATIC_DRAW);for(let i=0;i<3;i++)gl2.enableVertexAttribArray(i),gl2.vertexAttribPointer(i,i===2?4:3,gl2.FLOAT,!1,STRIDE4*4,i*12);let water=indices.length-opaque;return{vao,v,e,opaque,water,waterBounds:water?indexedBounds(vertices,ordered,opaque,STRIDE4,.24):null}}function paint(mesh,water=!1){let length=water?mesh.water:mesh.opaque;length&&(gl2.bindVertexArray(mesh.vao),gl2.drawElements(gl2.TRIANGLES,length,gl2.UNSIGNED_INT,water?mesh.opaque*4:0))}let cache=new Map,detail=new Map,forest2=new Map,mountains=null,anchor=null,scale=1,lowest=null,summitTask=null,summitData=null,summitIsTerrain=!1,canopyTexture=null,summitCrownData=null,summitTrees=null,diffuseTexture=null,diffuseTask=null,diffuseAt=1/0;function diffuseReady(){return diffuseTask||(diffuseTask=loadDiffuse().then(data=>{if(!data||gl2.isContextLost())return!1;let id=texture(15);return gl2.texImage2D(T,0,gl2.RGBA8,64,277,0,gl2.RGBA,gl2.UNSIGNED_BYTE,data),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.getError()!==gl2.NO_ERROR?(gl2.deleteTexture(id),!1):(diffuseTexture=id,diffuseAt=performance.now(),!0)})),diffuseTask}let scanTexture=null,scanTask=null,scanAt=1/0;function valleyReady(){return scanTask||(scanTask=new Promise(resolve=>{let img=new Image;img.onerror=()=>resolve(!1),img.onload=()=>{if(img.naturalWidth!==LAND_SIZE||img.naturalHeight!==LAND_SIZE||gl2.isContextLost())return resolve(!1);let tex=null;try{tex=texture(10);let colour=gl2.getParameter(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL),premul=gl2.getParameter(gl2.UNPACK_PREMULTIPLY_ALPHA_WEBGL);try{gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl2.NONE),gl2.pixelStorei(gl2.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!1),gl2.texImage2D(T,0,gl2.RGBA8,gl2.RGBA,gl2.UNSIGNED_BYTE,img)}finally{gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,colour),gl2.pixelStorei(gl2.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premul)}if(gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR_MIPMAP_LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.generateMipmap(T),gl2.getError()!==gl2.NO_ERROR)throw Error("Summit color upload failed");scanTexture=tex,scanAt=performance.now(),resolve(!0)}catch{tex&&gl2.deleteTexture(tex),resolve(!1)}},img.src=new URL("./terrain/valley-land-scan.webp?v=4",import.meta.url)})),scanTask}let putCanopy=pixels=>{let mode=gl2.getParameter(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL),last2=canopyTexture;canopyTexture=texture(13);try{if(gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl2.NONE),pixels instanceof Uint8Array?gl2.texImage2D(T,0,gl2.RGBA,256,256,0,gl2.RGBA,gl2.UNSIGNED_BYTE,pixels):gl2.texImage2D(T,0,gl2.RGBA,gl2.RGBA,gl2.UNSIGNED_BYTE,pixels),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR_MIPMAP_LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.generateMipmap(T),gl2.getError()!==gl2.NO_ERROR)throw Error("Canopy texture upload");return last2&&gl2.deleteTexture(last2),!0}catch{return gl2.deleteTexture(canopyTexture),canopyTexture=last2,gl2.bindTexture(T,last2),!1}finally{gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,mode)}},bakedCrowns=!1;function summitReady(){if(!summitTask){let baked=new Image;baked.onload=()=>{baked.width!==576||baked.height!==576||gl2.isContextLost()||(bakedCrowns=putCanopy(baked))},baked.src=new URL("./terrain/summit-crowns.webp?v=2",import.meta.url),summitTask=import("./walk-part-R55RWGB2.js").then(api=>api.loadRealSummit()).then(async data=>(data&&await Promise.all([import("./walk-part-NC4VA57T.js").then(api=>{bakedCrowns||putCanopy(api.canopyTile(256))}).catch(()=>{}),import("./walk-part-XPLWAFZM.js").then(api=>{summitCrownData=api.summitCanopy(data)}).catch(()=>{})]),summitData=data,!!data),()=>!1)}return summitTask}let horizonWorker=null,horizonData=null,requestedHorizon=!1,hero=null,heroData=null,heroSupport=null,wantHero=null;function heroReady(){return wantHero||(wantHero=loadHero().then(data=>(heroData=data,heroSupport=data,data&&flora.has(28)&&(dispose(flora.get(28)?.mesh),flora.delete(28),anchor=null),!!data))),wantHero}let flora=new Map,floraPack=null,floraTask=null,floraApplied=!1,leafTexture=null,leafBuildAt=1/0,cuticleTexture=null,cuticleAt=1/0,cuticleTask=null;function cuticleReady(){return cuticleTask||(cuticleTask=new Promise(resolve=>{let image2=new Image;image2.onerror=()=>resolve(!1),image2.onload=()=>{if(image2.width!==512||image2.height!==256||gl2.isContextLost())return resolve(!1);let tmp=texture(9),flip=gl2.getParameter(gl2.UNPACK_FLIP_Y_WEBGL),conversion=gl2.getParameter(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL);try{gl2.pixelStorei(gl2.UNPACK_FLIP_Y_WEBGL,!0),gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl2.NONE),gl2.texImage2D(T,0,gl2.RGBA,gl2.RGBA,gl2.UNSIGNED_BYTE,image2),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR_MIPMAP_LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.generateMipmap(T),cuticleTexture=tmp,cuticleAt=performance.now(),resolve(!0)}catch{gl2.deleteTexture(tmp),resolve(!1)}finally{gl2.pixelStorei(gl2.UNPACK_FLIP_Y_WEBGL,flip),gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,conversion)}},image2.src=new URL("./flora/evergreen-cuticle.webp?v=1",import.meta.url)})),cuticleTask}function loadLeafAtlas(){return new Promise(resolve=>{let img=new Image;img.onload=()=>{if(img.width!==768||img.height!==768){resolve(!1);return}let flip=gl2.getParameter(gl2.UNPACK_FLIP_Y_WEBGL),colour=gl2.getParameter(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL);try{leafTexture=texture(14),gl2.pixelStorei(gl2.UNPACK_FLIP_Y_WEBGL,!0),gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl2.NONE),gl2.texImage2D(T,0,gl2.RGBA,gl2.RGBA,gl2.UNSIGNED_BYTE,img),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR_MIPMAP_LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.generateMipmap(T),leafBuildAt=performance.now(),resolve(!0)}catch{leafTexture=null,resolve(!1)}finally{gl2.pixelStorei(gl2.UNPACK_FLIP_Y_WEBGL,flip),gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,colour)}},img.onerror=()=>resolve(!1),img.src=new URL("./flora/leaf-relief.webp?v=1",import.meta.url)})}function floraReady(){return floraTask||(floraTask=Promise.all([loadFlora(),loadLeafAtlas()]).then(([pack,atlas])=>!pack||!atlas?!1:(floraPack=pack,!0)).catch(()=>!1)),floraTask}function prepareFlora(z,low){if(floraNear(z)&&(floraReady(),cuticleReady()),floraPack&&!floraApplied){for(let[i,m]of cache)(bedding(i*SPAN+.001)||bedding(i*SPAN+SPAN-.001)||bedding(i*SPAN+SPAN*.5))&&(dispose(m),cache.delete(i));for(let m of detail.values())dispose(m);detail.clear(),anchor=null,floraApplied=!0}let k=Math.floor(z/FLORA_SPAN),see=floraApplied&&floraNear(z),margin=low?2:3;for(let[i,o]of flora)(!see||Math.abs(i-k)>margin)&&(dispose(o.mesh),flora.delete(i));if(see)for(let i=k-margin;i<=k+margin;i++){let cheap=Math.abs(i-k)>(low?1:2),entry=flora.get(i);if(entry?.coarse===cheap)continue;entry&&(dispose(entry.mesh),flora.delete(i));let shapes2=packFloraTile(floraPack,i,cheap,groundY,heroSupport);flora.set(i,{coarse:cheap,mesh:shapes2.indices.length?upload(shapes2):null}),anchor=null}}function dispose(mesh){mesh&&(gl2.deleteVertexArray(mesh.vao),gl2.deleteBuffer(mesh.v),gl2.deleteBuffer(mesh.e))}function prefetchHorizon(){if(!(requestedHorizon||typeof Worker!="function")){requestedHorizon=!0;try{let worker2=new Worker(new URL("./horizon-worker.js?v=13",import.meta.url),{type:"module"});horizonWorker=worker2;let finish2=()=>{worker2.terminate(),horizonWorker===worker2&&(horizonWorker=null)};worker2.onmessage=e=>{mountains||(horizonData=e.data),finish2()},worker2.onerror=finish2,worker2.onmessageerror=finish2}catch{}}}let deadwoodTask=null,deadwoodData=null,deadwood=new Map;function deadwoodReady(){return deadwoodTask||(deadwoodTask=loadDeadwood().then(data=>(deadwoodData=data,!!data))),deadwoodTask}function prepareDeadwood(z){if(deadwoodNear(z)&&deadwoodReady(),!!deadwoodData){for(let[site,part]of deadwood)Math.abs(site.z-z)>31&&(dispose(part),deadwood.delete(site),anchor=null);for(let site of deadwoodSites)if(Math.abs(site.z-z)<29&&!deadwood.has(site)){let mesh=bedDeadwood(deadwoodData,site,groundY);deadwood.set(site,upload(mesh)),anchor=null}}}function plantLayer(sites4,near,load,place,span){let task=null,geometry=null,tiles=new Map;function ready2(){return task||(task=load().then(data=>(geometry=data,!!data))),task}function prepare2(z){if(near(z)&&ready2(),!geometry)return;let center=Math.floor(z/span);for(let[tile,parts]of tiles)if(Math.abs(tile-center)>3){for(let part of parts)dispose(part);tiles.delete(tile),anchor=null}for(let tile=center-2;tile<=center+2;tile++){if(tiles.has(tile))continue;let tagged=sites4.filter(site=>Math.floor(site.z/span)===tile),parts=[];for(let side2 of[-1,1]){let shapes2=tagged.filter(site=>Math.sign(site.d)===side2).map(site=>place(geometry,site,groundY));if(!shapes2.length)continue;let vertices=new Float32Array(shapes2.reduce((a,b)=>a+b.vertices.length,0)),indices=new Uint32Array(shapes2.reduce((a,b)=>a+b.indices.length,0)),v=0,i=0;for(let part of shapes2){vertices.set(part.vertices,v);for(let index of part.indices)indices[i++]=index+v/STRIDE4;v+=part.vertices.length}parts.push({...upload({vertices,indices}),bounds:meshBounds(vertices,STRIDE4,.28)})}tiles.set(tile,parts),parts.length&&(anchor=null)}}return{tiles,ready:ready2,prepare:prepare2,span}}let understory2=plantLayer(understorySites,understoryNear,loadUnderstory,placeUnderstory,8),midstory=plantLayer(sites3,midstoryNear,loadMidstory,placeMidstory,11),living=plantLayer(livingSites,livingNear,loadLivingWood,placeLivingWood,12),stone=plantLayer(rockSites,rockNear,loadSculptedRocks,placeSculptedRock,9),evergreen=plantLayer(evergreenSites,evergreenNear,loadEvergreen,placeEvergreen,8),arches=plantLayer(mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough,14),firstGranite=plantLayer(ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa,14),copperTree=plantLayer(himesharaSites,himesharaNear,loadHimeshara,placeHimeshara,13),shelves=plantLayer(canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank,11),plantLayers=[understory2,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves],rootedTrees=null,treeTask=null;function landmarkTreesReady(){return treeTask||(treeTask=loadYakusugi().then(p=>{if(p){rootedTrees=p;for(let[i,m]of cache)if(yakusugiChunk(i,SPAN)){dispose(m),cache.delete(i);let tiles=forest2.get(i)||[];for(let{mesh,shadow:shadow2}of tiles)dispose(mesh),shadow2&&dispose(shadow2);forest2.delete(i)}anchor=null}return!!p})),treeTask}let lateTrees=null,lateTask=null;function namedTreesReady(){return lateTask||(lateTask=loadNamedTrees().then(p=>{if(p){lateTrees=p;for(let[i,m]of cache)if(namedTreesChunk(i,SPAN)){dispose(m),cache.delete(i);for(let{mesh,shadow:shadow2}of forest2.get(i)||[])dispose(mesh),shadow2&&dispose(shadow2);forest2.delete(i)}anchor=null}return!!p})),lateTask}let queuedTiles=new Map,worker=null,workerTried=!1,pendingTile=null,walkZ=null,epoch=0,workerEpoch=-1,readyConfig=[null,null,null];function prebuild(z,center){if(z<17||z>=543||typeof Worker!="function")return;if(!workerTried){workerTried=!0;try{worker=new Worker(new URL("./route-worker.js?v=1",import.meta.url),{type:"module"}),worker.onmessage=({data})=>{if(pendingTile?.i===data.i&&pendingTile?.epoch===data.epoch&&(pendingTile=null),!(!data.mesh||data.epoch!==epoch||cache.has(data.i)||walkZ===null||Math.abs(data.i-Math.floor(walkZ/SPAN))>3)){for(let i of queuedTiles.keys())Math.abs(i-Math.floor(walkZ/SPAN))>3&&queuedTiles.delete(i);queuedTiles.size>=2&&queuedTiles.delete(queuedTiles.keys().next().value),queuedTiles.set(data.i,data.mesh)}},worker.onerror=()=>{worker?.terminate(),worker=null,pendingTile=null,queuedTiles.clear()}}catch{worker=null}}if(!worker)return;let config=[floraPack,rootedTrees,lateTrees];if(config.some((it,i)=>it!==readyConfig[i])&&(readyConfig=config,epoch++,queuedTiles.clear(),pendingTile=null),workerEpoch!==epoch&&(worker.postMessage({type:"set",epoch,flora:config[0],rooted:config[1],named:config[2]}),workerEpoch=epoch),!pendingTile){let next=preloadNext(center,z,walkZ,cache).find(i=>!queuedTiles.has(i));next!==void 0&&(pendingTile={i:next,epoch},worker.postMessage({type:"tile",...pendingTile}))}walkZ=z}function prepare(z,low){yakusugiNear(z)&&landmarkTreesReady(),namedTreesNear(z)&&namedTreesReady(),prepareDeadwood(z);for(let layer of plantLayers)layer.prepare(z);heroNear(z)&&heroReady(),!hero&&heroData&&heroNear(z)&&(hero=upload(heroData),heroData=null,anchor=null),prepareFlora(z,low);let center=Math.floor(z/SPAN);for(let[i,mesh]of cache)Math.abs(i-center)>2&&(dispose(mesh),cache.delete(i));for(let[i,tiles2]of forest2)if(!cache.has(i)||Math.abs(i-center)>2){for(let{mesh,shadow:shadow2}of tiles2)dispose(mesh),shadow2&&dispose(shadow2);forest2.delete(i)}prebuild(z,center);for(let i=center-2;i<=Math.min(23,center+2);i++)if(!cache.has(i)){let tile=queuedTiles.get(i)||buildRouteTile(i,floraPack,rootedTrees,lateTrees);queuedTiles.delete(i),cache.set(i,upload(tile.solid));let sides2=[];for(let side2 of tile.sides)sides2.push({bounds:side2.bounds,mesh:upload(side2),shadow:side2.shadow.indices.length?upload(side2.shadow):null});forest2.set(i,sides2)}if(z>450&&!summitIsTerrain&&summitReady(),z>500&&z<=523&&!mountains&&!summitData&&prefetchHorizon(),z>523&&(!mountains||summitData&&!summitIsTerrain)){horizonWorker&&(horizonWorker.terminate(),horizonWorker=null);let detail2=summitData;dispose(mountains),mountains=upload(detail2||horizonData||landscape()),summitIsTerrain=!!detail2,detail2&&summitCrownData&&(summitTrees=upload(summitCrownData),summitCrownData=null),horizonData=null,summitData=null}if(low!==lowest){for(let mesh of detail.values())dispose(mesh);detail.clear(),lowest=low}let tiles=detailWindow(z,low);for(let[i,mesh]of detail)tiles.includes(i)||(dispose(mesh),detail.delete(i));for(let i of tiles)if(!detail.has(i)){let shapes2=addDuff(closeDetail(i,low,floraPack),i,low);detail.set(i,shapes2.indices.length?upload(shapes2):null)}}function use({p,u:u2},time,still=!1){gl2.useProgram(p),u2.grain&&gl2.uniform1i(u2.grain,0),u2.foliage&&gl2.uniform1i(u2.foliage,1),u2.shade&&gl2.uniform1i(u2.shade,2),u2.time&&gl2.uniform1f(u2.time,time),u2.lettering&&gl2.uniform1i(u2.lettering,3),u2.surfaceColor&&gl2.uniform1i(u2.surfaceColor,6),u2.surfaceRelief&&gl2.uniform1i(u2.surfaceRelief,7),u2.probeMap&&gl2.uniform1i(u2.probeMap,8),u2.beforeColor&&gl2.uniform1i(u2.beforeColor,9),u2.beforeDepth&&gl2.uniform1i(u2.beforeDepth,10),u2.mossMicro&&gl2.uniform1i(u2.mossMicro,11),u2.crownAlpha&&gl2.uniform1i(u2.crownAlpha,12),u2.canopyMap&&gl2.uniform1i(u2.canopyMap,13),u2.canopyAvailable&&gl2.uniform1f(u2.canopyAvailable,canopyTexture?1:0),u2.leafAtlas&&gl2.uniform1i(u2.leafAtlas,14),u2.leafInk&&gl2.uniform1f(u2.leafInk,leafTexture?still?1:smooth(0,230,performance.now()-leafBuildAt):0),u2.anchor&&gl2.uniform3fv(u2.anchor,anchor)}function shadows(z,time){let local=Math.round(z/6)*6;if(!(anchor&&anchor[2]===local)){anchor=[path(local),floor(local)+3,local],gl2.bindFramebuffer(gl2.FRAMEBUFFER,target),gl2.viewport(0,0,edge,edge),gl2.clear(gl2.DEPTH_BUFFER_BIT),use(depth,time),gl2.enable(gl2.POLYGON_OFFSET_FILL),gl2.polygonOffset(1.1,2);for(let[i,mesh]of cache)Math.abs(i*SPAN+SPAN/2-local)<46&&paint(mesh);for(let[i,tiles]of forest2)if(Math.abs(i*SPAN+SPAN/2-local)<32)for(let{shadow:shadow2}of tiles)shadow2&&paint(shadow2);for(let[i,mesh]of detail)mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17)&&paint(mesh);hero&&Math.abs(HERO_Z-local)<31&&paint(hero);for(let layer of plantLayers)for(let[tile,parts]of layer.tiles)if(Math.abs(layer.span*(tile+.5)-local)<18)for(let mesh of parts)paint(mesh);for(let[site,mesh]of deadwood)Math.abs(site.z-local)<28&&paint(mesh);for(let[i,o]of flora)o.mesh&&Math.abs(FLORA_SPAN*(i+.5)-local)<(lowest?16:24)&&paint(o.mesh);gl2.disable(gl2.POLYGON_OFFSET_FILL),gl2.bindFramebuffer(gl2.FRAMEBUFFER,null)}}function mossReady(){return mossJob||(mossJob=new Promise(resolve=>{let img=new Image;img.onerror=()=>resolve(!1),img.onload=()=>{if(img.naturalWidth!==384||img.naturalHeight!==384||gl2.isContextLost())return resolve(!1);let last2=mossMap,mode=gl2.getParameter(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL),next=texture(11);try{if(gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl2.NONE),gl2.texImage2D(T,0,gl2.RGBA,gl2.RGBA,gl2.UNSIGNED_BYTE,img),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.LINEAR_MIPMAP_LINEAR),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.LINEAR),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.REPEAT),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.REPEAT),gl2.generateMipmap(T),gl2.getError()!==gl2.NO_ERROR)throw Error("Moss texture decode");mossMap=next,gl2.deleteTexture(last2),mossAt=performance.now(),resolve(!0)}catch{gl2.deleteTexture(next),gl2.bindTexture(T,last2),resolve(!1)}finally{gl2.pixelStorei(gl2.UNPACK_COLORSPACE_CONVERSION_WEBGL,mode)}},img.src=new URL("./materials/moss-stems.png?v=1",import.meta.url)})),mossJob}function detailsReady(){return detailJob||(detailJob=loaded.details().then(ok=>(ok&&(surfaceDetailed=performance.now()),ok))),detailJob}let air=null,airMesh=null,airKey="";function drawForestAir(z,eye,low,uniforms){let rooms=airRoomAt(z);if(!rooms.length){airMesh&&dispose(airMesh),airMesh=null,airKey="";return}if(air||(air=airPipeline.get()),!air)return;let key=rooms.map(r=>r[0]).join(":")+(low?"L":"H");key!==airKey&&(airMesh&&dispose(airMesh),airMesh=upload(packAir(rooms,groundY,random,!low)),airKey=key),uniforms(air),gl2.uniform3fv(air.u.eye,eye),gl2.enable(gl2.BLEND),gl2.blendFuncSeparate(gl2.SRC_ALPHA,gl2.ONE_MINUS_SRC_ALPHA,gl2.ONE,gl2.ONE_MINUS_SRC_ALPHA),gl2.depthMask(!1),paint(airMesh),gl2.depthMask(!0),gl2.disable(gl2.BLEND)}let volumeRenderer=null,volumeSurface=null,volumeTried=!1;function drawVolume(z,eye,low,opened,w,h,moss,applyView){if(!(z>21&&z<533&&opened<.99)||(!volumeTried&&!volumeRenderer&&(volumeRenderer=volumePipeline.get()),!volumeRenderer))return null;let ratio=low?.42:.51,W=Math.max(2,Math.floor(w*ratio)),H=Math.max(2,Math.floor(h*ratio));if(!volumeSurface||volumeSurface.w!==W||volumeSurface.h!==H){volumeSurface&&(gl2.deleteFramebuffer(volumeSurface.buffer),gl2.deleteTexture(volumeSurface.image));let image2=texture(9),buffer=gl2.createFramebuffer();if(volumeSurface={buffer,image:image2,w:W,h:H},gl2.texImage2D(T,0,gl2.RGBA8,W,H,0,gl2.RGBA,gl2.UNSIGNED_BYTE,null),gl2.texParameteri(T,gl2.TEXTURE_MIN_FILTER,gl2.NEAREST),gl2.texParameteri(T,gl2.TEXTURE_MAG_FILTER,gl2.NEAREST),gl2.texParameteri(T,gl2.TEXTURE_WRAP_S,gl2.CLAMP_TO_EDGE),gl2.texParameteri(T,gl2.TEXTURE_WRAP_T,gl2.CLAMP_TO_EDGE),gl2.bindFramebuffer(gl2.FRAMEBUFFER,buffer),gl2.framebufferTexture2D(gl2.FRAMEBUFFER,gl2.COLOR_ATTACHMENT0,T,image2,0),gl2.checkFramebufferStatus(gl2.FRAMEBUFFER)!==gl2.FRAMEBUFFER_COMPLETE)return gl2.bindFramebuffer(gl2.FRAMEBUFFER,null),gl2.deleteFramebuffer(buffer),gl2.deleteTexture(image2),volumeSurface=null,volumeRenderer=null,volumeTried=!0,null}return gl2.bindFramebuffer(gl2.FRAMEBUFFER,volumeSurface.buffer),gl2.bindVertexArray(null),gl2.viewport(0,0,W,H),gl2.disable(gl2.DEPTH_TEST),applyView(volumeRenderer),gl2.uniform3fv(volumeRenderer.u.eye,eye),gl2.uniform1i(volumeRenderer.u.zBuffer,5),gl2.uniform1f(volumeRenderer.u.garden,moss),gl2.uniform1f(volumeRenderer.u.lowCost,low?1:0),gl2.drawArrays(gl2.TRIANGLES,0,3),volumeSurface}function draw(view2,time){let{z,offset,step,yaw,pitch,still=!1}=view2,assetFade=(at,duration,now=performance.now())=>Number.isFinite(at)?still?1:smooth(0,duration,now-at):0;if(!warmStep&&time>0&&z>=.08){warmStep=!0;let jobs=[airPipeline,sprayPipeline,volumePipeline],idle=fn=>typeof requestIdleCallback=="function"?requestIdleCallback(fn,{timeout:620}):setTimeout(fn,120);if(parallelShaders)for(let job of jobs)job.start();else jobs.forEach((job,i)=>setTimeout(()=>idle(job.start),i*180))}surfaceDetailNear(z)&&detailsReady(),diffuseNear(z)&&diffuseReady(),mossBakeNear(z)&&mossReady(),valleyLandNear(z)&&valleyReady();let low=phone||scale<.735;prepare(z,low);let w=Math.max(1,canvas2.clientWidth),h=Math.max(1,canvas2.clientHeight),d=Math.min(devicePixelRatio,Math.sqrt(maxArea/(w*h)))*scale,width=Math.max(1,Math.round(w*d)),height=Math.max(1,Math.round(h*d));(canvas2.width!==width||canvas2.height!==height)&&(canvas2.width=width,canvas2.height=height),gl2.enable(gl2.DEPTH_TEST),shadows(z,time),frame2(width,height);let msaa=beginMS(width,height,low);msaa&&gl2.enable(gl2.SAMPLE_ALPHA_TO_COVERAGE),gl2.viewport(0,0,width,height),gl2.clear(gl2.DEPTH_BUFFER_BIT);let opened=smooth(534,550,z),moss=band(246,282,365,405,z),a=heading(z)+yaw,incline=Math.atan2(floor(z+4)-floor(z),4),tilt=Math.max(-1.42,Math.min(1.42,pitch+mix(incline*.72-.107,-.178,opened))),[sa,ca,st,ct]=[Math.sin(a),Math.cos(a),Math.sin(tilt),Math.cos(tilt)],F=[sa*ct,st,ca*ct],R=[ca,0,-sa],U=[-sa*st,ct,-ca*st],eye=[path(z)+offset,floor(z)+1.56+step,z],focal=h>w?1.08:1.54;function viewUniforms(shader){use(shader,time,still);let u2=shader.u;gl2.uniform3fv(u2.forward,F),gl2.uniform3fv(u2.rightDir,R),gl2.uniform3fv(u2.upDir,U),gl2.uniform2f(u2.lens,focal*h/w,focal),gl2.uniform1f(u2.openness,opened),u2.forestMood&&gl2.uniform1f(u2.forestMood,band(239,269,326,391,z)),u2.riverAir&&gl2.uniform1f(u2.riverAir,band(14,29,77,114,z))}gl2.bindVertexArray(null),viewUniforms(terrain2),gl2.uniform3fv(terrain2.u.eye,eye),gl2.uniform1i(terrain2.u.valleyLand,10),gl2.uniform1i(terrain2.u.cuticleMap,9),gl2.uniform1f(terrain2.u.cuticleMix,cuticleTexture?assetFade(cuticleAt,360):0),gl2.activeTexture(gl2.TEXTURE9),gl2.bindTexture(T,cuticleTexture),gl2.uniform1i(terrain2.u.skyAccess,15),gl2.uniform1f(terrain2.u.coverageAA,msaa?1:0),gl2.uniform1f(terrain2.u.diffuseMix,diffuseTexture?assetFade(diffuseAt,780):0),gl2.activeTexture(gl2.TEXTURE15),gl2.bindTexture(T,diffuseTexture||motion),gl2.uniform1f(terrain2.u.valleyMix,summitIsTerrain&&scanTexture?assetFade(scanAt,620):0),scanTexture&&(gl2.activeTexture(gl2.TEXTURE10),gl2.bindTexture(T,scanTexture)),gl2.uniform1f(terrain2.u.shadowStep,1/edge),gl2.uniform1f(terrain2.u.garden,moss),gl2.uniform2f(terrain2.u.detailFade,low?7:11,low?10:20),gl2.uniform1f(terrain2.u.materialMix,assetFade(developed,410)),gl2.uniform1f(terrain2.u.fineTier,low?0:1),gl2.uniform1f(terrain2.u.bakedMoss,assetFade(mossAt,630)),gl2.uniform1f(terrain2.u.surfaceDetail,assetFade(surfaceDetailed,510)),gl2.uniform1f(terrain2.u.probeMix,assetFade(lit,410));let sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z)),water=[];for(let i of sorted){let dz=i*SPAN+SPAN*.5-z;if(Math.abs(dz)>61||dz*ca<-19-Math.abs(sa)*34)continue;let m=cache.get(i);paint(m),m.water&&visibleBounds(m.waterBounds,eye,F,R,U,focal*h/w,focal)&&water.push(m);for(let tile of forest2.get(i)??[])canopyVisible(tile.bounds,eye,F,R,U,focal*h/w,focal)&&paint(tile.mesh)}let nearest=[...detail.keys()].sort((x,y)=>Math.abs(DETAIL_SPAN*(x+.5)-z)-Math.abs(DETAIL_SPAN*(y+.5)-z));for(let i of nearest){if((DETAIL_SPAN*(i+.5)-z)*ca<-8-Math.abs(sa)*11)continue;let near=detail.get(i);near&&paint(near)}for(let layer of plantLayers)for(let parts of layer.tiles.values())for(let mesh of parts)visibleBounds(mesh.bounds,eye,F,R,U,focal*h/w,focal)&&paint(mesh);hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6&&paint(hero);for(let[site,mesh]of deadwood)(site.z-z)*ca>-6-Math.abs(sa)*5&&paint(mesh);for(let[i,o]of flora)o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12&&paint(o.mesh);if(mountains&&z>523&&(paint(mountains),summitTrees&&paint(summitTrees)),gl2.bindVertexArray(null),gl2.depthFunc(gl2.LEQUAL),gl2.depthMask(!1),viewUniforms(sky),gl2.uniform3fv(sky.u.eye,eye),gl2.uniform1f(sky.u.lowSky,low?1:0),gl2.drawArrays(gl2.TRIANGLES,0,3),gl2.depthMask(!0),gl2.depthFunc(gl2.LESS),msaa&&(gl2.disable(gl2.SAMPLE_ALPHA_TO_COVERAGE),!resolveMS(width,height))){draw(view2,time);return}if(water.length){lastWaterAt=performance.now(),captureWater(width,height)?(gl2.activeTexture(gl2.TEXTURE9),gl2.bindTexture(T,backdrop.base),gl2.activeTexture(gl2.TEXTURE10),gl2.bindTexture(T,backdrop.depth),viewUniforms(optics),gl2.uniform3fv(optics.u.eye,eye),gl2.uniform1f(optics.u.reflectionTier,low?0:1),gl2.uniform1i(optics.u.motionMap,15),gl2.activeTexture(gl2.TEXTURE15),gl2.bindTexture(T,motion),gl2.uniform1f(optics.u.motionMix,assetFade(riverAt,220,clockGL())),gl2.uniform1f(optics.u.probeMix,assetFade(lit,410))):(gl2.useProgram(terrain2.p),gl2.activeTexture(gl2.TEXTURE9),gl2.bindTexture(T,cuticleTexture)),gl2.enable(gl2.BLEND),gl2.blendFuncSeparate(gl2.SRC_ALPHA,gl2.ONE_MINUS_SRC_ALPHA,gl2.ONE,gl2.ONE_MINUS_SRC_ALPHA),gl2.depthMask(!1);for(let i=water.length-1;i>=0;i--)paint(water[i],!0);gl2.depthMask(!0),gl2.disable(gl2.BLEND)}else z>182&&backdrop&&performance.now()-lastWaterAt>10500&&releaseBackdrop();nearCascadeSpray(z)?(spray||(spray=sprayPipeline.get()),spray&&((!drops||coatTier!==low)&&(drops&&dispose(drops),drops=upload(cascadeSpray(!low)),coatTier=low),viewUniforms(spray),gl2.uniform3fv(spray.u.eye,eye),gl2.enable(gl2.BLEND),gl2.blendFuncSeparate(gl2.SRC_ALPHA,gl2.ONE_MINUS_SRC_ALPHA,gl2.ONE,gl2.ONE_MINUS_SRC_ALPHA),gl2.depthMask(!1),paint(drops),gl2.depthMask(!0),gl2.disable(gl2.BLEND))):drops&&(dispose(drops),drops=null),drawForestAir(z,eye,low,viewUniforms);let volume2=drawVolume(z,eye,low,opened,width,height,moss,viewUniforms);gl2.bindFramebuffer(gl2.FRAMEBUFFER,null),gl2.bindVertexArray(null),gl2.disable(gl2.DEPTH_TEST),gl2.viewport(0,0,width,height),viewUniforms(finish),gl2.uniform3fv(finish.u.eye,eye),gl2.uniform1i(finish.u.colorBuffer,4),gl2.uniform1i(finish.u.zBuffer,5),gl2.uniform2f(finish.u.texel,1/width,1/height),gl2.uniform1f(finish.u.garden,moss),gl2.uniform1f(finish.u.lowCost,low?1:0),gl2.uniform1f(finish.u.volumeAvailable,volume2?1:0),gl2.uniform1i(finish.u.volumeMap,9),gl2.uniform2f(finish.u.volumeSize,volume2?.w??1,volume2?.h??1),gl2.activeTexture(gl2.TEXTURE9),gl2.bindTexture(T,volume2?.image??null),gl2.drawArrays(gl2.TRIANGLES,0,3)}function preparePhoto(z){let tasks=[];z>21&&tasks.push(detailsReady()),diffuseNear(z)&&tasks.push(diffuseReady()),z>525&&tasks.push(summitReady(),valleyReady()),heroNear(z)&&tasks.push(heroReady()),(floraNear(z)||evergreenNear(z))&&tasks.push(floraReady(),cuticleReady()),mossBakeNear(z)&&tasks.push(mossReady()),yakusugiNear(z)&&tasks.push(landmarkTreesReady()),namedTreesNear(z)&&tasks.push(namedTreesReady()),deadwoodNear(z)&&tasks.push(deadwoodReady());for(let[near,part]of[[understoryNear,understory2],[midstoryNear,midstory],[livingNear,living],[rockNear,stone],[evergreenNear,evergreen],[mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree],[canopyBankNear,shelves]])near(z)&&tasks.push(part.ready());return Promise.allSettled(tasks)}return{draw,ready,preparePhoto,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory2.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,quality(factor){scale=factor}}}var STOPS2=[[0,"白谷広場","渓流に沿って、木の歩道から森へ。"],[32,"飛流おとし","白谷川の花崗岩を滑り落ちる水。登山道沿いから滝を見下ろす。",-.33,.11],[57,"さつき吊り橋","白谷川に架かる吊り橋。横を向いて、両岸の岩と流れを眺める。"],[92,"楠川歩道","川を離れ、敷石と木の根が重なる古い山道へ。"],[128,"白谷川の渡渉","森の奥でふたたび本流へ。浅い流れを飛び石で渡る。",.17,-.15],[156,"くぐり杉","大きな杉の根の下をくぐる。"],[214,"白谷小屋","本道から短い枝道に入ったところに建つ、白谷の避難小屋。"],[239,"七本杉","大きな幹の上で、七本の枝が空へ立ち上がる。",-.36,.38],[282,"苔むす森","沢の音が遠のき、左手の倒木と岩が一面の苔に包まれる。",-.31,-.11],[409,"辻峠","杉林のなかでひと息。ここから、木の根や岩がのぞく未舗装の急登へ。"],[552,"太鼓岩","岩の向こうに広がる安房川の谷と、奥岳の山並み。"]].map(([z,name,note,yaw=0,pitch=0])=>({z,name,note,yaw,pitch})),clamp2=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));function smooth6(lo,hi,v){let t=clamp2((v-lo)/(hi-lo),0,1);return t*t*(3-2*t)}var band2=(a,b,c,d,z)=>smooth6(a,b,z)*(1-smooth6(c,d,z));var ascent=[[425,36],[440,37],[464,39.4],[479,42.2],[487,45.4],[495,49.9],[503,54.4],[504,55.02],[506,56.27],[510,58.76],[512,60],[516,62.13],[523,65.15],[531,67.41],[541,69.26],[548,69.6]],rates=ascent.slice(1).map(([z,height],i)=>(height-ascent[i][1])/(z-ascent[i][0])),tangents=ascent.map((_,i)=>i===0||i===ascent.length-1?0:2*rates[i-1]*rates[i]/(rates[i-1]+rates[i]));var waterProximity=z=>Math.max(1-smooth6(85,112,z),.78*band2(113,129,138,159,z));var CALLS=[[.2,2.7],[3.16499,3.19],[6.61998,3.55],[10.43497,3.14],[13.83995,1.7],[15.80494,1.7]],CALL_END=CALLS.at(-1)[0]+CALLS.at(-1)[1];function soundscape(onInterrupted,volume2=100){let AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error("Web Audio");let ctx=new AC,master=ctx.createGain(),level=ctx.createGain(),limiter=ctx.createDynamicsCompressor(),gainFor=percent=>(Math.min(100,Math.max(0,percent))/100)**1.6;limiter.threshold.value=-12,limiter.knee.value=12,limiter.ratio.value=5,limiter.attack.value=.009,limiter.release.value=.18,level.gain.value=gainFor(volume2),limiter.connect(level),level.connect(master),master.gain.value=0,master.connect(ctx.destination);let noise2=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),samples2=noise2.getChannelData(0);for(let i=0;i<samples2.length;i++)samples2[i]=Math.random()*2-1;function source(frequency,Q,level2=0){let wave=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();wave.buffer=noise2,wave.loop=!0,filter.type="bandpass",filter.frequency.value=frequency,filter.Q.value=Q,gain.gain.value=level2,wave.connect(filter),filter.connect(gain);let panner;return ctx.createStereoPanner?(panner=ctx.createStereoPanner(),gain.connect(panner),panner.connect(limiter)):gain.connect(limiter),wave.start(0,Math.random()*2.9),(value,pan=0)=>{gain.gain.setTargetAtTime(value,ctx.currentTime,.26),panner&&panner.pan.setTargetAtTime(pan,ctx.currentTime,.21)}}let air=source(310,.85),riverGain=ctx.createGain(),birdsGain=ctx.createGain();riverGain.gain.value=0,birdsGain.gain.value=1;let riverPan=ctx.createStereoPanner?.();riverPan?(riverGain.connect(riverPan),riverPan.connect(limiter)):riverGain.connect(limiter),birdsGain.connect(limiter);let nextBird=1/0,nextLayer=0,foot=0,birdCountry=!1,lastPhrase=-1,riverBuffer,riverJob,riverLoop,birdBank,birdJob,activeBird;async function read(name){let file=new URL("./sound/"+name+".m4a",import.meta.url),response=await fetch(file,{credentials:"omit",signal:AbortSignal.timeout?.(7e3)});if(!response.ok)throw Error("Field recording unavailable");return ctx.decodeAudioData(await response.arrayBuffer())}function getRiver(){return riverJob??=read("river").then(buffer=>riverBuffer=buffer,e=>{throw riverJob=null,e})}function prepareBirds(){birdJob||(birdJob=read("birds-phrases").then(buffer=>{if(buffer.duration<CALL_END-.004)throw Error("Incomplete bird recording");birdBank=buffer}).catch(()=>{birdJob=null}))}function startRiver(){riverLoop||(riverLoop=ctx.createBufferSource(),riverLoop.buffer=riverBuffer,riverLoop.loop=!0,riverLoop.connect(riverGain),riverLoop.start(ctx.currentTime,Math.random()*riverLoop.buffer.duration))}function birdCall(at,yaw,forest2){let R=Math.random,i=lastPhrase<0?Math.floor(CALLS.length*R()):(lastPhrase+1+Math.floor((CALLS.length-1)*R()))%CALLS.length;lastPhrase=i;let[offset,length]=CALLS[i],end=at+length,node=ctx.createBufferSource(),voice=ctx.createGain(),pan=ctx.createStereoPanner?.(),azimuth=(R()<.5?-1:1)*(.43+R()*.91),strength=(.51+.12*R())*(.48+.52*Math.sqrt(forest2));voice.gain.setValueAtTime(0,at),voice.gain.linearRampToValueAtTime(strength,at+.095),voice.gain.setValueAtTime(strength,end-.21),voice.gain.linearRampToValueAtTime(0,end-.014),node.buffer=birdBank,node.connect(voice),pan?(pan.pan.value=Math.sin(azimuth-yaw)*.68,voice.connect(pan),pan.connect(birdsGain)):voice.connect(birdsGain);let call={node,voice,pan,azimuth,until:end};return activeBird=call,node.onended=()=>{node.disconnect(),voice.disconnect(),pan?.disconnect(),activeBird===call&&(activeBird=null)},node.start(at,offset,length),end+6.15+R()*5.3}function endBird(immediately){nextBird=1/0,birdCountry=!1;let call=activeBird;if(!call)return;activeBird=null;let now=ctx.currentTime,level2=call.voice.gain;immediately?(level2.cancelScheduledValues(now),level2.setValueAtTime(0,now)):(level2.cancelAndHoldAtTime?level2.cancelAndHoldAtTime(now):level2.cancelScheduledValues(now),level2.setTargetAtTime(0,now,.012)),call.node.stop(immediately?now:now+.094)}function step(t,z){let wave=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();wave.buffer=noise2,filter.type="lowpass",filter.frequency.value=(z<17||z>54&&z<89?360:710)+Math.random()*160,gain.gain.setValueAtTime(1e-4,t),gain.gain.linearRampToValueAtTime(.085,t+.014),gain.gain.exponentialRampToValueAtTime(1e-4,t+.16),wave.connect(filter),filter.connect(gain),gain.connect(limiter),wave.start(t,Math.random()*2),wave.stop(t+.17)}let intent=0,started2=!1,fade,releaseRoute;function useMediaRoute(){try{let route=navigator.audioSession;if(!route||route.type==="playback")return;let previous=route.type;route.type="playback",releaseRoute=()=>{route.type==="playback"&&(route.type=previous)}}catch{}}function release(){try{releaseRoute?.()}catch{}releaseRoute=null,ctx.state!=="closed"&&ctx.suspend().catch(()=>{})}function stop(immediately=!1){intent++,started2=!1,clearTimeout(fade),endBird(immediately||ctx.state!=="running");let now=ctx.currentTime;master.gain.cancelScheduledValues(now),immediately||ctx.state!=="running"?(master.gain.setValueAtTime(0,now),release()):(master.gain.setTargetAtTime(0,now,.026),fade=setTimeout(release,176))}async function play(z,yaw){let token=++intent;clearTimeout(fade),useMediaRoute();let timer2;try{if(await Promise.race([ctx.resume(),new Promise((_,reject)=>{timer2=setTimeout(()=>reject(new Error("Audio output not ready")),1700)})]),token!==intent)return;if(ctx.state!=="running")throw Error("Audio output not running");if(clearTimeout(timer2),prepareBirds(),await getRiver(),token!==intent)return;if(ctx.state!=="running")throw Error("Audio output interrupted");startRiver(),nextLayer=0,nextBird=1/0,birdCountry=!1,foot=0,update(z,yaw,0);let now=ctx.currentTime;master.gain.cancelScheduledValues(now),master.gain.setTargetAtTime(.84,now,.14),started2=!0}finally{clearTimeout(timer2)}}ctx.addEventListener("statechange",()=>{started2&&ctx.state!=="running"&&(stop(!0),onInterrupted?.())});function update(z,yaw,moved){let t=ctx.currentTime;if(foot+=moved,foot>.82&&(step(t,z),foot=0),t<nextLayer)return;nextLayer=t+.11;let water=waterProximity(z),bridge=band2(34,58,77,108,z),side2=((smooth6(49,96,z)*2-1)*(1-smooth6(123,140,z))-.75*band2(103,116,128,140,z))*Math.cos(yaw),summit=smooth6(506,548,z),forest2=band2(138,217,443,510,z),airFlow=.72+.22*Math.sin(t*.67)+.05*Math.sin(t*1.93);riverGain.gain.setTargetAtTime(water*(.72+.118*bridge)*(.94+.06*Math.sin(t*.82)),t,.48),riverPan&&riverPan.pan.setTargetAtTime(side2*.59,t,.23),air((.017+.036*summit)*airFlow,.21*Math.sin(t*.22-yaw)),activeBird&&t>=activeBird.until&&(activeBird=null),activeBird?.pan&&activeBird.pan.pan.setTargetAtTime(Math.sin(activeBird.azimuth-yaw)*.68,t,.31);let was=birdCountry;birdCountry=forest2>(was?.22:.37),birdCountry?was||(nextBird=t+1.58+1.24*Math.random()):nextBird=1/0,birdCountry&&t>=nextBird&&!activeBird&&birdBank&&(nextBird=birdCall(t+.046,yaw,forest2))}function setVolume(percent){level.gain.setTargetAtTime(gainFor(percent),ctx.currentTime,.052)}return{play,stop,update,setVolume}}import{bootDevice,bootDrawing,bootFirstFrame,bootMaterials,bootSlides,paintOpportunity}from"./loading.js?v=1";var elevationAttribution="produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",terrainAttribution=elevationAttribution+" / "+scanAttribution;function withTerrainAttribution(jpeg){let note=new TextEncoder().encode(terrainAttribution),bytes=note.byteLength+2;return new Blob([jpeg.slice(0,2),new Uint8Array([255,254,bytes>>8,bytes&255]),note,jpeg.slice(2)],{type:"image/jpeg"})}var $=selector=>document.querySelector(selector);for(let label of document.querySelectorAll("[data-terrain-credit]"))label.textContent=terrainAttribution;var canvas=$("#scene"),pad=$("#pad"),body=document.body,reduced=matchMedia("(prefers-reduced-motion: reduce)").matches,view={z:0,offset:0,yaw:0,pitch:0,step:0},keys=new Set,moves=["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"],renderer,started=!1,slides=!1,automatic=!1,stage=-1,look=null,stick=null,paces=[1,2,4],pace=0,along=0,side=0,clock=0,last=0,prevDraw=-1,phase=0,activeUntil=0,sound=null,audible=!1,requested=!1,audioAttempt=0,photoUrl="",timer,quality=1,slowFrames=0,samples=0;function announce(name,note=""){clearTimeout(timer);let message=$("#notice");if(message.textContent=name,note){let small=document.createElement("small");small.textContent=note,message.append(small)}message.classList.add("active"),timer=setTimeout(()=>message.classList.remove("active"),3800)}function auto(on){automatic=on&&!slides&&view.z<552,$("#auto").setAttribute("aria-pressed",String(automatic)),$("#auto span").textContent=view.z>=552?"最初へ":automatic?"止まる":"自動歩行",$("#auto use").setAttribute("href",automatic?"#ic-pause":view.z>=552?"#ic-map":"#ic-play")}function stopStick(){along=side=0,stick=null,$("#pad i").style.transform=""}function halt(){stopStick(),keys.clear(),look=null,auto(!1),view.step=0}function face(){view.yaw=view.pitch=0,$("#compassNeedle").style.transform="rotate(0rad)",activeUntil=performance.now()+320}function aim(x,y){view.yaw=(view.yaw+x)%(2*Math.PI),view.pitch=clamp(view.pitch+y,-1.36,1.36),$("#compassNeedle").style.transform="rotate("+-view.yaw+"rad)",activeUntil=performance.now()+350}function updateStage(force=!1){let i=STOPS.reduce((a,s,k)=>s.z<=view.z?k:a,0);if($("#travel").value=view.z,stage===i&&!force)return;stage=i;let stop=STOPS[i];$("#route").dataset.stage=i,$("#route").setAttribute("aria-label",stop.name+"・ルートを開く"),$("#place").textContent=stop.name,Array.from($("#stops").children).forEach((b,j)=>b.setAttribute("aria-current",String(i===j))),profileStops.forEach((dot,j)=>dot.classList.toggle("current",i===j)),slides&&($("#still").alt=stop.name+"の3D風景",$("#still").src="./views/"+i+".jpg?v="+([0,1,2,4].includes(i)?13:i===8||i===10?15:11),$("#previous").disabled=i===0,$("#next").textContent=i===STOPS.length-1?"最初へ":"次へ"),(view.z===552||$("#auto span").textContent==="最初へ")&&auto(!1),started&&(stage>0||force)&&announce(stop.name,stop.note)}function jump(i){let stop=STOPS[i];halt(),face(),view.z=stop.z,view.offset=0,(stop.yaw||stop.pitch)&&aim(stop.yaw,stop.pitch),updateStage(!0),prevDraw=-1}function showSlides(){slides||(slides=!0,halt(),renderer=null,body.classList.add("slides"),canvas.hidden=!0,$("#still").hidden=!1,$("#fallback").hidden=!1,bootSlides(),$("#helpTitle").textContent="静止画での散策",$("#helpDialog p").textContent="「次へ」「前へ」で"+STOPS.length+"地点を巡れます。地図から好きな地点へ移動できます。3Dで歩くにはWebGL 2対応のブラウザで開いてください。",muteSound(!0),setVolumePanel(!1),updateStage(!0))}function switchAuto(){if(!(!started||slides)){if(view.z===552){jump(0);return}keys.clear(),stopStick(),auto(!automatic)}}function openModal(id){halt(),setVolumePanel(!1),$(id).showModal()}var svgNS="http://www.w3.org/2000/svg",xy=z=>[10+z/552*340,87-(floor(z)-floor(0))/(floor(552)-floor(0))*72],guide=$("#profile"),coords=Array.from({length:93},(_,i)=>xy(i*552/92).join(",")).join(" ");guide.querySelector("polyline").setAttribute("points",coords);guide.querySelector("polygon").setAttribute("points","10,89 "+coords+" 350,89");var profileStops=STOPS.map((s,i)=>{let dot=document.createElementNS(svgNS,"circle"),[x,y]=xy(s.z);return dot.setAttribute("cx",x),dot.setAttribute("cy",y),dot.setAttribute("r","3"),[1,2,4].includes(i)&&dot.classList.add("water-stop"),guide.append(dot),dot});for(let[i,stop]of STOPS.entries()){let b=document.createElement("button"),label=document.createElement("span"),name=document.createElement("b"),note=document.createElement("small");name.textContent=stop.name,note.textContent=stop.note,label.append(name,note),b.append(label),b.addEventListener("click",()=>{$("#routeDialog").close(),jump(i)}),$("#stops").append(b)}for(let dialog of document.querySelectorAll("dialog"))dialog.querySelector("[data-close]").addEventListener("click",()=>dialog.close()),dialog.addEventListener("click",e=>{let r=dialog.getBoundingClientRect();e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)&&dialog.close()}),dialog.addEventListener("close",()=>{last=0,prevDraw=-1,started&&!slides&&canvas.focus({preventScroll:!0})});$("#start").addEventListener("click",()=>{started=!0,body.classList.remove("cover"),slides||canvas.focus({preventScroll:!0}),setTimeout(()=>$("#hint").classList.add("faded"),6700),last=0,prevDraw=-1});$("#previous").addEventListener("click",()=>jump(Math.max(0,stage-1)));$("#next").addEventListener("click",()=>jump((stage+1)%STOPS.length));$("#help").addEventListener("click",()=>openModal("#helpDialog"));$("#route").addEventListener("click",()=>openModal("#routeDialog"));$("#auto").addEventListener("click",switchAuto);$("#speed").addEventListener("click",()=>{pace=(pace+1)%paces.length,$("#speed span").textContent=paces[pace]+"×",$("#speed").setAttribute("aria-label","自動歩行の速度："+paces[pace]+"倍")});$("#center").addEventListener("click",face);var audioButton=$("#audio"),volumeSlider=$("#volume"),volumeToggle=$("#volumeToggle"),volumePanel=$("#volumePanel"),volumeKey="yakushima-walk.volume",volume=100;try{let saved=localStorage.getItem(volumeKey);saved!==null&&/^(?:[0-9]{1,2}|100)$/.test(saved)&&(volume=Number(saved))}catch{}function displayVolume(){let percent=volume+"%";$("#volumeValue").textContent=percent,volumeSlider.setAttribute("aria-valuetext",percent)}volumeSlider.value=volume;displayVolume();function setVolumePanel(open){volumePanel.hidden=!open,volumeToggle.setAttribute("aria-expanded",String(open))}volumeToggle.addEventListener("click",()=>setVolumePanel(volumePanel.hidden));document.addEventListener("pointerdown",e=>{!volumePanel.hidden&&!volumePanel.contains(e.target)&&!volumeToggle.contains(e.target)&&setVolumePanel(!1)});volumeSlider.addEventListener("input",()=>{volume=volumeSlider.valueAsNumber,displayVolume(),sound?.setVolume(volume)});volumeSlider.addEventListener("change",()=>{try{localStorage.setItem(volumeKey,String(volume))}catch{}});function showAudio(on){audible=on,audioButton.setAttribute("aria-pressed",String(on)),audioButton.removeAttribute("aria-busy"),$("#audio use").setAttribute("href",on?"#ic-volume":"#ic-muted")}function muteSound(immediately=!1){audioAttempt++,requested=!1,sound?.stop(immediately),showAudio(!1)}function interrupted(){audioAttempt++,requested=!1,showAudio(!1),announce("自然音が止まりました","音のボタンを押すと、もう一度再生できます。")}audioButton.addEventListener("click",async()=>{if(requested){muteSound();return}requested=!0;let attempt=++audioAttempt;audioButton.setAttribute("aria-busy","true");try{sound??=soundscape(interrupted,volume),await sound.play(view.z,view.yaw),attempt===audioAttempt&&showAudio(!0)}catch{if(attempt!==audioAttempt)return;muteSound(!0),announce("自然音を再生できません","もう一度タップしてみてください。")}});var photoPending=!1;$("#photo").addEventListener("click",async()=>{if(!renderer||photoPending||slides)return;halt();let imageView={...view,still:!0},frameClock=clock,locationName=STOPS[stage]?.name||"白谷雲水峡";photoPending=!0;let button=$("#photo");button.setAttribute("aria-busy","true");let timer2;try{if(renderer.preparePhoto&&await Promise.race([renderer.preparePhoto(imageView.z),new Promise(resolve=>{timer2=setTimeout(resolve,630)})]),slides)return;renderer.quality(1);try{renderer.draw(imageView,frameClock)}finally{renderer.quality(quality)}let fromTerrain=renderer.showsRealSummit(imageView.z),blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.95));if(!blob||slides){slides||announce("撮影できませんでした");return}photoUrl&&URL.revokeObjectURL(photoUrl),$("#photoTerrainCredit").hidden=!fromTerrain,photoUrl=URL.createObjectURL(fromTerrain?withTerrainAttribution(blob):blob),$("#snapshot").src=photoUrl,$("#save").href=photoUrl,$("#save").download="屋久島-"+locationName+"-"+Date.now()+".jpg",openModal("#photoDialog")}catch{announce("撮影できませんでした","景色が表示されてから、もう一度お試しください。")}finally{clearTimeout(timer2),photoPending=!1,button.removeAttribute("aria-busy")}});function canWalk(){return started&&!slides&&!document.querySelector("dialog[open]")}window.addEventListener("keydown",e=>{if(e.code==="Escape"&&!volumePanel.hidden){e.preventDefault(),setVolumePanel(!1),volumeToggle.focus();return}!canWalk()||e.metaKey||e.altKey||e.ctrlKey||e.target===volumeSlider||(e.code==="Space"&&!e.target.closest("button")?(e.preventDefault(),e.repeat||switchAuto()):moves.includes(e.code)?(e.preventDefault(),automatic&&auto(!1),keys.add(e.code)):e.code==="KeyQ"||e.code==="KeyE"?(e.preventDefault(),keys.add(e.code)):e.code==="Escape"?halt():e.code==="KeyR"&&face())});window.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",halt);document.addEventListener("visibilitychange",()=>{halt(),last=0,document.hidden&&sound&&muteSound(!0)});window.addEventListener("pagehide",()=>{sound&&muteSound(!0)});canvas.addEventListener("pointerdown",e=>{!canWalk()||look||e.button!==0||(canvas.setPointerCapture(e.pointerId),canvas.focus({preventScroll:!0}),look={id:e.pointerId,x:e.clientX,y:e.clientY})});canvas.addEventListener("pointermove",e=>{if(!look||e.pointerId!==look.id)return;let scale=Math.min(.008,3.28/Math.min(innerWidth,innerHeight));aim((look.x-e.clientX)*scale,(e.clientY-look.y)*scale),look.x=e.clientX,look.y=e.clientY});pad.addEventListener("pointerdown",e=>{!canWalk()||stick!==null||(auto(!1),pad.setPointerCapture(e.pointerId),stick=e.pointerId,steer(e))});function steer(e){if(stick!==e.pointerId)return;let b=pad.getBoundingClientRect(),r=b.width*.32,dx=(e.clientX-b.left-b.width*.5)/r,dy=(e.clientY-b.top-b.height*.5)/r,f3=Math.max(1,Math.hypot(dx,dy));side=Math.abs(dx/f3)<.14?0:dx/f3,along=Math.abs(dy/f3)<.1?0:-dy/f3,$("#pad i").style.transform="translate("+side*r+"px,"+-along*r+"px)"}pad.addEventListener("pointermove",steer);for(let type of["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(type,e=>{stick===e.pointerId&&stopStick()}),canvas.addEventListener(type,e=>{e.pointerId===look?.id&&(look=null)});canvas.addEventListener("webglcontextlost",e=>{e.preventDefault(),showSlides()});window.addEventListener("resize",()=>{prevDraw=-1,activeUntil=performance.now()+400});function frame(now){if(slides)return;if(document.hidden||document.querySelector("dialog[open]")){last=0,requestAnimationFrame(frame);return}let dt=last?Math.min((now-last)/1e3,.25):0;last=now,clock+=dt;let axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b)),direction=automatic?1:clamp(along+axis("KeyW","KeyS")+axis("ArrowUp","ArrowDown"),-1,1),across2=automatic?0:clamp(side+axis("KeyD","KeyA")+axis("ArrowRight","ArrowLeft"),-1,1),turn=axis("KeyE","KeyQ");turn&&aim(dt*turn*1.64,0);let walking=started&&!!(direction||across2),moving=walking||turn||look||now<activeUntil;if(walking){let z=view.z,offset=view.offset,rate=automatic?paces[pace]:1;automatic?advance(view,dt,1,0,rate):advanceManual(view,dt,direction,across2);let lateral=automatic?view.offset-offset:path(view.z)+view.offset-path(z)-offset,distance=Math.hypot((view.z-z)/rate,lateral);phase+=distance*3.86,reduced||(view.step=Math.sin(phase*2)*.024),audible&&sound.update(view.z,view.yaw,distance),updateStage()}else view.step*=.76,audible&&sound.update(view.z,view.yaw,0);moving&&dt>0&&dt<.245&&(samples++,dt>.043&&slowFrames++,samples>=55&&(slowFrames>18&&quality>.59?quality=Math.max(.58,quality*.81):slowFrames<2&&quality<1&&(quality=Math.min(1,quality+.06)),renderer.quality(quality),samples=slowFrames=0));let interval=moving?0:reduced?1e3:view.z<132?58:121;if(prevDraw<0||now-prevDraw>=interval)try{renderer.draw(view,clock),prevDraw=now}catch(error){console.warn(error),showSlides();return}requestAnimationFrame(frame)}async function enterForest(){bootDevice();try{if(await paintOpportunity(),renderer=createRenderer(canvas),bootDrawing(),await paintOpportunity(),slides)return;if(updateStage(),face(),renderer.draw(view,0),canvas.getContext("webgl2")?.isContextLost())throw Error("WebGL context lost");if(bootFirstFrame(),await paintOpportunity(),slides)return;bootMaterials(renderer.ready),requestAnimationFrame(frame)}catch(error){console.warn(error),showSlides()}}enterForest();
