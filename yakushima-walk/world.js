@@ -858,7 +858,8 @@ function forest(m,base) {
     if(z<543&&(z<214||z>234||d<0)&&(z<403||z>425||D>4.2)){
       // The first opening on the right reveals the new rain-cut channel
       // between its rock banks; the centre remains shallow and legible.
-      const keepRill=z>266&&z<274.9&&d>1.75&&d<4.05&&size>.34
+      const poolNotch=z>274.97&&z<278.1&&d>1.99&&d<3.8&&size>.48
+      const keepRill=z>266&&z<274.9&&d>1.75&&d<4.05&&size>.34||poolNotch
       const above=keepRill?m.n:-1,baseFace=m.m
       const h=size*(.65+.58*R())
       const rim=D<5.1&&size>.38&&i%3===1&&z>21? .63 : 0
@@ -914,8 +915,9 @@ function forest(m,base) {
     const pos=onGround([path(z)+d,0,z])
     const first=m.n,last=m.m
     cedar(m,pos,width,10+6*width+8*R(),D<9)
+    const rillWindow=width<.51&&d>1.99&&d<3.49&&((z>267.4&&z<269.9)||(z>276.0&&z<278.3))
     const rockyRim=width>.34&&d>13.4&&d<19.8&&z>80.3&&z<87.1
-    if(rockyRim||z<150&&D>4.0&&steepRoot(pos[0],z,width,groundY)){m.n=first;m.m=last}
+    if(rillWindow||rockyRim||z<150&&D>4.0&&steepRoot(pos[0],z,width,groundY)){m.n=first;m.m=last}
     else m.stems.push([pos[0],pos[2],width])
   }
   // Fallen wood near the moss garden.

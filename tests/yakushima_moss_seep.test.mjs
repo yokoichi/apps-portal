@@ -24,3 +24,26 @@ test('small rainwater bed stays outside the route, with a continuously descendin
  }
  assert(total>410)
 })
+
+
+test('two off-trail pools contain a bounded shallow bed without floating gravel',()=>{
+ const m=new Mesh(44299)
+ mossSeep(m,264,24,{path,groundY,random:s=>()=>((s=s*16807%2147483647)/2147483647)})
+ const {vertices,indices}=m.pack()
+ const depths=[0,0],gravel=[0,0],seated=[0,0]
+ for(let i=0;i<vertices.length;i+=10){
+   const [x,y,z,,,,kind]=vertices.subarray(i,i+7)
+   const pool=z>267.4&&z<270.05?0:z>275.5&&z<277.84?1:-1
+   if(pool<0)continue
+   const h=y-groundY(x,z)
+   if(kind===75&&h>.29)depths[pool]++
+   if(kind===52){
+     if(seepBed(z).level-y>.037)gravel[pool]++
+     if(h<-.015)seated[pool]++
+   }
+ }
+ assert(depths.every(n=>n>28))
+ assert(gravel.every(n=>n>360))
+ assert(seated.every(n=>n>280))
+ assert(indices.length/3<14000,'bound the fully dressed stream triangle count')
+})

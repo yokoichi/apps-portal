@@ -98,6 +98,7 @@ void main(){
   vec3 ray=world-eye;float distanceToWater=length(ray);
   vec3 dir=ray/max(.002,distanceToWater);
   bool seep=kind==75;
+  float rillStill=seep?rillPause(world.z):0.;
   bool cascade=kind==24&&world.z<61.;
   bool ford=kind==24&&!cascade;
   // Small surface overlays still have their original grounded curves.
@@ -145,7 +146,7 @@ void main(){
     return;
   }
   vec2 s=seep?uv*vec2(.57,.78):ford?uv*vec2(.31,.36):cascade?uv*vec2(.69,.48):world.xz*vec2(.19,.36);
-  float rate=seep?.37:ford?-.29:cascade?.62:.22;
+  float rate=seep?mix(.56,.213,rillStill):ford?-.29:cascade?.62:.22;
   vec2 flow=s+vec2(.021*time,rate*time);
   vec2 crossflow=vec2(s.x*1.53+s.y*.29,s.y*.58)+vec2(.036*time,rate*1.51*time);
   vec2 t=vec2(delta(flow,vec2(.011,.0)),delta(flow,vec2(.0,.018)));
@@ -180,7 +181,7 @@ void main(){
     float drift=n((world.xz-direction*.44*time)*vec2(1.27,1.67)+.29*surge);
     slope+=rib*.137*strength*(.37+.63*drift);
   }
-  vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(cascade?.98:1.06));
+  vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(seep?mix(.78,.46,rillStill):cascade?.98:1.06));
   vec3 P=screen(world);vec2 original=clamp(P.xy,vec2(.001),vec2(.999));
   float zBed=sceneDepth(original);
   float vFacing=clamp(dot(-dir,N),0.,1.);
@@ -200,8 +201,10 @@ void main(){
   float canyon=(!cascade&&!seep&&!ford)?smoothstep(43.,61.,world.z)*(1.-smoothstep(96.,112.,world.z)):0.;
   vec3 attenuation=mix(vec3(.96,.51,.395),vec3(.86,.410,.333),solved);
   attenuation=mix(attenuation,vec3(1.006,.535,.431),canyon*.77);
+  if(seep)attenuation=mix(vec3(1.18,.856,.709),vec3(1.02,.728,.665),rillStill);
   vec3 extinction=exp(-attenuation*underwaterRay);
   vec3 scattered=mix(vec3(.035,.108,.098),vec3(.024,.080,.063),solved*.79)*(1.+.20*n(flow*.73));
+  if(seep)scattered*=vec3(.65,.61,.48);
   float shadeValue=sunlight(world,N);
   float shiver=mix(n(crossflow*vec2(2.37,1.35)+slope*.24),surge,solved*.88);
   float caustic=(1.-smoothstep(.011,.074,abs(shiver-.519)))*smoothstep(.18,.83,shadeValue)
@@ -267,7 +270,7 @@ void main(){
     +shortFoam*(cascade?.065:.018+.028*movingBank);
   float inherit=cascade?.33*drop:0.;
   float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
-  if(seep)foam=foam*.49+seepMovement(uv,clear);
+  if(seep)foam=foam*.17+seepMovement(uv,clear,smoothstep(.028,.113,1.-normal0.y));
   if(!cascade&&edgeCurl>.015){
     float shape=.63*shortFoam+.37*sweep;
     float broken=smoothstep(.48,.83,shape)*smoothstep(.23,.76,surge);
@@ -295,14 +298,20 @@ void main(){
   c=mix(c,vec3(.71,.78,.744)*(.72+.28*shadeValue),clamp(foam,.0,.84));
   float haze=smoothstep(8.,45.,distanceToWater);
   if(seep){
-    float seepRipple=smoothstep(.31,.82,n(vec2(uv.x*2.9,uv.y*1.61+time*.81)));
-    c=mix(c,transmitted*.76+reflected*.24,.40+.29*seepRipple);
-    c*=mix(vec3(.55,.71,.74),vec3(.70,.83,.82),seepRipple);
+    float ripple=smoothstep(.59,.81,n(vec2(uv.x*3.49,uv.y*3.46+time*.68)));
+    float tea=1.-smoothstep(.16,.53,thickness);
+    vec3 creek=transmitted*mix(vec3(.87,1.0,.91),vec3(.67,.82,.69),tea*.62);
+    reflected*=vec3(.73,.86,.80);
+    float gloss=ripple*(.09+.18*rillStill)*fresnel;
+    float lightRibbon=smoothstep(.52,.78,n(vec2(uv.x*1.93+.30*sin(time*.22),uv.y*.76)));
+    c=mix(c,mix(creek,reflected,.05+(.45+.19*lightRibbon)*fresnel+gloss),.64+.16*rillStill);
+    c+=reflected*(.011+.052*ripple)*lightRibbon*(1.-tea*.46)*pow(fresnel,.72);
   }
   vec3 colour=mix(encoded(c),vec3(.474,.609,.647),haze*.54);
   float edge=1.-smoothstep(.81,1.045,abs(uv.x));
   float opacity=(cascade?.86:.95)*(.18+.82*edge);
-  if(seep)opacity*=lightness*mix(.49,1.,smoothstep(.01,.14,thickness));
+  if(seep)opacity=lightness*mix(.42,.96,smoothstep(.016,.171,thickness))
+    *(.037+.963*(1.-smoothstep(.871,1.016,abs(uv.x))));
   pixel=vec4(colour,opacity);
 }
 `;

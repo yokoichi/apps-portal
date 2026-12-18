@@ -922,7 +922,7 @@ void main(){
     float glint=.025+.975*pow(1.-clamp(dot(-dir,N),.0,1.),4.35);
     opacity=clamp(.274+glint*.62+foam*.43+(cascade?.25:.0),.18,.97);
     opacity*=mix(1.,.065,smoothstep(.76,1.04,abs(uv.x)));
-    if(kind==75)opacity*=lightness*.71;
+    if(kind==75)opacity*=lightness*.65;
     vec3 shallows=mix(vec3(.043,.175,.16),vec3(.225,.378,.326),gravel);
     vec3 rayReflection=reflect(dir,N);
     vec3 reflected=skyColor(rayReflection)*.69+vec3(.028,.047,.07);

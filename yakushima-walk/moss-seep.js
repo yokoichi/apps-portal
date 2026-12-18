@@ -4,16 +4,21 @@ const {sin,cos,abs,min,max,hypot}=Math
 const START=262.7,END=284.1
 const curve=t=>t*t*(3-2*t)
 const smooth=(a,b,t)=>curve(max(0,min(1,(t-a)/(b-a))))
+const pocket=(z,a,b,c,d)=>smooth(a,b,z)*(1-smooth(c,d,z))
+const firstPool=z=>pocket(z,266.1,268.4,270.05,272.5)
+const secondPool=z=>pocket(z,273.5,275.8,277.95,280.22)
 export const seepActive=z=>z>=START&&z<=END
 export function seepBed(z){
   const q=(z-START)/(END-START)
-  const x=4.59+.55*sin(z*.43+.84)+.23*cos(z*.89)-.73*smooth(265.2,271.3,z)*(1-smooth(276.6,282.3,z))
+  const x=4.59+.55*sin(z*.43+.84)+.23*cos(z*.89)-.43*firstPool(z)-.20*secondPool(z)
+    -.60*pocket(z,265.2,271.3,276.6,282.3)
   const fade=smooth(START,START+3.0,z)*(1-smooth(END-2.6,END,z))
-  const width=min(x-2.53,.71+.18*sin(z*.66+.2)+.17*cos(z*.31)+.12*sin(z*1.03)+.48*smooth(267.1,269.4,z)*(1-smooth(274.6,277.7,z)))*(.34+.66*fade)
+  const width=min(x-2.58,.71+.18*sin(z*.66+.2)+.17*cos(z*.31)+.12*sin(z*1.03)
+    +.56*firstPool(z)+.48*secondPool(z))*(.34+.66*fade)
   // Low shelves alternate with shallow steps. Always rises towards the
   // upstream end, regardless of small changes in adjacent path grade.
-  const level=21.12+1.87*q+.21*smooth(269.85,270.77,z)
-    +.14*smooth(275.4,276.45,z)+.23*smooth(279.5,280.75,z)
+  const level=21.12+1.49*q+.30*smooth(270.04,271.00,z)
+    +.26*smooth(277.97,278.81,z)+.30*smooth(279.93,280.81,z)
   return {x,width,fade,level}
 }
 export function seepDepth(d,z){
@@ -26,18 +31,47 @@ export function carveSeep(y,d,z){
   const {x,width,fade,level}=seepBed(z),p=abs(d-x)
   if(p>width+1.36||fade<.002)return y
   const near=(1-smooth(width*.65,width+1.27,p))*fade
-  const bed=min(y,level-.195-.097*cos(z*.31+d*1.7)-.123*(1-smooth(.08,width,p)))
+  const bath=.13*firstPool(z)+.16*secondPool(z)
+  const bed=min(y,level-.186-.091*cos(z*.31+d*1.7)-(.123+bath)*(1-smooth(.08,width,p)))
   const down=y+(bed-y)*near
-  const shoulder=smooth(width*.53,width*1.03,p)*(1-smooth(width*1.24,width+1.16,p))*fade
+  const profile=1-.33*(d<x?firstPool(z)+secondPool(z):0.)
+  const shoulder=smooth(width*.53,width*1.03,p)*(1-smooth(width*1.24,width+1.16,p))*fade*profile
   return down+max(0,level+.107+.092*sin(z*.61+d*.3)-down)*shoulder
+}
+// Submerged gravel needs a rounded upper face, not seven concentric rings.
+function rillPebble(m,[x,y,z],radius,stretch,height,yaw,shade,phase,groundY){
+  const n=6,ends=[]
+  const ca=cos(yaw),sa=sin(yaw)
+  const tip=m.point([x,y+height,z],[0,1,0],52,shade,.55,.68)
+  for(let j=0;j<n;j++){
+    const a=(j/n)*Math.PI*2,c=cos(a),s=sin(a)
+    const swell=1+.16*sin(phase+3.1*a)+.10*cos(a*2.-phase)
+    const X=radius*c*swell,Z=radius*stretch*s*swell
+    const dx=ca*X-sa*Z,dz=sa*X+ca*Z
+    const level=groundY(x+dx,z+dz)
+    const edge=min(level+.37*height,y+height*(.34+.14*sin(phase+a)))
+    const base=min(edge-height*.31,level-.031)
+    const norm=hypot(c,1.05,s)
+    const g=m.point([x+dx,edge,z+dz],[(ca*c-sa*s)/norm,1.05/norm,(sa*c+ca*s)/norm],52,shade,j/n,.35)
+    const h=m.point([x+dx*.77,base,z+dz*.77],[(ca*c-sa*s)*.86,.51,(sa*c+ca*s)*.86],52,shade*.89,j/n,.13)
+    ends.push([g,h])
+  }
+  for(let j=0;j<n;j++){
+    const [a,b]=ends[j], [c,d]=ends[(j+1)%n]
+    m.tri(a,tip,c);m.cell(a,c,d,b)
+  }
 }
 export function mossSeep(m,base,span,{path,groundY,random}){
  const begin=max(base,START),end=min(base+span,END)
  if(end-begin<.01)return 0
- const R=random(578702+base*771),resolution=7,n=Math.ceil((end-begin)*8)
+ const R=random(578702+base*771),resolution=10,n=Math.ceil((end-begin)*9)
  const pose=(z,s)=>{
-  const {x,width,level}=seepBed(z),d=x+s*width
-  return [path(z)+d,level+.019*cos(z*3.61+s*4.55)+.010*sin(z*5.84+s*9.14),z]
+  const {x,width,level}=seepBed(z)
+  const edge=abs(s)**3
+  const notch=.058*sin(z*6.34+s*1.84)+.037*cos(z*3.83-s*3.56)+.022*sin(z*9.16+s*3.65)
+  const d=max(2.56,x+s*width+edge*notch)
+  const pause=1-.67*(firstPool(z)+secondPool(z))
+  return [path(z)+d,level+pause*(.012*cos(z*3.61+s*4.55)+.006*sin(z*5.84+s*9.14)),z]
  }
  let kept=0
  for(let j=0;j<=n;j++){
@@ -81,13 +115,33 @@ export function mossSeep(m,base,span,{path,groundY,random}){
      }
    }
  }
+ const small=random(893471+base*2153)
+ for(const [mid,spread,skew] of [[268.9,1.53,-.17],[276.85,1.45,.26]]){
+   if(mid<begin||mid>=end)continue
+   for(let j=0;j<94;j++){
+     const z=mid+(small()-.5)*2*spread
+     const u=skew+(small()-.5)*1.41
+     const p=pose(z,u),g=groundY(p[0],p[2])
+     const room=p[1]-g
+     const r=(.023+small()**2*.089)*(1+.32*(1-abs(u)))
+     if(room<r*.78+.048||room>.58)continue
+     p[1]=g-.023
+     rillPebble(m,p,r,.73+small()*.52,r*(.57+small()*.22),small()*Math.PI,
+       .71+small()*.48,small()*Math.PI*2,groundY)
+   }
+ }
  return kept
 }
 export const seepOpticsGLSL=`
-float seepMovement(vec2 uv,float clear){
-  vec2 trace=vec2(uv.x*1.63+.13*sin(uv.y*2.1),uv.y*.76+time*.38);
-  float flow=.63*n(trace)+.37*n(trace*vec2(3.45,1.04));
-  float lips=smoothstep(.49,.75,flow);
-  return (.012+.105*lips)*clear*(1.-smoothstep(.50,.96,abs(uv.x)));
+float rillPause(float terrainZ){
+  float first=smoothstep(266.1,268.4,terrainZ)*(1.-smoothstep(270.05,272.5,terrainZ));
+  float second=smoothstep(273.5,275.8,terrainZ)*(1.-smoothstep(277.95,280.22,terrainZ));
+  return max(first,second);
+}
+float seepMovement(vec2 uv,float clear,float run){
+  vec2 trace=vec2(uv.x*2.9+.17*sin(uv.y*2.3),uv.y*.88+time*.62);
+  float flow=.58*n(trace)+.42*n(trace*vec2(2.12,1.12)+vec2(.052*time,.33*time));
+  float lips=smoothstep(.50,.83,flow);
+  return (.005+.059*lips+.42*run*lips)*clear*(1.-smoothstep(.48,.94,abs(uv.x)));
 }
 `
