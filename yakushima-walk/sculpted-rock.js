@@ -21,7 +21,7 @@ export function decodeSculptedRocks(array){
   let p=8
   for(let k=0;k<3;k++){
     const n=v.getUint32(p,true),m=v.getUint32(p+4,true);p+=8
-    if(!n||n>10000||m<3||m>15600||m%3||p+18*n+2*m>v.byteLength)throw Error('Sculpted rock counts')
+    if(!n||n>10000||m<3||m>20600||m%3||p+18*n+2*m>v.byteLength)throw Error('Sculpted rock counts')
     const vertices=new Float32Array(n*STRIDE),indices=new Uint32Array(m)
     for(let i=0;i<n;i++){
       const a=i*STRIDE
@@ -33,7 +33,7 @@ export function decodeSculptedRocks(array){
       const x=v.getInt16(p+6,true),y=v.getInt16(p+8,true),z=v.getInt16(p+10,true),d=Math.hypot(x,y,z)
       if(d<10000)throw Error('Sculpted rock normals')
       const material=v.getUint8(p+12)
-      if(material!==41&&material!==43)throw Error('Sculpted rock materials')
+      if(material!==41&&material!==43&&material!==74)throw Error('Sculpted rock materials')
       vertices.set([x/d,y/d,z/d,material,v.getUint8(p+13)/255,v.getUint16(p+14,true)/65535,v.getUint16(p+16,true)/65535],a+3)
       p+=18
     }
@@ -65,7 +65,7 @@ export function placeSculptedRock(geometry,site,groundY){
 
 export async function loadSculptedRocks(){
   try{
-    const r=await fetch(new URL('./flora/grounded-rocks.ykr?v=2',import.meta.url))
+    const r=await fetch(new URL('./flora/grounded-rocks.ykr?v=3',import.meta.url))
     return r.ok?decodeSculptedRocks(await r.arrayBuffer()):null
   }catch{return null}
 }

@@ -1,3 +1,4 @@
+import {riverMistGLSL} from './river-mist.js?v=1'
 import {diffuseGLSL} from './diffuse-field.js?v=1'
 import {leafMotionGLSL} from './leaf-motion.js?v=1'
 import {fieldGradeGLSL} from './field-grade.js?v=1'
@@ -454,7 +455,7 @@ void main(){
   faceNormal*=inversesqrt(max(dot(faceNormal,faceNormal),1e-12));
   if(dot(faceNormal,N)<0.)faceNormal=-faceNormal;
   bool stoneFace=kind==1||kind==8||kind==10||kind==23||kind==26||
-    kind==35||kind==36||kind==41||kind==52||kind==66||kind==72;
+    kind==35||kind==36||kind==41||kind==52||kind==66||kind==72||kind==73;
   float misaligned=stoneFace?(1.-smoothstep(.23,.86,dot(N,faceNormal))):0.;
   vec3 planar=mix(N,faceNormal,misaligned*.92);
   vec3 axes=planar*planar;
@@ -477,7 +478,7 @@ void main(){
   vec3 warpX=dFdx(warp),warpY=dFdy(warp);
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec3 original=N;
-  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52||kind==66){
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52||kind==66||kind==73){
     bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
@@ -587,7 +588,7 @@ void main(){
 
     }else{
       vec3 granite=mix(vec3(.095,.106,.11),vec3(.5,.498,.463),smoothstep(.14,.88,breakup));
-      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41||kind==52)?0.:1.;
+      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41||kind==52||kind==73)?0.:1.;
       scan=kind==26?.82:kind==8?.67:.79;scale=kind==8?.99:kind==30?1.87:kind==52?2.4:.56;
       if(kind==26||kind==30)granite=mix(vec3(.131,.171,.175),vec3(.71,.675,.594),smoothstep(.09,.83,breakup));
       if(kind==52){
@@ -606,7 +607,7 @@ void main(){
         granite*=.74+.28*smoothstep(.33,.77,fine.r);
         scan=.82;scale=.79;
       }
-      if(kind==36){
+      if(kind==36||kind==73){
         float stratum=n(vec2(p.x*.127+p.z*.21,p.y*.93-p.z*.071)+vec2(.046*tile.r,.028*fine.g));
         float cleft=smoothstep(.54,.76,stratum);
         float mica=smoothstep(.53,.74,fine.b);
@@ -636,6 +637,16 @@ void main(){
       if(kind==52)cover-=.34;
       if(kind==26)cover-=.079;
       if(kind==36)cover+=.08*uv.y-.077;
+      if(kind==73){
+        float joint=p.y*3.8+p.z*.37+1.13*sin(p.z*.51)+1.2*(tile.r-.5);
+        float ledge=1.-smoothstep(.042,.16,abs(fract(joint)-.23));
+        float flake=smoothstep(.38,.71,n(vec2(p.z*.243+.51*p.x,p.y*.49)));
+        float seep=smoothstep(.49,.80,n(vec2(p.z*.86+p.x*.71,p.y*.066)));
+        float salt=smoothstep(.57,.78,.61*tile.r+.39*fine.g);
+        base*=.69+.25*flake+.18*salt;
+        base=mix(base,vec3(.19,.226,.219),(.18+.26*seep)*ledge);
+        cover+=.22*ledge+.16*seep+.21*smoothstep(.15,.78,N.y)-.263;
+      }
       moss=smoothstep(.55,.677,cover)*(1.-wear);
       if(kind==41)moss=max(moss*.35,smoothstep(.225,.759,uv.y+(fine.r-.50)*.26)*.95);
       float byCreek=(1.-smoothstep(89.,111.,p.z))+.7*(smoothstep(123.,130.,p.z)*(1.-smoothstep(138.,146.,p.z)));
@@ -650,7 +661,7 @@ void main(){
       }
       if(kind==26||kind==30||kind==52)wetness=max(wetness,(kind==30?.94:kind==52?.52:.57)*(1.-moss));
       wetness=max(wetness,rockGrove*(trail?.36:.29)*smoothstep(.23,.74,tile.b+.17*(1.-original.y))*(1.-moss));
-      if(kind==36)wetness=max(wetness,(.24+.68*(1.-uv.y))*(1.-moss));
+      if(kind==36||kind==73)wetness=max(wetness,(.24+.68*(1.-uv.y))*(1.-moss));
       if(kind==41)wetness=max(wetness,(.20+.61*uv.y)*(1.-moss*.82));
       gloss=(trail?.11:(kind==20||kind==26)?.42:.37)*(1.-moss);
       moss*=1.-channel*.81;
@@ -756,6 +767,14 @@ void main(){
       float cluster=smoothstep(.69,.83,n(vec2(uv.y*4.7+.19*fine.r,uv.x*3.6+.49)));
       leafDew=strands*cluster*(1.-smoothstep(1.2,4.3,dist))*(1.-.55*vein)*(1.-rib);
     }
+  } else if(kind==74){
+    if(dot(dir,N)>0.)N=-N;
+    float blade=smoothstep(.10,.83,uv.y);
+    float rib=(1.-smoothstep(.03,.22,abs(uv.x-.51)))*blade;
+    vec3 low=mix(vec3(.039,.127,.083),vec3(.134,.311,.110),breakup);
+    vec3 tip=mix(vec3(.134,.260,.095),vec3(.487,.542,.177),.58*coarse+.42*fine.r);
+    base=mix(low,tip,blade*.69)*(1.+rib*.18)*(.63+.37*lightness);
+    wetness=.44+.27*blade;rough=.66-.27*rib;gloss=.08+.15*blade;
   } else if(kind==51){
     float stalk=.39*coarse+.36*fine.r+.25*tile.b;
     base=mix(vec3(.059,.068,.036),vec3(.282,.244,.093),smoothstep(.27,.77,stalk));
@@ -1274,7 +1293,7 @@ void main(){
   // A slight cold response in the darkest exposed mineral light; warm
   // directional highlights remain legible against the shaded ravine.
   float shadowTone=1.-smoothstep(.18,.70,beam);
-  if((kind==1||kind==41||kind==36||kind==26)&&dist<26.){
+  if((kind==1||kind==41||kind==36||kind==26||kind==73)&&dist<26.){
     float mineralPatch=smoothstep(.35,.75,.54*coarse+.46*tile.g);
     c*=mix(vec3(1.),vec3(.76,.91,1.05),shadowTone*mineralPatch*.21);
   }
@@ -1328,7 +1347,7 @@ uniform highp sampler2D zBuffer;
 uniform sampler2DShadow shade;
 uniform vec2 texel;
 uniform float garden, lowCost;
-${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}${beamIntegrationGLSL}${fieldGradeGLSL}
+${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}${beamIntegrationGLSL}${fieldGradeGLSL}${riverMistGLSL}
 void main(){
   vec2 p=.5+.5*xy;
   vec3 centre=texture(colorBuffer,p).rgb;
@@ -1374,6 +1393,12 @@ void main(){
     c+=vec3(.007,.012,.009)*garden*smoothstep(5.,32.,z);
     float air=riverAir*smoothstep(8.,32.,z)*(1.-smoothstep(.025,.235,ray.y));
     c+=vec3(.019,.029,.023)*air;
+  }
+  float moisture=riverMoisture(ray,min(37.,z/max(.31,dot(ray,forward))));
+  if(moisture>.001){
+    float luminance=.22+.52*smoothstep(.12,.84,max(c.r,max(c.g,c.b)));
+    vec3 whiten=mix(vec3(.49,.61,.58),vec3(.87,.91,.835),luminance);
+    c=mix(c,whiten,moisture*(.65+.35*smoothstep(-.50,.41,dot(ray,sun))));
   }
   vec3 edges=centre-close;
   c+=clamp(edges,vec3(-.049),vec3(.049))*(lowCost>.5?.095:.185)*(1.-resolvedEdge*1.51);

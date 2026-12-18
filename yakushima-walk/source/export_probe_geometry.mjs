@@ -17,6 +17,8 @@ import {deadwoodSites,decodeDeadwood,bedDeadwood} from '../deadwood.js'
 
 import {decodeIkoiwa,ikoiwaSites,placeIkoiwa} from '../ikoiwa.js'
 import {decodeHimeshara,himesharaSites,placeHimeshara} from '../himeshara.js'
+import {satsukiCliff} from '../satsuki-cliff.js'
+import {canopyBankSites,placeCanopyBank} from '../canopy-bank.js'
 import {unpackNamedTrees} from '../named-trees.js'
 
 const dir=process.argv[2]
@@ -30,6 +32,7 @@ const flora=decodeFlora(read('../flora/understory.ylf'))
 const famous=await unpackYakusugi(read('../flora/yakusugi-history.ykz'))
 const named=await unpackNamedTrees(read('../flora/named-yakusugi.ykz'))
 const extras=[
+ [canopyBankSites,decodeMidstory(read('../flora/bank-canopy.ykm')),placeCanopyBank],
  [ikoiwaSites,decodeIkoiwa(read('../flora/ikoiwa.yki')),placeIkoiwa],
  [himesharaSites,decodeHimeshara(read('../flora/himeshara.ykh')),placeHimeshara],
  [livingSites,decodeLivingWood(read('../flora/living-wood.ykg')),placeLivingWood],
@@ -39,8 +42,8 @@ const extras=[
  [rockSites,decodeSculptedRocks(read('../flora/grounded-rocks.ykr')),placeSculptedRock],
  [deadwoodSites,decodeDeadwood(read('../hero/deadwood.ykd')),bedDeadwood]
 ]
-const alphas=new Set([5,6,13,19,25,40,49,50,54,58])
-const earth=new Set([0,1,8,10,20,23,26,30,35,36,41,52])
+const alphas=new Set([5,6,13,19,25,40,49,50,54,58,74])
+const earth=new Set([0,1,8,10,20,23,26,30,35,36,41,52,66,72,73])
 const wood=new Set([2,3,12,14,29,31,37,38,42,44,47,53,61,64,69,70,71])
 const fixed=new Set([7,11,22,59,60])
 const map=m=>alphas.has(m)?(m===49||m===50||m===54||m===58?5:4):earth.has(m)?1:wood.has(m)?2:fixed.has(m)?3:0
@@ -53,7 +56,7 @@ for(let i=-1;i<=23;i++){
   if(canopy)meshes.push(canopy)
  }
  if(i===1)meshes.push(hiryuBanks())
- if(i>=2&&i<=3){const a=satsukiBanks(i,SPAN);if(a)meshes.push(a)}
+ if(i>=2&&i<=3){const a=satsukiBanks(i,SPAN);if(a)meshes.push(a);meshes.push(satsukiCliff(i,SPAN))}
  for(const [sites,data,place] of extras)for(const p of sites){
   if(Math.floor(p.z/SPAN)===i)meshes.push(place(data,p,groundY))
  }

@@ -15,7 +15,9 @@ from mathutils import Vector
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--out', type=Path, required=True)
-out = parser.parse_args(sys.argv[sys.argv.index('--')+1:]).out
+parser.add_argument('--bank', action='store_true')
+args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
+out = args.out
 out.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -115,10 +117,51 @@ def make_tree(group,seed,tall,lean,reach,style):
                 blade(group,o,angle,l,l*rng.uniform(.21,.32),rng.uniform(-.088,.11),
                     rng.uniform(-.55,.49),54,rng.uniform(.60,.97))
         blade(group,axis(.96),a,.25,.059,-.028,.31,54,.84)
+def canopy_bank(group,style):
+    rng=random.Random(916053+style*86581)
+    origin=Vector((0,0,-.32))
+    lean=(-1.,.73,.48)[style]
+    h=(3.42,4.74,4.14)[style]
+    angles=((.59,3.26,4.72),(.72,3.74,5.61),(.28,2.59,4.88))[style]
+    branch_len=(2.47,2.73,2.13)[style]
+    fork=Vector((lean*.29,0,h*.28))
+    hock=Vector((lean*.73,-.32,h*.54))
+    stalk(group,[origin,origin.lerp(fork,.31),fork,hock,Vector((lean,0.,h))],.22+style*.035,42,style)
+    for j in range(5):
+        a0=j*2.3999+style*.43; r=.47+.40*rng.random()
+        U=Vector((math.cos(a0),math.sin(a0),0))
+        stalk(group,[fork.lerp(origin,.60),U*r*.41+Vector((0,0,.078)),U*r+Vector((0,0,-.29))],.075,42,j)
+    for leg,a in enumerate(angles):
+        side=Vector((math.cos(a),math.sin(a),0))
+        across=Vector((-side.y,side.x,0))
+        P=(fork,hock,fork.lerp(hock,.48))[leg]+side*.082
+        L=branch_len*(.90+.17*rng.random())*(1.-.075*leg)
+        def arm(t):
+            return P+side*(L*t)+across*(.32*math.sin(t*3.2+leg)*t)+Vector((0,0,h*(.21*t+.16*math.sin(t*2.15)*t)))
+        stalk(group,[arm(k/6) for k in range(7)],.12-leg*.022,42,leg)
+        for k in range(5):
+            f=.31+k*.14
+            point=arm(f)
+            left=(-1 if (k+leg)%2 else 1)
+            A=(across*left*.77+side*.63).normalized()
+            span=L*(.39-.064*k)*(.80+.33*rng.random())
+            crown=point+A*span+Vector((0,0,.15+.033*k))
+            swing=point.lerp(crown,.46)+side*.114
+            stalk(group,[point,swing,crown],.028-k*.0023,51,k)
+            for m in range(5):
+                t=(.31+m*.14);base=point.lerp(swing,t*2) if t<.5 else swing.lerp(crown,(t-.5)*2)
+                a0=math.atan2(A.y,A.x)+(1 if m%2 else -1)*rng.uniform(.29,1.12)
+                ll=rng.uniform(.24,.41)*(.95+.12*style)*(.82+.40*(1-f))
+                W=ll*rng.uniform(.212,.31)
+                blade(group,base,a0,ll,W,rng.uniform(-.14,.11),rng.uniform(-.83,.70),54,rng.uniform(.63,.96))
+                if m in (1,3):
+                    blade(group,base,a0-1.14,ll*.86,W*.91,.044,.3,54,rng.uniform(.62,.88))
 groups=[]
-for i,label in enumerate(('Low wide forked sapling','Bent layered lower canopy','Tall split-leader foliage')):
+names=('Low wet crown','Fork with hooked leader','Crosswise evergreen tier') if args.bank else ('Low wide forked sapling','Bent layered lower canopy','Tall split-leader foliage')
+for i,label in enumerate(names):
     g=bpy.data.collections.new(label);scene.collection.children.link(g);groups.append(g)
-    make_tree(g,191+i*781,3.7+i*.65,(-.42,1.08,.56)[i],(1.55,1.30,1.40)[i],i)
+    if args.bank:canopy_bank(g,i)
+    else:make_tree(g,191+i*781,3.7+i*.65,(-.42,1.08,.56)[i],(1.55,1.30,1.40)[i],i)
 parts=[]
 for group in groups:
     verts=[];indices=[]
@@ -137,7 +180,7 @@ for group in groups:
             indices.extend((base+a,base+c,base+b))
     parts.append(struct.pack('<II',len(verts),len(indices))+b''.join(verts)+struct.pack('<'+'H'*len(indices),*indices))
     print(group.name,len(verts),len(indices)//3)
-(out/'midstory.ykm').write_bytes(struct.pack('<4sHH',b'YKM2',len(parts),18)+b''.join(parts))
+(out/('bank-canopy.ykm' if args.bank else 'midstory.ykm')).write_bytes(struct.pack('<4sHH',b'YKM2',len(parts),18)+b''.join(parts))
 for i,group in enumerate(groups):
     for obj in group.objects:obj.location.x=4.7*i
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'白谷雲水峡-枝葉の異なる低木.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(out/('白谷雲水峡-谷の照葉樹.blend' if args.bank else '白谷雲水峡-枝葉の異なる低木.blend')))

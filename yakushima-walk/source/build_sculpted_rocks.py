@@ -23,12 +23,13 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 TAU = math.tau
-MOSS, GRANITE = 43, 41
+MOSS, GRANITE, RHIZOID = 43, 41, 74
 groups = []
 mats = {}
 for k,label,rgb,rough in [
     (MOSS,'Saturated moss • raised colonies',(.109,.235,.055),.89),
     (GRANITE,'Weathered Yakushima granite',(.29,.28,.243),.74),
+    (RHIZOID,'Wet moss • stems and folded micro leaves',(.13,.27,.069),.73),
 ]:
     mat=bpy.data.materials.new(label)
     mat.diffuse_color=(*rgb,1)
@@ -158,6 +159,49 @@ def mantle(group,stone,graph,seed,coverage):
     ob.to_mesh_clear()
     if faces:mesh(group,'Continuous draped moss skin',verts,faces,MOSS,uv)
 
+def shoots(group, stones, graph, seed):
+    # Build individual leaves rather than lighting a green stone. The ray
+    # meets the *evaluated* mound, not an approximate projected height.
+    beds=[BVHTree.FromObject(stone,graph) for stone in stones]
+    rng=random.Random(seed)
+    pts=[];faces=[];uv=[]
+    def edge(center,direction,n,width,length,kind):
+        side=direction.cross(n).normalized()
+        mid=center+direction*(.48*length)+n*(length*.17)
+        tip=center+direction*length+n*(length*(.11-.21*kind))
+        start=len(pts)
+        pts.extend((center,mid-side*width,mid+n*width*.50,mid+side*width,tip))
+        uv.extend(((.5,.14),(.06,.58),(.5,.61),(.95,.56),(.56,.97)))
+        faces.extend((tuple(v+start for v in f) for f in ((0,3,2),(0,2,1),(2,3,4),(1,2,4))))
+    for j in range(15):
+        x=rng.uniform(-1.06,1.06); y=rng.uniform(-.84,.89)
+        matches=[]
+        for bed in beds:
+            q=bed.ray_cast(Vector((x,y,2.2)),Vector((0,0,-1)),3.29)
+            if q[0] is not None and q[1].z>.09:matches.append(q)
+        if not matches:continue
+        p,n,_,_=min(matches,key=lambda q:q[3])
+        if not .18<p.z<1.26:continue
+        a=n.cross(Vector((0,1,.003))).normalized()
+        b=n.cross(a).normalized()
+        pin=p-n*.013
+        for k in range(7):
+            az=k*2.4+rng.uniform(-.32,.42)+x*9.3
+            turn=(a*math.cos(az)+b*math.sin(az))
+            up=(n+turn*.59).normalized()
+            s=.033+rng.random()*.061
+            stem=pin+turn*(.012+rng.random()*.043)
+            flare=(n*.39+turn*.91).normalized()
+            edge(stem,up,turn,.0021+s*.038,s,.05)
+            for sign in (-1,1):
+                branch=stem+up*s*(.29 if sign==1 else .54)
+                leaf=(flare+sign*(n.cross(turn))*.65).normalized()
+                edge(branch,leaf,up,.006+s*.061,.014+s*.28,.83)
+            if (k+j)%5==1:
+                edge(stem+up*s*.75,up,turn,.0044,s*.30,.28)
+    if faces:mesh(group,'Velvety moss shoots • individually folded leaves',pts,faces,RHIZOID,uv)
+
+
 for i,label in enumerate(('Asymmetric split boulder','Lichen cracked slab','Low crown and drowned side')):
     g=collection(label)
     rb=random.Random(13575+i*821)
@@ -175,6 +219,7 @@ for i,label in enumerate(('Asymmetric split boulder','Lichen cracked slab','Low 
     for j,stone in enumerate(stones):
         mantle(g,stone,graph,641+i*711+j,(.49,.67,.41)[i]-(.10 if j else 0.))
 
+    cushion_meshes=[]
     for j in range(21):
         x=rb.uniform(-.99,.99)
         y=rb.uniform(-.84,.92)
@@ -187,8 +232,11 @@ for i,label in enumerate(('Asymmetric split boulder','Lichen cracked slab','Low 
         d=.137+rb.random()*.13
         stand=at-normal*.044
         ob=cushion(g,stand,(d*(.84+.47*rb.random()),d,.051+.096*rb.random()),555+i*711+j)
+        cushion_meshes.append(ob)
         rotation=Vector((0,0,1)).rotation_difference(normal)
         for v in ob.data.vertices:v.co=stand+rotation@(v.co-stand)
+    bpy.context.view_layer.update()
+    shoots(g, stones+cushion_meshes, bpy.context.evaluated_depsgraph_get(),57241+i*47)
 graph=bpy.context.evaluated_depsgraph_get()
 packs=[]
 for g in groups:
@@ -216,11 +264,11 @@ for g in groups:
             a,b,c=f.vertices
             inds.extend((base+a,base+c,base+b))
         data.to_mesh_clear()
-    assert len(verts)<65536 and len(inds)<15600,(g.name,len(verts),len(inds))
+    assert len(verts)<65536 and len(inds)<20600,(g.name,len(verts),len(inds))
     packs.append(struct.pack('<II',len(verts),len(inds))+b''.join(verts)+struct.pack('<'+'H'*len(inds),*inds))
     print(g.name,len(verts),len(inds)//3)
 (out/'grounded-rocks.ykr').write_bytes(struct.pack('<4sHH',b'YKR1',len(packs),18)+b''.join(packs))
 # Offset editable motifs for a clean overview; export above uses local space.
 for i,g in enumerate(groups):
     for ob in g.objects:ob.location.x=3.6*i
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'白谷雲水峡-実測の凹凸を写した岩.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'白谷雲水峡-岩肌と苔の若芽.blend'))

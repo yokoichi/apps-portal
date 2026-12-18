@@ -1,3 +1,5 @@
+import {canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank} from './canopy-bank.js?v=1'
+import {satsukiCliff} from './satsuki-cliff.js?v=1'
 import {himesharaSites,himesharaNear,loadHimeshara,placeHimeshara} from './himeshara.js?v=1'
 import {loadNamedTrees,namedTreesNear,namedTreesChunk} from './named-trees.js?v=1'
 import {ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa} from './ikoiwa.js?v=1'
@@ -507,10 +509,10 @@ export function createRenderer(canvas) {
       // the terrain appear even if an older browser cannot decode WebP.
       const baked=new Image()
       baked.onload=()=>{
-        if(baked.width!==384||baked.height!==384||gl.isContextLost())return
+        if(baked.width!==576||baked.height!==576||gl.isContextLost())return
         bakedCrowns=putCanopy(baked)
       }
-      baked.src=new URL('./terrain/summit-crowns.webp?v=1',import.meta.url)
+      baked.src=new URL('./terrain/summit-crowns.webp?v=2',import.meta.url)
       summitTask=import('./real-summit.js?v=1')
         .then(api=>api.loadRealSummit())
         .then(async data=>{
@@ -689,7 +691,8 @@ export function createRenderer(canvas) {
   const arches=plantLayer(mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough,14)
   const firstGranite=plantLayer(ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa,14)
   const copperTree=plantLayer(himesharaSites,himesharaNear,loadHimeshara,placeHimeshara,13)
-  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree]
+  const shelves=plantLayer(canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank,11)
+  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves]
   let rootedTrees=null,treeTask=null
   function landmarkTreesReady(){
     if(!treeTask)treeTask=loadYakusugi().then(p=>{
@@ -745,7 +748,7 @@ export function createRenderer(canvas) {
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)if(!cache.has(i)){
       const original=chunk(i,floraPack,rootedTrees,lateTrees)
-      const shapes=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?mergeBanks(original,satsukiBanks(i,SPAN)):original
+      const shapes=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?mergeBanks(mergeBanks(original,satsukiBanks(i,SPAN)),satsukiCliff(i,SPAN)):original
       cache.set(i,{...upload(shapes),stems:shapes.stems})
     }
     // Build the supplemental strips only once per stop/section, not on a
@@ -1020,10 +1023,10 @@ export function createRenderer(canvas) {
     if(deadwoodNear(z))tasks.push(deadwoodReady())
     for(const [near,part] of [[understoryNear,understory],[midstoryNear,midstory],
       [livingNear,living],[rockNear,stone],[evergreenNear,evergreen],
-      [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree]])
+      [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree],[canopyBankNear,shelves]])
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,ikoiwaReady:firstGranite.ready,himesharaReady:copperTree.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,preparePhoto,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,ikoiwaReady:firstGranite.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

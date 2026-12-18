@@ -55,13 +55,23 @@ export function stoneWalk(m,base,span,terrain){
   for(let z=93.42;z<116.2;){
     const side=Math.sin(.66*z+.7)>0?1:-1
     const bare=(z>100.38&&z<101.76)||(z>107.88&&z<109.99)||(z>114.45&&z<115.2)
-    const dz=.37+R()*.56,d0=side*(.09+.14*R())
+    const dz=.39+R()*.33,d0=.24*Math.sin(z*1.32)+side*(.06+.03*R())
     if(!bare){
-      for(const k of [-1,0,1]){
-        if(R()<(.15+(Math.abs(k)===1?.12:0)))continue
-        const d=d0+k*(.51+R()*.105)
-        stamp(z+(R()-.5)*.31,d,.16+R()*.24,.16+R()*.27,
-          .068+R()*.064,(R()-.5)*.72)
+      const joint=side*(.08+R()*.39)+d0
+      const c=Math.min(.51,Math.max(-.51,joint))
+      const stagger=side*(.19+.29*R())+.10*Math.sin(z*2.14)
+      for(const m of [-1,1]){
+        const outside=m*(.80+R()*.21)
+        const inner=c+m*(.035+R()*.126)
+        const width=Math.abs(outside-inner)*(.36+R()*.092)
+        const d=(outside+inner)*.5+(R()-.5)*.15
+        const r=R()
+        if(r>.14||(m<0&&z<99.7))
+          stamp(z+m*stagger*.50+(R()-.5)*.19,d,width,.19+R()*.24,
+            .043+R()*.077,(R()-.5)*.68+m*.17)
+        if(r<.58)
+          stamp(z+m*stagger*.39+.21,inner,.066+R()*.18,.069+R()*.121,
+            .025+R()*.053,(R()-.5)*.96)
       }
       if(R()>.26){
         const d=side*(1.09+R()*.23)
