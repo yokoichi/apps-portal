@@ -1,7 +1,7 @@
 import {diffuseGLSL} from './diffuse-field.js?v=1'
 import {leafMotionGLSL} from './leaf-motion.js?v=1'
 import {fieldGradeGLSL} from './field-grade.js?v=1'
-import {beamPathGLSL} from './beam-paths.js?v=1'
+import {beamPathGLSL,beamIntegrationGLSL} from './beam-paths.js?v=1'
 import {ridgeLightGLSL} from './ridge-light.js?v=1'
 import {silhouetteGLSL} from './silhouette.js?v=1'
 import {valleyLandGLSL} from './valley-land.js?v=1'
@@ -568,7 +568,7 @@ void main(){
       base=mix(base,vec3(.417,.403,.390),edgeChalk*.12);
       if(kind==66){
         float oxide=.57*n(cut*vec2(.091,.14)+.049*coarse)+.43*stria;
-        base=mix(base,vec3(.537,.457,.428),smoothstep(.41,.70,oxide)*.41);
+        base=mix(base*.83,vec3(.452,.369,.373),smoothstep(.41,.70,oxide)*.51);
         moss*=.22+.57*(1.-smoothstep(.37,.81,N.y));
         wetness=max(wetness,.16+.42*fracture);
       }
@@ -678,7 +678,7 @@ void main(){
     base*=mix(.63,1.06,smoothstep(-.50,.83,N.y))*(.79+.35*smoothstep(.33,.71,foliageTrace));
     N=normalize(N+vec3(fine.r-.5,leaves-.48,fine.g-.5)*.48);
     gloss=.035+.056*cavity;
-  } else if(kind==18||kind==28||kind==43||kind==45){
+  } else if(kind==18||kind==28||kind==43||kind==45||kind==69){
     float tiny=smoothstep(.18,.82,.45*tile.r+.33*fine.b+.22*fine.g);
     base=mix(vec3(.063,.132,.044),vec3(.41,.548,.152),tiny);
     base=mix(base,vec3(.296,.37,.087),.18*smoothstep(.39,.73,coarse));
@@ -689,6 +689,11 @@ void main(){
     gloss=.038+.065*tiny;
     if(kind==28)base*=mix(.54,1.07,uv.y)*(1.0-.16*smoothstep(.55,.91,fine.g));
     if(kind==43)base*=mix(vec3(.79,.92,.67),vec3(.99,1.07,.96),smoothstep(.26,.81,uv.x));
+    if(kind==69){
+      base=mix(vec3(.074,.141,.066),vec3(.276,.379,.124),tiny)*
+        (.76+.22*smoothstep(.32,.81,uv.x));
+      wetness=.33;rough=.87;gloss=.035;
+    }
   } else if(kind==50){
     if(dot(N,dir)>0.)N=-N;
     vec2 cell=floor(uv*2.);
@@ -805,6 +810,7 @@ void main(){
     wet+=.75*vec3(.69,.84,1.)*pow(max(0.,dot(reflect(dir,N),sun)),35.);
     base=wet;gloss=.24;
   } else if(kind==55){
+    if(dot(N,dir)>0.)N=-N;
     // The nurse log opening is an annular shell; the fitted grain is
     // darkest deeper inside, and lighter along torn fibres on the lip.
     float pore=n(vec2(uv.x*13.8,uv.y*.53)+vec2(.057*tile.r,.13));
@@ -859,6 +865,7 @@ void main(){
     base=mix(base,vec3(.24,.327,.112),.54*smoothstep(.57,.76,tile.r));
     gloss=.046;
   } else if(kind==64){
+    if(dot(N,dir)>0.)N=-N;
     // Amber-red cavities and old ruptures where the root arches over
     // the trail. Unlike the log's cut end, grain runs along the split.
     float rasp=n(vec2(uv.x*8.3+.077*tile.b,uv.y*1.65));
@@ -888,8 +895,9 @@ void main(){
              (.17+.29*pow(1.-facingGlass,3.7))*probeMix);
     base+=vec3(.034,.041,.029)*patina;
     gloss=.464;wetness=.20;rough=.23+.22*patina;
-  } else if(kind==63||kind==65){
-    float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(kind==63?.50:.75)+.25*(1.-uv.y))).a;
+  } else if(kind==63||kind==65||kind==67||kind==68){
+    float slot=kind==63?2.:kind==65?3.:kind==67?4.:5.;
+    float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(slot+1.-uv.y)/6.)).a;
     base=mix(vec3(.177,.135,.096)*(.79+.33*fine.r),vec3(.82,.767,.60),label);
     rough=.70;gloss=.067;
   } else if(kind==59){
@@ -930,7 +938,7 @@ void main(){
     base=mix(vec3(.167,.125,.085),vec3(.604,.514,.394),timber);
     if(kind==12)base=vec3(.678,.643,.53)*(.82+tile.r*.28);
     if(kind==16){
-      float stamp=texture(lettering,vec2(uv.x,uv.y*.25+step(lightness,.7)*.25)).a;
+      float stamp=texture(lettering,vec2(uv.x,(uv.y+step(lightness,.7))/6.)).a;
       base=mix(base*.74,vec3(1.28),stamp);
     }
     if(kind==3||kind==29){
@@ -1190,7 +1198,7 @@ void main(){
   vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
   if(kind==61)fill+=vec3(.17,.162,.115)*(.63+.37*top);
   vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*lightness*lightness;
-  bool porous=kind==18||kind==28||kind==43||kind==45;
+  bool porous=kind==18||kind==28||kind==43||kind==45||kind==69;
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
@@ -1247,7 +1255,7 @@ void main(){
   if(kind==4||kind==24||kind==27)c=mix(c,base*base,(kind==24||kind==27)?.79:.67);
   if(kind==15)c+=vec3(.1,.17,.16)*(.23+.54*(1.-tile.r));
   vec3 col=tone(c);
-  if(dist<25.&&forestMood>.04&&(kind==18||kind==43||kind==49||kind==54||kind==58)){
+  if(dist<25.&&forestMood>.04&&(kind==18||kind==43||kind==49||kind==54||kind==58||kind==69)){
     // Cool reflected light in the near shadows; preserve the contrast
     // between leaf surfaces, deep hollows and rain-dark wood.
     float pocket=1.-smoothstep(.13,.51,col.g);
@@ -1294,7 +1302,7 @@ uniform highp sampler2D zBuffer;
 uniform sampler2DShadow shade;
 uniform vec2 texel;
 uniform float garden, lowCost;
-${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}${fieldGradeGLSL}
+${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}${beamIntegrationGLSL}${fieldGradeGLSL}
 void main(){
   vec2 p=.5+.5*xy;
   vec3 centre=texture(colorBuffer,p).rgb;
@@ -1313,8 +1321,8 @@ void main(){
   }
   vec3 ray=normalize(forward+xy.x*rightDir/lens.x+xy.y*upDir/lens.y);
   if(openness<.999){
-    float d=min(z,17.);
-    float scatter=0.,shaftSlice=0.;
+    float d=min(z/max(.291,dot(ray,forward)),17.);
+    float scatter=0.;
     int probes=lowCost>.5?4:7;
     for(int k=0;k<7;k++){
       if(k>=probes)break;
@@ -1324,7 +1332,6 @@ void main(){
       float cover=1.-smoothstep(.419,.496,max(abs(at.x-.5),abs(at.y-.5)));
       float sunlit=texture(shade,at)*cover;
       scatter+=sunlit*(.80+.20*along);
-      shaftSlice+=beamAt(worldPoint)*(.43+.57*sunlit)*(.50+.50*along);
     }
     float where=max(0.,dot(ray,sun));
     float volume=(1.-exp(-d*.071))*(.058+.42*pow(where,4.1));
@@ -1335,7 +1342,7 @@ void main(){
       *smoothstep(-.20,.32,ray.y);
     c+=vec3(.010,.024,.026)*veil;
     float anisotropy=.34+.66*pow(max(0.,dot(ray,sun)),2.18);
-    float columns=1.-exp(-(d/float(probes))*shaftSlice*.12);
+    float columns=1.-exp(-integratedShafts(ray,d,lowCost)*.152);
     c+=mix(vec3(.484,.545,.407),vec3(.733,.659,.407),anisotropy)
       *columns*(1.-openness)*.51;
     c+=vec3(.007,.012,.009)*garden*smoothstep(5.,32.,z);

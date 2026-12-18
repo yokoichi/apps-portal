@@ -39,3 +39,79 @@ float beamAt(vec3 p){
   return s;
 }
 `
+
+// Finite-cylinder proposal interval; the original varying, feathered
+// radius below is still the final density of each light shaft.
+export function beamSpan(eye,ray,a,depth){
+  const dot=(u,v)=>u.reduce((k,x,i)=>k+x*v[i],0)
+  const q=eye.map((x,i)=>x-a[i]),h=dot(q,BEAM_AXIS),z=dot(ray,BEAM_AXIS)
+  const p=q.map((x,i)=>x-h*BEAM_AXIS[i]),v=ray.map((x,i)=>x-z*BEAM_AXIS[i])
+  let lo=0,hi=depth
+  if(Math.abs(z)<1e-5){if(h<0||h>a[4])return null}
+  else{
+    const x=-h/z,y=(a[4]-h)/z
+    lo=Math.max(lo,Math.min(x,y));hi=Math.min(hi,Math.max(x,y))
+  }
+  const A=dot(v,v),B=dot(p,v),C=dot(p,p)-(a[3]*1.168)**2
+  if(A<1e-7){if(C>0)return null}
+  else{
+    const D=B*B-A*C
+    if(D<0)return null
+    const r=Math.sqrt(D)
+    lo=Math.max(lo,(-B-r)/A);hi=Math.min(hi,(-B+r)/A)
+  }
+  return hi>lo?[lo,hi]:null
+}
+export const beamIntegrationGLSL=`
+vec2 finiteCanopySpan(vec3 O,vec3 R,vec3 origin,float r,float lengthOfBeam,float maxDepth){
+  vec3 axis=normalize(sun),q=O-origin;
+  float h=dot(q,axis),v=dot(R,axis);
+  vec2 span=vec2(0.,maxDepth);
+  if(abs(v)<.00001){
+    if(h<0.||h>lengthOfBeam)return vec2(0.);
+  }else{
+    vec2 axial=vec2(-h,lengthOfBeam-h)/v;
+    span.x=max(span.x,min(axial.x,axial.y));
+    span.y=min(span.y,max(axial.x,axial.y));
+  }
+  vec3 side=q-axis*h,p=R-axis*v;
+  float A=dot(p,p),B=dot(side,p),C=dot(side,side)-r*r*1.364224;
+  if(A<.0000001){
+    if(C>0.)return vec2(0.);
+  }else{
+    float D=B*B-A*C;
+    if(D<0.)return vec2(0.);
+    vec2 rim=(-B+vec2(-1.,1.)*sqrt(D))/A;
+    span.x=max(span.x,rim.x);span.y=min(span.y,rim.y);
+  }
+  return span;
+}
+float sampleCanopyLight(vec3 p){
+  vec3 at=lightSpace(p)*.5+.5;
+  float cover=1.-smoothstep(.410,.496,max(abs(at.x-.5),abs(at.y-.5)));
+  float light=texture(shade,at-vec3(0.,0.,.00043));
+  return cover*light;
+}
+float integrateColumn(vec3 ray,float dist,vec3 origin,float r,float len,float low){
+  if(abs(eye.z-origin.z)>25.7||dist<.08)return 0.;
+  vec2 reach=finiteCanopySpan(eye,ray,origin,r,len,dist);
+  if(reach.y-reach.x<.028)return 0.;
+  float d=reach.y-reach.x;
+  float light=0.;
+  int count=low>.5?2:3;
+  for(int i=0;i<3;i++){
+    if(i>=count)break;
+    float s=reach.x+(float(i)+.5)*d/float(count);
+    vec3 point=eye+s*ray;
+    float density=canopyColumn(point,origin,r,len);
+    float clear=sampleCanopyLight(point);
+    light+=density*(.065+.935*clear);
+  }
+  return light*d/float(count);
+}
+float integratedShafts(vec3 ray,float dist,float low){
+  float amount=0.;
+  ${beamAnchors.map(([x,y,z,r,l])=>`amount+=integrateColumn(ray,dist,vec3(${f(x)},${f(y)},${f(z)}),${f(r)},${f(l)},low);`).join('\n  ')}
+  return amount;
+}
+`;

@@ -13,7 +13,7 @@ test('foreground stone scans add relief only to dry, grounded banks outside the 
   for(const site of rockSites){
    const {vertices,indices}=placeSculptedRock(mesh,site,groundY)
    assert.ok(rockNear(site.z))
-   assert.ok(indices.length/3>900&&indices.length/3<4300)
+   assert.ok(indices.length/3>900&&indices.length/3<5200)
    let contacts=0,top=0,green=0
    for(let i=0;i<vertices.length;i+=10){
      const [x,y,z,,,,kind]=vertices.subarray(i,i+7)

@@ -1,3 +1,4 @@
+import {loadNamedTrees,namedTreesNear,namedTreesChunk} from './named-trees.js?v=1'
 import {ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa} from './ikoiwa.js?v=1'
 import {meshBounds,visibleBounds} from './mesh-bounds.js?v=1'
 import {SKY_W,SKY_H,diffuseNear,loadDiffuse} from './diffuse-field.js?v=1'
@@ -254,7 +255,7 @@ export function createRenderer(canvas) {
   uploadFoliage(1,plants(),2)
   uploadFoliage(12,crownPattern(),1)
   texture(3)
-  const sign=document.createElement('canvas');sign.width=512;sign.height=512
+  const sign=document.createElement('canvas');sign.width=512;sign.height=768
   const s=sign.getContext('2d')
   s.fillStyle='white';s.textAlign='center';s.textBaseline='middle'
   s.font='600 76px serif'
@@ -262,6 +263,9 @@ export function createRenderer(canvas) {
   s.font='600 68px serif'
   s.fillText('白谷小屋',256,322)
   s.fillText('辻 峠',256,450)
+  s.font='600 64px serif'
+  s.fillText('武家杉・公家杉',256,578)
+  s.fillText('かみなりおんじ',256,706)
   gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sign)
   gl.generateMipmap(T)
   const shadow=texture(2)
@@ -701,8 +705,25 @@ export function createRenderer(canvas) {
     })
     return treeTask
   }
+  let lateTrees=null,lateTask=null
+  function namedTreesReady(){
+    if(!lateTask)lateTask=loadNamedTrees().then(p=>{
+      if(p){
+        lateTrees=p
+        for(const [i,m] of cache)if(namedTreesChunk(i,SPAN)){
+          dispose(m);cache.delete(i)
+          for(const {mesh,shadow} of forest.get(i)||[]){dispose(mesh);if(shadow)dispose(shadow)}
+          forest.delete(i)
+        }
+        anchor=null
+      }
+      return !!p
+    })
+    return lateTask
+  }
   function prepare(z,low){
     if(yakusugiNear(z))landmarkTreesReady()
+    if(namedTreesNear(z))namedTreesReady()
     prepareDeadwood(z)
     for(const layer of plantLayers)layer.prepare(z)
     if(heroNear(z))heroReady()
@@ -721,7 +742,7 @@ export function createRenderer(canvas) {
       forest.delete(i)
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)if(!cache.has(i)){
-      const original=chunk(i,floraPack,rootedTrees)
+      const original=chunk(i,floraPack,rootedTrees,lateTrees)
       const shapes=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?mergeBanks(original,satsukiBanks(i,SPAN)):original
       cache.set(i,{...upload(shapes),stems:shapes.stems})
     }
@@ -980,6 +1001,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,ikoiwaReady:firstGranite.ready,landmarkTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,ikoiwaReady:firstGranite.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

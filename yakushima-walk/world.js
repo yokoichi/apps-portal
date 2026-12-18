@@ -1,3 +1,4 @@
+import {placeNamedTree,namedTreePlaque} from './named-trees.js?v=1'
 import {scrambleRibs} from './scramble-ribs.js?v=1'
 import {summitShoulder} from './taikoiwa-slab.js?v=1'
 import {rootedSaddle} from './tsuji-ridge.js?v=1'
@@ -787,6 +788,10 @@ function forest(m,base) {
   const room=(d,z,r)=> {
     if(z>543||abs(d)<1.56+r*1.4)return false
     if(z>213&&z<235&&d>0&&d<10)return false
+    // Keep the front of the three reconstructed old-growth figures
+    // visible without thinning the surrounding background forest.
+    if(z>352&&z<361.4&&d<0&&d>-5.41&&r>.16)return false
+    if(z>386.5&&z<392.65&&d>0&&d<4.42&&r>.16)return false
     if(z>405&&z<424&&abs(d)<5)return false
     if(z>122&&z<144){
       const w=ford(d)
@@ -1137,7 +1142,7 @@ function perch(axis,radii,x,side){
   }
   return axis[0]
 }
-function sights(m,base,yakusugi) {
+function sights(m,base,yakusugi,named) {
   const here=z=>z>=base&&z<base+SPAN
   if(here(8)){
     const z=8,d=3.1
@@ -1266,7 +1271,10 @@ function sights(m,base,yakusugi) {
       fern(m,perch(branch,widths,x,side),.45)
     }
   }
-  if(here(356)){
+  if(here(356)&&named){
+    for(const i of [0,1])m.append(placeNamedTree(named,i,groundY))
+    namedTreePlaque(m,353.98,-2.04,67,groundY)
+  }else if(here(356)){
     // A quieter second cedar glade after the moss courtyard; different
     // trunk silhouettes hint at the big trees before the saddle.
     const z=357,d=-2.53,other=2.86
@@ -1281,6 +1289,10 @@ function sights(m,base,yakusugi) {
       if(j%6===0)fernShape(m,at,.35+q*.17,false,.85)
       else fern(m,at,.21+q*.16)
     }
+  }
+  if(here(390)&&named){
+    m.append(placeNamedTree(named,2,groundY))
+    namedTreePlaque(m,387.83,2.07,68,groundY)
   }
   if(here(414)){
     rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern})
@@ -1351,7 +1363,7 @@ function sights(m,base,yakusugi) {
     }
   }
 }
-export function chunk(i,nativeFlora=null,yakusugi=null) {
+export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
   const m=new Mesh(121031+i*11593),base=SPAN*i
   m.stems=[]
   const useNative=Array.isArray(nativeFlora)&&(bedding(base+.001)||bedding(base+SPAN-.001)||bedding(base+SPAN*.5))
@@ -1365,7 +1377,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null) {
     litter(m,base)
     waterways(m,base)
   }
-  sights(m,base,yakusugi)
+  sights(m,base,yakusugi,named)
   paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern,nativeFlora:useNative})
   return {...m.pack(),stems:m.stems}
 }

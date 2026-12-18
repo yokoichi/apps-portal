@@ -129,6 +129,35 @@ def boulder(group,centre,scale,seed,plate=False,sub=4):
     modifier.use_collapse_triangulate=True
     return obj
 
+def mantle(group,stone,graph,seed,coverage):
+    # Mold a thin continuous bed of moss on the *evaluated* granite.
+    # It drapes over the same slopes as the cushions instead of drawing
+    # coloured islands suspended above the tight faces.
+    ob=stone.evaluated_get(graph)
+    src=ob.to_mesh()
+    src.calc_loop_triangles()
+    verts=[];uv=[];faces=[];keys={}
+    for f in src.loop_triangles:
+        p=f.center
+        h=f.normal.z
+        if p.z<.067 or h<-.137:continue
+        field=.55+.54*noise.fractal(p*2.34+Vector((seed*.92,1.41,-2.41)),.74,2.09,3)
+        wetness=coverage+.19*h-.081*math.cos(p.x*8.-p.y*3.8)+.043*math.cos(p.y*11.1)
+        if field<1.-wetness:continue
+        ix=[]
+        for id in f.vertices:
+            if id not in keys:
+                v=src.vertices[id]
+                lift=.016+.026*max(0,v.normal.z)+.013*max(0,math.sin(v.co.x*11.1+v.co.y*7.37))
+                v0=v.co+v.normal.normalized()*lift
+                keys[id]=len(verts)
+                verts.append(v0)
+                uv.append((.40+.52*field,.33+.44*max(0,h)))
+            ix.append(keys[id])
+        faces.append(tuple(ix))
+    ob.to_mesh_clear()
+    if faces:mesh(group,'Continuous draped moss skin',verts,faces,MOSS,uv)
+
 for i,label in enumerate(('Asymmetric split boulder','Lichen cracked slab','Low crown and drowned side')):
     g=collection(label)
     rb=random.Random(13575+i*821)
@@ -143,7 +172,10 @@ for i,label in enumerate(('Asymmetric split boulder','Lichen cracked slab','Low 
     bpy.context.view_layer.update()
     graph=bpy.context.evaluated_depsgraph_get()
     bvs=[BVHTree.FromObject(ob,graph) for ob in stones]
-    for j in range(18):
+    for j,stone in enumerate(stones):
+        mantle(g,stone,graph,641+i*711+j,(.49,.67,.41)[i]-(.10 if j else 0.))
+
+    for j in range(21):
         x=rb.uniform(-.99,.99)
         y=rb.uniform(-.84,.92)
         if (x*.91)**2+(y*.87)**2>1. or (j%4==0 and x>.20):continue
@@ -184,7 +216,7 @@ for g in groups:
             a,b,c=f.vertices
             inds.extend((base+a,base+c,base+b))
         data.to_mesh_clear()
-    assert len(verts)<65536 and len(inds)<12900,(g.name,len(verts),len(inds))
+    assert len(verts)<65536 and len(inds)<15600,(g.name,len(verts),len(inds))
     packs.append(struct.pack('<II',len(verts),len(inds))+b''.join(verts)+struct.pack('<'+'H'*len(inds),*inds))
     print(g.name,len(verts),len(inds)//3)
 (out/'grounded-rocks.ykr').write_bytes(struct.pack('<4sHH',b'YKR1',len(packs),18)+b''.join(packs))

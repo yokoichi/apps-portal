@@ -1,3 +1,4 @@
+import {rippleFieldGLSL} from './ripple-field.js?v=1'
 import {bedLightGLSL} from './bed-light.js?v=1'
 import {currentGLSL} from './flow-grid.js?v=1'
 // Water reads copies of opaque colour and depth; it never samples from the
@@ -10,6 +11,7 @@ uniform highp sampler2DShadow shade;
 uniform float probeMix, reflectionTier;
 ${currentGLSL}
 ${bedLightGLSL}
+${rippleFieldGLSL}
 float sceneDepth(vec2 p){return .059995/max(.000021,1.000021-texture(beforeDepth,p).r);}
 vec3 eyeRay(vec2 p){
   vec2 ndc=p*2.-1.;
@@ -164,6 +166,17 @@ void main(){
     shortFoam=smoothstep(cascade?.46:.515,cascade?.69:.716,.58*shape.x+.42*shape.y);
     aeration=field.a;
   }
+  // The clear pockets retain still bottom texture. Along the edge, the
+  // transverse speed gradients twist small ripples around bedrock.
+  float edgeCurl=0.;
+  if(!cascade&&solved>.027&&distanceToWater<20.&&field.b<.676){
+    vec2 shear=bankShear(world.xz,along,field.b,region);
+    float strength=(1.-smoothstep(11.,20.,distanceToWater))*(.41+.59*aeration);
+    edgeCurl=(smoothstep(.11,.72,abs(shear.x))+.35*smoothstep(.022,.212,shear.y))*strength;
+    vec2 rib=vec2(-along.y,along.x)*shear.x;
+    float drift=n((world.xz-direction*.44*time)*vec2(1.27,1.67)+.29*surge);
+    slope+=rib*.137*strength*(.37+.63*drift);
+  }
   vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(cascade?.98:1.06));
   vec3 P=screen(world);vec2 original=clamp(P.xy,vec2(.001),vec2(.999));
   float zBed=sceneDepth(original);
@@ -232,6 +245,12 @@ void main(){
   float flecks=seam*smoothstep(.50,.71,surge)*.44+shortFoam*(cascade?.065:.026);
   float inherit=cascade?.33*drop:0.;
   float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
+  if(!cascade&&edgeCurl>.015){
+    float shape=.63*shortFoam+.37*sweep;
+    float broken=smoothstep(.48,.83,shape)*smoothstep(.23,.76,surge);
+    float wakes=shoreWeight(thickness,speed,edgeCurl,aeration)*broken;
+    foam+=wakes*(.35+.25*bit);
+  }
   if(cascade){
     // Aeration begins where the sheet accelerates in the granite slot.
     // Fine streaks move lengthwise inside a continuous clear/white film;

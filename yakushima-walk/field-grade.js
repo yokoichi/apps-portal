@@ -11,8 +11,11 @@ export function fieldGrade(c,amount,leaf){
   const y=.2126*c[0]+.7152*c[1]+.0722*c[2]
   const v=mix(y,fieldCurve(y),amount)/Math.max(.003,y)
   const mask=amount*smooth(.03,.34,leaf)*(1-smooth(.22,.49,y))
-  return [clamp(c[0]*v*(1-.22*mask),0,1),clamp(c[1]*v*(1+.035*mask),0,1),
-    clamp(c[2]*v*(1+.38*mask),0,1)]
+  const verdant=amount*smooth(.052,.34,leaf)
+  const bright=verdant*smooth(.258,.601,y),deep=verdant*(1-smooth(.141,.355,y))*smooth(.042,.101,y)
+  return [clamp(c[0]*v*(1-.22*.79*mask)*(1-.136*.97*deep+.15*1.12*bright),0,1),
+    clamp(c[1]*v*(1+.035*mask)*(1+.078*1.10*bright),0,1),
+    clamp(c[2]*v*(1+.38*.79*mask)*(1+.12*.97*deep-.15*1.12*bright),0,1)]
 }
 export const fieldGradeGLSL=`
 float fieldCurve(float y){
@@ -24,6 +27,13 @@ vec3 fieldGrade(vec3 c,float amount){
   float value=mix(y,fieldCurve(y),amount)/max(.003,y);
   float foliage=clamp((c.g-c.r)/max(.09,y),0.,1.);
   float cool=amount*smoothstep(.03,.34,foliage)*(1.-smoothstep(.22,.49,y));
-  return c*value*vec3(1.-.22*cool,1.+.035*cool,1.+.38*cool);
+  // The field photos separate wet, saturated, dark moss from the
+  // neutral warm highlights seen through the brighter side of leaves.
+  vec3 c0=c*value*vec3(1.-.22*.79*cool,1.+.035*cool,1.+.38*.79*cool);
+  float verdant=amount*smoothstep(.052,.34,foliage);
+  float bright=verdant*smoothstep(.258,.601,y);
+  float deep=verdant*(1.-smoothstep(.141,.355,y))*smoothstep(.042,.101,y);
+  return c0*vec3(1.-.136*.97*deep+.15*1.12*bright,1.+.078*1.10*bright,
+                 1.+.12*.97*deep-.15*1.12*bright);
 }
 `
