@@ -507,8 +507,8 @@ void main(){
   vec3 warpX=dFdx(warp),warpY=dFdy(warp);
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec3 original=N;
-  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52||kind==66||kind==73||kind==76){
-    bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47;
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52||kind==66||kind==73||kind==76||kind==79){
+    bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47||kind==79;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
     bool summit=kind==10||kind==23||kind==66||trail&&p.z>541.;
@@ -526,7 +526,7 @@ void main(){
     }
     if(trunk){
       layer=2.;scan=.89;scale=.79;
-      bool alongWood=kind==14||kind==31||kind==37||kind==42||kind==44;
+      bool alongWood=kind==14||kind==31||kind==37||kind==42||kind==44||kind==79;
       vec2 trunkUV=alongWood?vec2(uv.x*.53,uv.y*.079):vec2((p.x+p.z*.65)*.43,p.y*.043);
       float fibre=alongWood?n(vec2(uv.x*1.93,uv.y*.055)+.034*tile.r)
         :mix(n(p.zy*vec2(.88,.059)+.028*tile.r),n(p.xy*vec2(.88,.059)+.031*tile.r),N.z*N.z);
@@ -552,6 +552,20 @@ void main(){
         moss*=.63+.34*smoothstep(.42,.72,.73*tile.r+.27*breakup);
         scale=.69;
       }
+      if(kind==79){
+        // Torsion across older hardwood makes distinct lighter bark plates.
+        // Mineral-grey lichen sits near occluded crevices, not brushed on top.
+        vec2 worn=trunkUV*vec2(1.47,.575)+vec2(p.z*.086+p.x*.23,.029);
+        float plates=smoothstep(.38,.72,.66*n(worn)+.34*fine.r);
+        float cheek=smoothstep(.58,.82,.54*fine.g+.30*tile.b+.16*coarse);
+        float furrow=smoothstep(.49,.76,n(vec2(worn.x*1.85+.045*tile.r,worn.y*.75)));
+        float collar=smoothstep(.44,.78,.43*plates+.36*ageRidges+.21*tile.b);
+        vec3 silver=mix(vec3(.231,.195,.153),vec3(.582,.536,.445),.71*plates+.29*cheek);
+        vec3 lichens=vec3(.356,.424,.341)*(.87+.23*fine.g);
+        base=mix(silver,lichens,cheek*(.21+.39*collar))*(1.-furrow*.25);
+        moss=smoothstep(.52,.765,.52*coarse+.25*tile.g+.12*ageRidges+.17*max(N.y,0.)
+          +.12*exp(-uv.y*4.1));
+      }
       if(kind==42){
         float splitRun=smoothstep(.48,.74,.64*split+.36*ageRidges);
         base*=.76+.25*splitRun;
@@ -575,7 +589,7 @@ void main(){
       }
       moss*=1.-rockGrove*.22;
       gloss=.15-.09*moss;
-      wetness=(kind==31?.39:kind==38?.43:kind==42?.42:kind==44?.61:.23)*(1.-moss);
+      wetness=(kind==31?.39:kind==38?.43:kind==42?.42:kind==44?.61:kind==79?.39:.23)*(1.-moss);
       N=normalize(N+vec3((split-.5)*.43,(coarse-.5)*.08,(ageRidges-.5)*.46));
     }else if(summit){
       // Summit slab, not a flat pale tint: slightly darker mica bands,
@@ -1449,7 +1463,7 @@ void main(){
   if(diffuseMix>.007&&dist<52.&&p.z>12.&&p.z<546.){
     // Fold dynamic direct light over the baked skylight access. The
     // bake can color the shade but never moves a cast shadow or a beam.
-    bool woodWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71;
+    bool woodWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71||kind==79;
     float upper=leaf?.81:woodWall?.48+.43*smoothstep(.13,.62,uv.y):.16+.17*(1.-top);
     float influence=smoothstep(12.,23.,p.z)*(1.-smoothstep(528.,546.,p.z));
     influence*=(1.-openness)*(1.-smoothstep(38.,52.,dist));
@@ -1469,7 +1483,7 @@ void main(){
   if(kind==61||kind==78)fill+=vec3(.17,.162,.115)*(.63+.37*top);
   // Side-facing old wood gets a neutral reflected tone rather than
   // borrowing the saturated green coat of ground moss or young needles.
-  bool timberWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71;
+  bool timberWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71||kind==79;
   if(timberWall&&dist<29.){
     float graphite=(1.-moss)*smoothstep(.32,.76,.65*coarse+.35*tile.r);
     float ash=.15+.22*smoothstep(.27,.79,breakup);
@@ -1483,7 +1497,7 @@ void main(){
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
   if(leaf)r=(kind==54||kind==58)?rough:kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
-  bool mature=kind==44||kind==47;
+  bool mature=kind==44||kind==47||kind==79;
   float barkWet=smoothstep(.52,.77,coarse*.57+.43*tile.b);
   if(mature)r=max(r,.77-.22*barkWet);
   if(porous)r=.82+.13*fine.r;
