@@ -6,6 +6,7 @@ import {airRoomAt,packAir,airVertex,airFragment} from './forest-air.js?v=2026121
 import {canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank} from './canopy-bank.js?v=20261219.1'
 import {himesharaSites,himesharaNear,loadHimeshara,placeHimeshara} from './himeshara.js?v=20261218.3'
 import {loadNamedTrees,namedTreesNear,namedTreesChunk} from './named-trees.js?v=20261218.3'
+import {creekWoodSites,creekWoodNear,loadCreekWood,placeCreekWood} from './creek-wood.js?v=20261219.1'
 import {ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa} from './ikoiwa.js?v=20261218.3'
 import {meshBounds,visibleBounds,indexedBounds} from './mesh-bounds.js?v=20261218.3'
 import {SKY_W,SKY_H,diffuseNear,loadDiffuse} from './diffuse-field.js?v=20261218.3'
@@ -791,7 +792,8 @@ export function createRenderer(canvas) {
   const copperTree=plantLayer(himesharaSites,himesharaNear,loadHimeshara,placeHimeshara,13)
   const shelves=plantLayer(canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank,11)
   const wetFerns=plantLayer(wetFernSites,wetFernNear,loadWetFern,placeWetFern,9)
-  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves,wetFerns]
+  const creekWood=plantLayer(creekWoodSites,creekWoodNear,loadCreekWood,placeCreekWood,12)
+  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves,wetFerns,creekWood]
   let rootedTrees=null,treeTask=null
   function landmarkTreesReady(){
     if(!treeTask)treeTask=loadYakusugi().then(p=>{
@@ -1235,10 +1237,11 @@ export function createRenderer(canvas) {
     if(deadwoodNear(z))tasks.push(deadwoodReady())
     for(const [near,part] of [[understoryNear,understory],[midstoryNear,midstory],
       [livingNear,living],[rockNear,stone],[evergreenNear,evergreen],
-      [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree],[canopyBankNear,shelves],[wetFernNear,wetFerns]])
+      [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree],[canopyBankNear,shelves],
+      [wetFernNear,wetFerns],[creekWoodNear,creekWood]])
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,preparePhoto,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

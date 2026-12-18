@@ -102,6 +102,7 @@ void main(){
   bool cascade=kind==24&&world.z<61.;
   bool ford=kind==24&&!cascade;
   bool sideFall=cascade&&lightness>1.10;
+  bool raincourse=cascade&&world.z<17.&&lightness<.40;
   // Small surface overlays still have their original grounded curves.
   // Choose the correct local field for e.g. the toe of a fall, which
   // joins the creek instead of inheriting the hillside's velocity.
@@ -328,6 +329,14 @@ void main(){
   vec3 colour=mix(encoded(c),vec3(.474,.609,.647),haze*.54);
   float edge=1.-smoothstep(.81,1.045,abs(uv.x));
   float opacity=(cascade?.86:.95)*(.18+.82*edge);
+  if(raincourse){
+    float rumble=1.-smoothstep(.39,.96,abs(uv.x));
+    float roll=n(vec2(uv.x*.92,uv.y*1.48+time*1.07));
+    float white=rumble*smoothstep(.10,.54,1.-normal0.y)*(.30+.61*smoothstep(.26,.83,roll));
+    float staircase=smoothstep(.10,.53,uv.y)*(1.-smoothstep(3.77,5.5,uv.y));
+    colour=mix(colour,vec3(.56,.694,.667)*(.77+.23*shadeValue),white*(.39+.25*staircase));
+    opacity*=.13+.87*smoothstep(.02,.41,uv.y)*(1.-smoothstep(4.78,5.60,uv.y));
+  }
   if(seep)opacity=lightness*mix(.42,.96,smoothstep(.016,.171,thickness))
     *(.037+.963*(1.-smoothstep(.871,1.016,abs(uv.x))));
   pixel=vec4(colour,opacity);
