@@ -1,3 +1,4 @@
+import {readyRidge,fallbackRidge,ridgePrep} from './ridge-reveal.js?v=1'
 import {windTreeSites,windTreeNear,loadWindTree,placeWindTree} from './wind-tree.js?v=1'
 import {loadWetFern,placeWetFern,wetFernNear,wetFernSites} from './wet-fern.js?v=20261219.2'
 import {cameraRise,focalFor} from './field-lens.js?v=20261219.2'
@@ -901,8 +902,9 @@ export function createRenderer(canvas) {
     // No summit network or terrain allocation during the forest walk.
     // Preload after the saddle; retain the former vista for offline visits.
     if(z>450&&!summitIsTerrain)summitReady()
-    if(z>500&&z<=523&&!mountains&&!summitData)prefetchHorizon()
-    if(z>523&&(!mountains||summitData&&!summitIsTerrain)){
+    if(ridgePrep(z)&&!mountains&&!summitData)prefetchHorizon()
+    const realPreview=readyRidge(z)&&summitData
+    if((realPreview||fallbackRidge(z))&&(!mountains||realPreview&&!summitIsTerrain)){
       if(horizonWorker){horizonWorker.terminate();horizonWorker=null}
       const detail=summitData
       dispose(mountains)
@@ -910,7 +912,7 @@ export function createRenderer(canvas) {
       summitIsTerrain=!!detail
       horizonData=null;summitData=null
     }
-    if(z>523&&summitIsTerrain&&summitCrownData){
+    if(readyRidge(z)&&summitIsTerrain&&summitCrownData){
       if(summitTrees)dispose(summitTrees)
       summitTrees=upload(summitCrownData);summitCrownData=null
     }
@@ -1152,7 +1154,7 @@ export function createRenderer(canvas) {
     if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
     for(const [site,mesh] of deadwood)if((site.z-z)*ca>-6-Math.abs(sa)*5)paint(mesh)
     for(const [i,o] of flora)if(o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12)paint(o.mesh)
-    if(mountains&&z>523){
+    if(mountains&&(summitIsTerrain?readyRidge(z):fallbackRidge(z))){
       paint(mountains)
       if(summitTrees)paint(summitTrees)
     }
@@ -1230,7 +1232,7 @@ export function createRenderer(canvas) {
     const tasks=[]
     if(z>21)tasks.push(detailsReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
-    if(z>525){
+    if(readyRidge(z)){
       tasks.push(summitReady().then(ok=>ok?valleyReady():false),crownsTask)
     }
     if(heroNear(z))tasks.push(heroReady())
@@ -1246,6 +1248,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,preparePhoto,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
