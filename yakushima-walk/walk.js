@@ -1,6 +1,6 @@
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
 import {createRenderer} from './renderer.js?v=20261218.3'
-import {soundscape} from './sound.js?v=6'
+import {soundscape} from './sound.js?v=7'
 import {bootDevice,bootDrawing,bootFirstFrame,bootMaterials,bootSlides,paintOpportunity} from './loading.js?v=1'
 import {terrainAttribution,withTerrainAttribution} from './terrain-credit.js?v=20261218.3'
 
@@ -208,7 +208,7 @@ audioButton.addEventListener('click',async()=>{
   audioButton.setAttribute('aria-busy','true')
   try {
     sound??=soundscape(interrupted,volume)
-    await sound.play(view.z,view.yaw)
+    await sound.play(view.z,view.yaw,view.offset)
     if(attempt===audioAttempt)showAudio(true)
   }catch{
     if(attempt!==audioAttempt)return
@@ -339,11 +339,11 @@ function frame(now) {
     const distance=Math.hypot((view.z-z)/rate,lateral)
     phase+=distance*3.86
     if(!reduced)view.step=Math.sin(phase*2)*.024
-    if(audible)sound.update(view.z,view.yaw,distance)
+    if(audible)sound.update(view.z,view.yaw,distance,view.offset)
     updateStage()
   }else{
     view.step*=.76
-    if(audible)sound.update(view.z,view.yaw,0)
+    if(audible)sound.update(view.z,view.yaw,0,view.offset)
   }
   if(moving&&dt>0&&dt<.245){
     samples++

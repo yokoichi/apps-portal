@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {soundField,stitchLoop,footSurface,boundStep,WATER_SECTIONS} from '../yakushima-walk/sound-field.js'
+
+test('each recorded water layer belongs to the location it represents',()=>{
+ const at=z=>soundField(z,0)
+ assert(at(7).brook.gain>.43 && at(7).fall.gain===0)
+ assert(at(35).fall.gain > at(35).brook.gain)
+ assert(at(65).brook.gain > at(65).fall.gain)
+ assert(at(87).brook.pan > .2 && at(8).brook.pan < -.2)
+ assert(at(99).brook.gain > at(110).brook.gain)
+ assert(at(134).ford.gain>.55 && at(134).seep.gain===0)
+ assert(at(271).seep.gain>0 && at(274).seep.pan>.2)
+ for(let i of [200,248,300,409,552]){
+  const a=at(i)
+  assert.equal(a.fall.gain+a.brook.gain+a.ford.gain+a.seep.gain,0)
+ }
+ assert(at(350).forest > at(552).forest && at(552).wind > at(270).wind)
+})
+
+test('sound rotates relative to the player and transitions do not jump',()=>{
+ const y=soundField(273,0,0)
+ const behind=soundField(273,Math.PI,0)
+ assert(Math.abs(y.seep.pan+behind.seep.pan)<1e-6)
+ const centre=soundField(267,0,0)
+ const near=soundField(267,0,.65)
+ assert(near.seep.gain>centre.seep.gain)
+ for(let z=0;z<552;z+=.5){
+  const a=soundField(z,.37),b=soundField(z+.5,.37)
+  for(const name of ['brook','fall','ford','seep']){
+   assert(Math.abs(a[name].gain-b[name].gain)<.09,[z,name,a,b])
+   if(a[name].gain>.03&&b[name].gain>.03)
+    assert(Math.abs(a[name].pan-b[name].pan)<.075,[z,name,a,b])
+  }
+ }
+})
+
+test('loop splice avoids encoder edges and joins adjacent samples',()=>{
+ const f=Array.from({length:1000},(_,i)=>Math.sin(i*.111)+i*.001)
+ const loop=stitchLoop(f,6,988,125)
+ assert.equal(loop.length,857)
+ assert.equal(loop[0],Math.fround(f[131]))
+ assert.equal(loop.at(-1),Math.fround(f[130]))
+ assert(Math.abs(loop[0]-loop.at(-1))<.113)
+ assert.equal(stitchLoop(f,20,25,40).length,0)
+ assert.equal(stitchLoop(f,-5,900,40).length,0)
+})
+
+test('steps match the surfaces and stop accumulating after pause or a teleport',()=>{
+ assert.equal(footSurface(5),'wood')
+ assert.equal(footSurface(61),'wood')
+ assert.equal(footSurface(134),'stone')
+ assert.equal(footSurface(281),'soil')
+ assert.equal(footSurface(499),'soil')
+ assert.deepEqual(boundStep(.4,0,1),[0,false])
+ const y=boundStep(.76,.13,.80)
+ assert.equal(y[1],true)
+ assert(Math.abs(y[0]-.09)<.000001)
+ assert.deepEqual(boundStep(.3,12,.8),[0,false])
+ assert.equal(Object.keys(WATER_SECTIONS).length,3)
+})
+
+test('footfalls are short, vary by surface and end at zero without clipping',async()=>{
+ const {buildFootstepSamples}=await import('../yakushima-walk/footsteps.js')
+ for(const rate of [44100,48000]){
+  const signatures=[]
+  for(const s of ['wood','stone','soil']){
+   const a=buildFootstepSamples(rate,s,1),b=buildFootstepSamples(rate,s,2)
+   assert(a.length>rate*.14&&a.length<rate*.23)
+   assert(a[0]===0&&a.at(-1)===0)
+   assert(a.every(Number.isFinite))
+   assert(Math.max(...a.map(Math.abs))<.12)
+   assert.notDeepEqual(a,b)
+   signatures.push(a.reduce((sum,v,i)=>sum+(i?Math.abs(a[i-1]-v):0),0))
+  }
+  assert(new Set(signatures.map(x=>x.toFixed(3))).size===3)
+ }
+})

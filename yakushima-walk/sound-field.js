@@ -1,0 +1,64 @@
+// Listener-space placements. Coordinates describe this compressed scene,
+// not a measured recording of the real trail. No artwork is needed at boot.
+import {band,clamp,heading,mix,path,smooth} from './trail.js?v=7'
+const BASE={brook:.54,fall:.63,ford:.73,seep:.24}
+export const WATER_SECTIONS=Object.freeze({
+  fall:Object.freeze([.24,18.70]),
+  ford:Object.freeze([19.19,37.74]),
+  seep:Object.freeze([38.23,54.23])
+})
+const {sin,cos,hypot,sqrt,PI}=Math
+function localSource(z,offset,yaw,sx,sz,span=.66){
+  const dx=sx-path(z)-offset,dz=sz-z,side=dx*cos(yaw)-dz*sin(yaw)
+  return span*side/hypot(dx,dz,2.65)
+}
+function channel(z,yaw,offset,start,x,gain,rawBrightness,floor=980){
+  const pan=localSource(z,offset,yaw,path(start)+x,start)
+  return {gain,pan,hz:mix(floor,rawBrightness,clamp(sqrt(gain/.59),0,1))}
+}
+export function soundField(z,yaw,offset=0){
+  const absolute=heading(z)+yaw
+  const fallReach=band(11,32,41,65,z)
+  const fordReach=band(107,130,138,163,z)
+  const bridge=band(46,64,78,101,z)
+  const brookReach=1-smooth(84,126,z)
+  const seepReach=band(251.6,266.2,276.4,290.2,z)
+  const forest=band(145,216,436,510,z)
+  const exposed=smooth(503,549,z)
+  const creekX=mix(-4.75,5.9,smooth(48,94,z))+.75*sin(z*.17-1)-offset*.07
+  const nearBank=clamp(1-.064*(hypot(creekX-offset,1)-4.75),.73,1.20)
+  const sheltered=1-.22*bridge-.21*fallReach
+  const seepNear=clamp((4.5/hypot(4.2-offset,(z-271)*.22,1.3))**.76,.69,1.19)
+  return {
+    brook:channel(z,absolute,offset,z+2.4,creekX,BASE.brook*brookReach*nearBank*sheltered,3760,980),
+    fall:channel(z,absolute,offset,37.4,-7.1,BASE.fall*fallReach*(1-.084*offset),2550,720),
+    ford:channel(z,absolute,offset,134.1,-1.15,BASE.ford*fordReach*(1-.055*offset),4920,1250),
+    seep:channel(z,absolute,offset,271.35,4.20,BASE.seep*seepReach*seepNear,5550,1650),
+    forest,exposed,wind:mix(.019,.059,exposed)
+  }
+}
+
+// Build the wrap in decoded PCM, inside the AAC encoder's lead-in and
+// tail. A cosine/sine blend joins the tail into a retained piece of the
+// head; last and first samples are then adjacent in the original.
+export function stitchLoop(data,from,to,overlap){
+  if(!Number.isInteger(from)||!Number.isInteger(to)||!Number.isInteger(overlap)||
+     from<0||to>data.length||overlap<2||to-from<3*overlap)return new Float32Array(0)
+  const f=new Float32Array(to-from-overlap)
+  for(let i=0;i<f.length-overlap;i++)f[i]=data[from+overlap+i]
+  for(let i=0;i<overlap;i++){
+    const theta=i/(overlap-1)*PI/2
+    f[f.length-overlap+i]=data[to-overlap+i]*cos(theta)+data[from+i]*sin(theta)
+  }
+  return f
+}
+export function footSurface(z){
+  if(z<18.5||(z>54.2&&z<89.8))return 'wood'
+  if((z>96&&z<109.4)||(z>123.7&&z<142.5)||z>547)return 'stone'
+  return 'soil'
+}
+export function boundStep(progress,delta,threshold){
+  if(!Number.isFinite(delta)||delta<=0||delta>.62)return [0,false]
+  const next=Math.max(0,progress)+delta
+  return next>=threshold?[Math.min(.25,next-threshold),true]:[next,false]
+}
