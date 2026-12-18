@@ -50,9 +50,9 @@ export function soundscape(onInterrupted,volume=100) {
   let riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
   let intent=0,started=false,fade,releaseRoute,activeTime=0
   const stepBanks=new Map(),recentSteps=new Set()
-  async function read(name,revision=''){
+  async function read(name,revision='',priority='auto'){
     const file=new URL('./sound/'+name+'.m4a'+(revision?'?v='+revision:''),import.meta.url)
-    const response=await fetch(file,{credentials:'omit',signal:AbortSignal.timeout?.(7000)})
+    const response=await fetch(file,{credentials:'omit',priority,signal:AbortSignal.timeout?.(7000)})
     if(!response.ok)throw Error('Field recording unavailable')
     return ctx.decodeAudioData(await response.arrayBuffer())
   }
@@ -70,7 +70,7 @@ export function soundscape(onInterrupted,volume=100) {
     return buffer
   }
   function getRiver(){
-    return riverJob??=read('river').then(raw=>riverBuffer=loopBuffer(raw)).catch(e=>{
+    return riverJob??=read('river','','high').then(raw=>riverBuffer=loopBuffer(raw)).catch(e=>{
       riverJob=null
       throw e
     })
@@ -85,14 +85,14 @@ export function soundscape(onInterrupted,volume=100) {
     return creekJob
   }
   function prepareWind(){
-    if(!windJob)windJob=read('forest-wind','1').then(raw=>{
+    if(!windJob)windJob=read('forest-wind','1','low').then(raw=>{
       const next=new Map()
       for(const [kind,range] of Object.entries(WIND_SECTIONS))next.set(kind,loopBuffer(raw,range))
       windBuffers=next;windArrived=ctx.currentTime
     }).catch(()=>false)
   }
   function prepareSteps(){
-    if(!stepJob)stepJob=read('steps-field','1').then(raw=>{
+    if(!stepJob)stepJob=read('steps-field','1','low').then(raw=>{
       const spans=recordedStepSpans(raw.sampleRate,raw.length)
       if(spans.length!==18)throw Error('Incomplete recorded footsteps')
       const next=new Map()
@@ -263,12 +263,13 @@ export function soundscape(onInterrupted,volume=100) {
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output not running')
       clearTimeout(timer)
-      prepareBirds();prepareSteps()
-      const nearby=prepareCloseWater()
-      try{await getRiver()}catch(error){
-        // One missed recording must not make the whole walk silent if
-        // the other, independently requested, set of water has arrived.
-        if(!await nearby)throw error
+      const essential=getRiver()
+      try{await essential}catch(error){
+        // A failed base recording can still start from the smaller
+        // positional collection. Don't race it against the successful
+        // base on a marginal connection and starve both responses.
+        if(token!==intent)return
+        if(!await prepareCloseWater())throw error
         riverBuffer=closeBuffers.get('ford')
       }
       if(token!==intent)return
@@ -278,6 +279,9 @@ export function soundscape(onInterrupted,volume=100) {
       const now=ctx.currentTime
       master.gain.cancelScheduledValues(now);master.gain.setTargetAtTime(.84,now,.14)
       started=true
+      // Audio is already rolling by the time enhancement files compete
+      // for bandwidth. The user need not wait for them to start walking.
+      prepareCloseWater();prepareSteps();prepareBirds()
     }finally{clearTimeout(timer)}
   }
   ctx.addEventListener('statechange',()=>{
