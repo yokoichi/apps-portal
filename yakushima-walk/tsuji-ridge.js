@@ -1,7 +1,7 @@
 // Tsuji Pass: exposed roots wend through hard-packed soil around the
 // large trail-side cedar. Landscape reference, not a surveyed path mesh.
-const ROOT=31,CEDAR=44,ROCK=1,WOOD=3,STONE=60,SIGN=65
-const {sin,cos,min,max,hypot}=Math
+const ROOT=31,ROCK=1,WOOD=3,STONE=60,SIGN=65
+const {sin,cos,min}=Math
 export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
   const z0=416.08,d0=2.62,x0=path(z0)+d0,y0=groundY(x0,z0)
   const R=random(90331)

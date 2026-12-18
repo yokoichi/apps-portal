@@ -1,3 +1,5 @@
+import {scrambleRibs} from './scramble-ribs.js?v=1'
+import {summitShoulder} from './taikoiwa-slab.js?v=1'
 import {rootedSaddle} from './tsuji-ridge.js?v=1'
 import {placeYakusugi} from './yakusugi-history.js?v=1'
 import {hutGeometry} from './shiratani-hut.js?v=1'
@@ -477,7 +479,7 @@ function rockTopAt(m,first,last,x,z){
 // Local spatial index keeps exact triangle contacts cheap when the ford
 // enters the visible window. A supported pebble has the same placement in
 // the mobile and desktop terrain; the index only narrows the candidates.
-function bedSamples(m,from,to,allows){
+function bedSamples(m,from,to,allows,low=131,high=139){
   const buckets=new Map(),V=m.v,F=m.f
   const key=(x,z)=>z*128+x
   for(let j=from;j<to;j+=3){
@@ -485,7 +487,7 @@ function bedSamples(m,from,to,allows){
     if(!allows(V[a+6]))continue
     const x0=Math.floor(min(V[a],V[b],V[c])),x1=Math.floor(max(V[a],V[b],V[c]))
     const z0=Math.floor(min(V[a+2],V[b+2],V[c+2])),z1=Math.floor(max(V[a+2],V[b+2],V[c+2]))
-    for(let z=max(131,z0);z<=min(z1,139);z++)for(let x=x0;x<=x1;x++){
+    for(let z=max(low,z0);z<=min(z1,high);z++)for(let x=x0;x<=x1;x++){
       const id=key(x,z)
       if(!buckets.has(id))buckets.set(id,[])
       buckets.get(id).push(j)
@@ -1298,11 +1300,14 @@ function sights(m,base,yakusugi) {
   }
   if(here(END)){
     const h=floor(END),R=m.R
+    const before=m.m
     graniteShelf(m,h)
+    const last=m.m
+    summitShoulder(m,{floor,groundY,END,shelfTop:bedSamples(m,before,last,k=>k===GRANITE,END-5,END+5)})
     // A weathered, continuous granite lip, with a few partly buried flakes
     // at its shoulders rather than a regular ring of detached pinnacles.
     for(const [x,d,rx,rz] of [[-4.8,-.61,1.32,1.38],[-3.46,1.06,.85,.72],
-      [3.63,.78,1.57,1.26],[4.65,-2.35,.94,1.54],[1.9,-2.6,1.12,.62]]){
+      [4.93,1.18,.64,.57],[4.65,-2.35,.94,1.54],[1.9,-2.6,1.12,.62]]){
       m.rock([x,h-.94-R()*.45,END+d],rx,.41+.29*R(),rz,TALUS,.80+.11*R(),13)
     }
     for(let s of [-1,1])for(let i=0;i<60;i++){
@@ -1355,6 +1360,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null) {
   if(base<END){
     footway(m,base)
     roughClimb(m,base)
+    scrambleRibs(m,base,SPAN,{path,floor,limit,groundY,random})
     forest(m,base)
     litter(m,base)
     waterways(m,base)

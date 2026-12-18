@@ -65,3 +65,10 @@ The Copernicus-derived summit settings are credited separately in
 packer and pass its output through `pack_valley_transmittance.py` with
 the same GLO-30 DEM tile the original summit generator validates. The
 result's WebP alpha is physical light transmittance, not image opacity.
+
+Apply `pack_anbo_highlights.py` last, using the 1024-square Sentinel
+preview. The visible pale gravel/water sections occupy the reserved
+high range of the blue channel. The original DEM and the old low-scale
+glint fallback remain intact. Spectral classification did not resolve
+the shaded, narrow river as open water; only the visible corridor was
+traced and refined by local contrast. Do not use this as hydrology data.

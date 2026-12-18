@@ -69,7 +69,6 @@ function metrics(name,grid,flow){
  }
  console.log(name,{water,wet,foam,moving,fast,air,right,left,averageDepth:dep/wet,averageSpeed:mag/wet,maxFoam})
 }
-const diagnostic=[]
 for(const tile of CURRENT_TILES){
   if(donor&&tile.name==='ford')continue
   const data=rasterizeWater(tile,groundAndWater,tile.name==='creek'?4:24)
@@ -95,7 +94,6 @@ for(const tile of CURRENT_TILES){
     B(2,sqrt(clamp(0,1,data.depth[p]/2.8))*255)
     B(3,clamp(0,1,flow.foam[p])*255)
   }
-  diagnostic.push([tile,data,flow])
 }
 const bytes=Buffer.alloc(12)
 bytes.write('YWF1',0)

@@ -1,3 +1,4 @@
+import {diffuseGLSL} from './diffuse-field.js?v=1'
 import {leafMotionGLSL} from './leaf-motion.js?v=1'
 import {fieldGradeGLSL} from './field-grade.js?v=1'
 import {beamPathGLSL} from './beam-paths.js?v=1'
@@ -74,12 +75,13 @@ export const skyFragment = `#version 300 es
 precision highp float;
 in vec2 xy;
 out vec4 pixel;
-${camera}${textureFunctions}${cloudFormation}${cloudVolume}
+${camera}${textureFunctions}${cloudFormation}${cloudVolume}${summitAtmosphere}
 void main(){
   vec3 ray=normalize(forward+xy.x*rightDir/lens.x+xy.y*upDir/lens.y);
   vec3 atmosphere=mix(vec3(.705,.829,.926),vec3(.159,.422,.703),smoothstep(-.047,.433,ray.y));
   atmosphere+=vec3(.36,.288,.159)*pow(max(0.,dot(ray,sun)),14.);
-  pixel=vec4(cloudSky(ray,mix(skyColor(ray),atmosphere,smoothstep(.29,.95,openness)*.63)),1.);
+  vec3 sky=cloudSky(ray,mix(skyColor(ray),atmosphere,smoothstep(.29,.95,openness)*.63));
+  pixel=vec4(ridgeClouds(sky,ray,2280.),1.);
 }`
 export function vertex(depth=false) {
   return `#version 300 es
@@ -97,12 +99,14 @@ void main(){
   uv=props.zw;kind=int(props.x+.5);
   normal=norm;lightness=props.y;
   vec3 p=position;
-  if(kind==6||kind==5||kind==13||kind==19||kind==25||kind==40||kind==49)
-    p.xz+=vec2(.023,.012)*sin(time*1.12+p.z*.92+p.x*.54)*uv.y*(kind==40?.52:kind==49?.20:1.);
+  if(kind==6||kind==5||kind==13||kind==19||kind==25||kind==40||kind==49){
+    float size=kind==40?.51:kind==49?.19:kind==25?.72:.92;
+    p+=leafFlex(p,uv.y,time)*size;
+  }
   if(kind==50){
     float tip=clamp((fract(uv.y*2.)*384.-8.5)/367.,0.,1.);
     // The fern tip shivers in forest air; the base stays on its stem.
-    p.xz+=vec2(.0058,.0041)*sin(time*1.27+p.z*.73+p.x*.82)*tip*tip;
+    p+=leafFlex(p,tip,time)*.37;
   }
   if(kind==54||kind==58){
     vec3 flex=leafFlex(p,uv.y,time);
@@ -136,12 +140,12 @@ flat in int kind;
 out vec4 pixel;
 uniform sampler2DShadow shade;
 uniform sampler2D lettering;
-uniform float shadowStep, garden;
+uniform float shadowStep, garden, coverageAA;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss;
-${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}
+${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}
 
 float visibleSun(vec3 p,vec3 normal){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
@@ -309,7 +313,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   // The cloud-free observation contributes native variations in canopy
   // and mineral exposure. Scale out the photographed lighting, then
   // light the actual DEM here, leaving no seam at the scan perimeter.
-  float scan=0.,reliefLight=1.;
+  float scan=0.,reliefLight=1.,openAnbo=0.;
   if(valleyMix>.01&&dist>42.){
     vec2 uvLand=valleyLandUV(p.xz);
     float margin=min(min(uvLand.x,uvLand.y),min(1.-uvLand.x,1.-uvLand.y));
@@ -323,7 +327,10 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
       float sunVisibility=smoothstep(.07,.96,observation.a);
       reliefLight=mix(1.,sunVisibility,scan*.68);
       float lumaShift=smoothstep(.085,.62,tileLand.r);
-      float realMineral=smoothstep(.24,.82,tileLand.b)*(1.-.34*tileLand.g);
+      // Rare bright sites in the reserved blue range belong to the
+      // observed open river corridor, not to bare rock on other slopes.
+      openAnbo=smoothstep(.658,.919,tileLand.b)*scan;
+      float realMineral=smoothstep(.24,.82,min(.79,tileLand.b/.617))*(1.-.34*tileLand.g);
       float conifers=smoothstep(.48,.92,tileLand.g);
       vec3 realTone=mix(vec3(.57,.70,.83),vec3(1.39,1.36,1.10),lumaShift);
       realTone=mix(realTone,realTone*vec3(.78,.95,.87),conifers*.64);
@@ -352,10 +359,15 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     float ripples=n(p.xz*vec2(.46,.70)+vec2(time*.014,-time*.009));
     float shine=smoothstep(.37,.73,.58*pools+.42*ripples)+.17*(1.-smoothstep(1.8,4.3,spine));
     vec3 river=mix(vec3(.101,.205,.193),vec3(.516,.659,.693),clamp(shine,0.,1.));
-    trees=mix(trees,river,wet*(.46+.43*shine)*(1.-ridgeFog*.44)*(1.-.60*scan));
+    trees=mix(trees,river,wet*(.46+.43*shine)*(1.-ridgeFog*.44)*(1.-.84*scan));
+  }
+  if(kind==46&&openAnbo>.005){
+    float current=n(p.xz*vec2(.35,.51)+vec2(time*.012,-time*.007));
+    vec3 shallows=mix(vec3(.272,.353,.352),vec3(.702,.724,.665),smoothstep(.29,.75,current));
+    trees=mix(trees,shallows,openAnbo*(.68+.14*(1.-ridgeFog)));
   }
   if(altitude<.0025)trees=mix(vec3(.081,.196,.251),trees,smoothstep(.0002,.0025,altitude));
-  return overGorge(mix(trees,blue,ridgeFog),dir,dist);
+  return ridgeClouds(overGorge(mix(trees,blue,ridgeFog),dir,dist),dir,dist);
 }
 
 void main(){
@@ -383,9 +395,18 @@ void main(){
     pixel=vec4(mix(water,vec3(.433,.557,.625),haze*.60),1.);
     return;
   }
+  bool underside=dot(N,dir)>0.;
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
   bool leaf=cutout||kind==19||kind==28||kind==49||kind==50||kind==54||kind==58;
-  if(cutout&&leafMask(uv,kind)<.375)discard;
+  float leafCoverage=1.;
+  if(cutout){
+    float mask=leafMask(uv,kind);
+    if(coverageAA>.5){
+      float edge=clamp(fwidth(mask)*.77,.048,.147);
+      leafCoverage=smoothstep(.375-edge,.375+edge,mask);
+      if(leafCoverage<.026)discard;
+    }else if(mask<.375)discard;
+  }
   if((kind>=18&&kind<=23)||kind==28||kind==56||kind==57){
     float grainFade=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     if(smoothstep(detailFade.x,detailFade.y,length(ray.xz))>grainFade)discard;
@@ -415,8 +436,8 @@ void main(){
   float facing=max(.0,dot(dir,sun));
   float gloss=.0;
   vec3 base;
-  float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=1.;
-  float bladeRib=0.,bladeWet=0.,bladeAge=0.;
+  float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=leafCoverage;
+  float bladeRib=0.,bladeWet=0.,bladeAge=0.,leafDew=0.;
   float channel=kind==0?clamp(uv.y,0.,1.):kind==30?1.:0.;
   float strength=kind==0?.036:.071;
   vec3 warp=vec3(tile.r-.5,coarse-.5,tile.b-.5)*strength;
@@ -499,7 +520,7 @@ void main(){
       float stria=n(cut*vec2(.245,.037)+tile.r*.049);
       float quartz=fine.g;
       float vein=n(st*.091+tile.r*.064+fine.r*.023);
-      base=mix(vec3(.148,.148,.133),vec3(.701,.672,.599),.28*stria+.43*breakup+.29*quartz);
+      base=mix(vec3(.203,.175,.168),vec3(.655,.591,.548),.28*stria+.43*breakup+.29*quartz);
       base*=.55+.53*smoothstep(.30,.58,stria)+.16*smoothstep(.41,.54,vein);
       moss=smoothstep(.66,.77,.67*coarse+.31*breakup)*(.70+.30*(1.-smoothstep(.36,.88,N.y)));
       vec2 ridge=cut*vec2(.196,.217);
@@ -508,7 +529,10 @@ void main(){
       float mica=smoothstep(.63,.91,fine.b)*(.40+.60*fine.g);
       float quartzEdge=(1.-smoothstep(.021,.068,abs(vein-.545)))*smoothstep(.44,.69,breakup);
       base=mix(base,vec3(.16,.17,.16),fracture*.62);
-      base=mix(base,vec3(.80,.77,.69),quartzEdge*.27+mica*.12);
+      float crystals=smoothstep(.64,.785,n(cut*2.78+.105*fine.g))*mica;
+      float edgeChalk=smoothstep(.28,.83,abs(N.z))*(.33+.67*stria);
+      base=mix(base,vec3(.828,.805,.747),quartzEdge*.31+mica*.15+crystals*.09);
+      base=mix(base,vec3(.417,.403,.390),edgeChalk*.12);
       gloss=.11+.16*mica;
       wetness=fracture*.19;
       if(trail){
@@ -558,7 +582,12 @@ void main(){
         if(rise>.0){
           float erosion=.48*n(vec2(p.x*.42,p.z*.16)+fine.g*.059)+.35*fine.r+.17*coarse;
           float rut=(.73+.46*smoothstep(.24,.75,erosion))*rise*wear;
-          base=mix(base,vec3(.39,.29,.183)*(.63+.69*erosion),rut*.79);
+          float channel=n(vec2(p.x*.55+p.z*.142,p.z*.043+.076*tile.g));
+          float rill=(1.-smoothstep(.013,.069,abs(channel-.489)))
+            *smoothstep(.40,.69,.57*coarse+.43*fine.r);
+          vec3 wetClay=mix(vec3(.423,.339,.259),vec3(.19,.137,.105),rill*.78);
+          base=mix(base,wetClay*(.65+.67*erosion),rut*.785);
+          wetness=max(wetness,rise*rill*.51);
           scan*=1.-.24*rise*wear;
         }
       }else base=granite;
@@ -676,7 +705,13 @@ void main(){
       base=mix(base*vec3(1.04,1.09,.81),vec3(.331,.465,.111),serration*.31);
     }
     gloss=.175;rough=(kind==58?.29:.33)+.19*breakup;wetness=.58;
-
+    // Glassy film traces short runs along the blade, not white painted
+    // dots. When the real highlight is hidden there is no apparent glow.
+    if(fineTier>.5&&dist<4.3&&!underside){
+      float strands=1.-smoothstep(.025,.091,abs(fract(uv.x*12.4+.26*uv.y)-.5));
+      float cluster=smoothstep(.69,.83,n(vec2(uv.y*4.7+.19*fine.r,uv.x*3.6+.49)));
+      leafDew=strands*cluster*(1.-smoothstep(1.2,4.3,dist))*(1.-.55*vein)*(1.-rib);
+    }
   } else if(kind==51){
     float stalk=.39*coarse+.36*fine.r+.25*tile.b;
     base=mix(vec3(.059,.068,.036),vec3(.282,.244,.093),smoothstep(.27,.77,stalk));
@@ -926,7 +961,7 @@ void main(){
     vec3 tint=mat.tint;
     if(kind==10||kind==23||(kind==0&&p.z>545.&&layer<.5)){
       float value=dot(tint,vec3(.29,.61,.10));
-      tint=mix(tint*.84,vec3(value*.76+.16)*vec3(1.04,1.011,.965),.86);
+      tint=mix(tint*.73,vec3(value*.71+.132)*vec3(1.040,.980,.944),.88);
     }else if(layer<1.5){
       tint*=1.-wetness*.34;
       if(kind==35)tint=mix(tint,vec3(.343,.283,.202),.31);
@@ -1061,6 +1096,11 @@ void main(){
     N=normalize(N+(slope-N*dot(slope,N)));
     dew=mix(micro.a,max(0.,micro.a-.168)*1.36,bakedMoss)*rim;
   }
+  if(underside&&(kind==49||kind==50||kind==54||kind==58)){
+    base*=vec3(.91,1.02,.88);
+    wetness*=.48;rough=max(.49,rough);
+    gloss*=.70;
+  }
   float beam=visibleSun(p,N);
   const vec3 skylightDirection=normalize(vec3(-.37,.71,-.58));
   float treeGap=dist<58.?lightPools(p.xz+vec2(.41,.35)*min(6.,dist*.12)):0.;
@@ -1088,6 +1128,17 @@ void main(){
   // diffuse sky fills the back of each object, not its specular layer.
   fill*=1.-.17*(1.-beam)*(1.-openness)*(.26+.74*(1.-top));
   fill+=vec3(.18,.39,.42)*treeGap*(.20+.80*skyBounce)*(1.-openness);
+  if(diffuseMix>.007&&dist<52.&&p.z>12.&&p.z<546.){
+    // Fold dynamic direct light over the baked skylight access. The
+    // bake can color the shade but never moves a cast shadow or a beam.
+    bool woodWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64;
+    float upper=leaf?.81:woodWall?.48+.43*smoothstep(.13,.62,uv.y):.16+.17*(1.-top);
+    float influence=smoothstep(12.,23.,p.z)*(1.-smoothstep(528.,546.,p.z));
+    influence*=(1.-openness)*(1.-smoothstep(38.,52.,dist));
+    vec3 room=diffuseField(p,N,upper);
+    fill*=mix(vec3(1.),room,influence);
+  }
+
   vec3 direct=mix(vec3(2.94,2.417,1.64),vec3(3.05,2.64,1.70),rockGrove*.64)*face*beam;
   direct*=1.+treeGap*(.40+.15*(leaf?1.:0.))*(1.-openness);
   vec2 nearWindow=(p.xz-vec2(1.12,296.4))*vec2(.245,.16);
@@ -1123,6 +1174,10 @@ void main(){
   if(leaf)exposed*=1.+treeGap*max(0.,skyBounce)*.23;
   if(kind==26||kind==41||kind==36)exposed*=1.+treeGap*coat*.48;
   c+=exposed*beam*min(vec3(1.29),spec*vec3(2.91,2.37,1.69));
+  if(leafDew>.01){
+    float glint=pow(max(0.,dot(reflected,sun)),79.);
+    c+=leafDew*glint*beam*vec3(.195,.24,.221);
+  }
   if(dew>.01){
     float glisten=pow(max(0.,dot(reflected,sun)),42.);
     c+=dew*glisten*beam*vec3(.19,.251,.221);

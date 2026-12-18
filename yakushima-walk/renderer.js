@@ -1,3 +1,5 @@
+import {meshBounds,visibleBounds} from './mesh-bounds.js?v=1'
+import {SKY_W,SKY_H,diffuseNear,loadDiffuse} from './diffuse-field.js?v=1'
 import {loadYakusugi,yakusugiNear,yakusugiChunk} from './yakusugi-history.js?v=1'
 import {mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough} from './moss-bough.js?v=1'
 import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './evergreen.js?v=1'
@@ -288,7 +290,7 @@ export function createRenderer(canvas) {
       const id=n?distances:colors
       gl.activeTexture(gl.TEXTURE4+n);gl.bindTexture(T,id)
       if(n)gl.texImage2D(T,0,gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null)
-      else gl.texImage2D(T,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+      else gl.texImage2D(T,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
       gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,n?gl.NEAREST:gl.LINEAR)
       gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,n?gl.NEAREST:gl.LINEAR)
       gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
@@ -296,6 +298,61 @@ export function createRenderer(canvas) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER,n?gl.DEPTH_ATTACHMENT:gl.COLOR_ATTACHMENT0,T,id,0)
     }
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Scene buffer')
+  }
+
+  // Resolve the opaque multisampled surface once before copying
+  // depth to the water shader. Keep this free of changes to pass order.
+  let ms=null,blockedMS=false
+  const formats=[gl.RGBA8,gl.DEPTH_COMPONENT24]
+  function dropMS(){
+    if(!ms)return
+    gl.deleteFramebuffer(ms.target)
+    for(const it of ms.buffers)gl.deleteRenderbuffer(it)
+    ms=null
+  }
+  function beginMS(w,h,low){
+    if(blockedMS||low||scale<.87||w*h>1700000){
+      dropMS()
+      return false
+    }
+    if(ms?.w===w&&ms?.h===h){
+      gl.bindFramebuffer(gl.FRAMEBUFFER,ms.target);return true
+    }
+    dropMS()
+    try{
+      const supported=formats.map(f=>gl.getInternalformatParameter(gl.RENDERBUFFER,f,gl.SAMPLES))
+      const count=supported.every(a=>Array.from(a).includes(2))?2:0
+      if(!count)throw Error('No supported sample count')
+      ms={target:gl.createFramebuffer(),buffers:[],w,h,checked:false}
+      gl.bindFramebuffer(gl.FRAMEBUFFER,ms.target)
+      for(let i=0;i<formats.length;i++){
+        const b=gl.createRenderbuffer();ms.buffers.push(b)
+        gl.bindRenderbuffer(gl.RENDERBUFFER,b)
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER,count,formats[i],w,h)
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER,i===0?gl.COLOR_ATTACHMENT0:gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,b)
+      }
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE||gl.getError())throw Error('Multisample unavailable')
+      return true
+    }catch{
+      blockedMS=true
+      dropMS();gl.bindFramebuffer(gl.FRAMEBUFFER,scene)
+      return false
+    }
+  }
+  function resolveMS(w,h){
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,ms.target)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,scene)
+    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,scene)
+    if(!ms.checked){
+      if(gl.getError()){
+        blockedMS=true
+        dropMS()
+        return false
+      }
+      ms.checked=true
+    }
+    return true
   }
 
   // This pair only exists while the player can see water. Using a separate
@@ -365,6 +422,22 @@ export function createRenderer(canvas) {
   let mountains=null,anchor=null,scale=1,lowest=null
   let summitTask=null,summitData=null,summitIsTerrain=false,canopyTexture=null
   let summitCrownData=null,summitTrees=null
+  let diffuseTexture=null,diffuseTask=null,diffuseAt=Infinity
+  function diffuseReady(){
+    if(!diffuseTask)diffuseTask=loadDiffuse().then(data=>{
+      if(!data||gl.isContextLost())return false
+      const id=texture(15)
+      gl.texImage2D(T,0,gl.RGBA8,SKY_W,SKY_H,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
+      gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+      gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(id);return false}
+      diffuseTexture=id;diffuseAt=performance.now()
+      return true
+    })
+    return diffuseTask
+  }
   let scanTexture=null,scanTask=null,scanAt=Infinity
   function valleyReady(){
     if(!scanTask)scanTask=new Promise(resolve=>{
@@ -396,7 +469,7 @@ export function createRenderer(canvas) {
           scanTexture=tex;scanAt=performance.now();resolve(true)
         }catch{if(tex)gl.deleteTexture(tex);resolve(false)}
       }
-      img.src=new URL('./terrain/valley-land-scan.webp?v=3',import.meta.url)
+      img.src=new URL('./terrain/valley-land-scan.webp?v=4',import.meta.url)
     })
     return scanTask
   }
@@ -575,24 +648,29 @@ export function createRenderer(canvas) {
       if(near(z))ready()
       if(!geometry)return
       const center=Math.floor(z/span)
-      for(const [tile,part] of tiles)if(Math.abs(tile-center)>3){
-        if(part)dispose(part)
+      for(const [tile,parts] of tiles)if(Math.abs(tile-center)>3){
+        for(const part of parts)dispose(part)
         tiles.delete(tile);anchor=null
       }
       for(let tile=center-2;tile<=center+2;tile++){
         if(tiles.has(tile))continue
-        const parts=sites.filter(site=>Math.floor(site.z/span)===tile)
-          .map(site=>place(geometry,site,groundY))
-        if(!parts.length){tiles.set(tile,null);continue}
-        const vertices=new Float32Array(parts.reduce((a,b)=>a+b.vertices.length,0))
-        const indices=new Uint32Array(parts.reduce((a,b)=>a+b.indices.length,0))
-        let v=0,i=0
-        for(const part of parts){
-          vertices.set(part.vertices,v)
-          for(const index of part.indices)indices[i++]=index+v/STRIDE
-          v+=part.vertices.length
+        const tagged=sites.filter(site=>Math.floor(site.z/span)===tile),parts=[]
+        for(const side of [-1,1]){
+          const shapes=tagged.filter(site=>Math.sign(site.d)===side)
+            .map(site=>place(geometry,site,groundY))
+          if(!shapes.length)continue
+          const vertices=new Float32Array(shapes.reduce((a,b)=>a+b.vertices.length,0))
+          const indices=new Uint32Array(shapes.reduce((a,b)=>a+b.indices.length,0))
+          let v=0,i=0
+          for(const part of shapes){
+            vertices.set(part.vertices,v)
+            for(const index of part.indices)indices[i++]=index+v/STRIDE
+            v+=part.vertices.length
+          }
+          parts.push({...upload({vertices,indices}),bounds:meshBounds(vertices,STRIDE,.28)})
         }
-        tiles.set(tile,upload({vertices,indices}));anchor=null
+        tiles.set(tile,parts)
+        if(parts.length)anchor=null
       }
     }
     return {tiles,ready,prepare,span}
@@ -720,8 +798,8 @@ export function createRenderer(canvas) {
       for(const {shadow} of tiles)if(shadow)paint(shadow)
     for(const [i,mesh] of detail)if(mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17))paint(mesh)
     if(hero&&Math.abs(HERO_Z-local)<31)paint(hero)
-    for(const layer of plantLayers)for(const [tile,mesh] of layer.tiles)
-      if(mesh&&Math.abs(layer.span*(tile+.5)-local)<18)paint(mesh)
+    for(const layer of plantLayers)for(const [tile,parts] of layer.tiles)
+      if(Math.abs(layer.span*(tile+.5)-local)<18)for(const mesh of parts)paint(mesh)
     for(const [site,mesh] of deadwood)if(Math.abs(site.z-local)<28)paint(mesh)
     for(const [i,o] of flora)if(o.mesh&&Math.abs(FLORA_SPAN*(i+.5)-local)<(lowest?16:24))paint(o.mesh)
     gl.disable(gl.POLYGON_OFFSET_FILL)
@@ -764,6 +842,7 @@ export function createRenderer(canvas) {
   function draw(view,time) {
     const {z,offset,step,yaw,pitch}=view
     if(surfaceDetailNear(z))detailsReady()
+    if(diffuseNear(z))diffuseReady()
     if(mossBakeNear(z))mossReady()
     if(valleyLandNear(z))valleyReady()
     const low=phone||scale<.735
@@ -775,6 +854,8 @@ export function createRenderer(canvas) {
     gl.enable(gl.DEPTH_TEST)
     shadows(z,time)
     frame(width,height)
+    const msaa=beginMS(width,height,low)
+    if(msaa)gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE)
     gl.viewport(0,0,width,height)
     gl.clear(gl.DEPTH_BUFFER_BIT)
     const opened=smooth(534,550,z),moss=band(246,282,365,405,z)
@@ -797,6 +878,10 @@ export function createRenderer(canvas) {
     viewUniforms(terrain)
     gl.uniform3fv(terrain.u.eye,eye)
     gl.uniform1i(terrain.u.valleyLand,10)
+    gl.uniform1i(terrain.u.skyAccess,15)
+    gl.uniform1f(terrain.u.coverageAA,msaa?1:0)
+    gl.uniform1f(terrain.u.diffuseMix,diffuseTexture?smooth(0,780,performance.now()-diffuseAt):0)
+    gl.activeTexture(gl.TEXTURE15);gl.bindTexture(T,diffuseTexture||motion)
     gl.uniform1f(terrain.u.valleyMix,summitIsTerrain&&scanTexture?smooth(0,620,performance.now()-scanAt):0)
     if(scanTexture){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(T,scanTexture)}
     gl.uniform1f(terrain.u.shadowStep,1/edge);gl.uniform1f(terrain.u.garden,moss)
@@ -824,8 +909,8 @@ export function createRenderer(canvas) {
       const near=detail.get(i)
       if(near)paint(near)
     }
-    for(const layer of plantLayers)for(const [tile,mesh] of layer.tiles)
-      if(mesh&&(layer.span*(tile+.5)-z)*ca>-9-Math.abs(sa)*8)paint(mesh)
+    for(const layer of plantLayers)for(const parts of layer.tiles.values())for(const mesh of parts)
+      if(visibleBounds(mesh.bounds,eye,F,R,U,focal*h/w,focal))paint(mesh)
     if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
     for(const [site,mesh] of deadwood)if((site.z-z)*ca>-6-Math.abs(sa)*5)paint(mesh)
     for(const [i,o] of flora)if(o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12)paint(o.mesh)
@@ -842,6 +927,13 @@ export function createRenderer(canvas) {
     gl.uniform1f(sky.u.lowSky,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
     gl.depthMask(true);gl.depthFunc(gl.LESS)
+    if(msaa){
+      gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)
+      if(!resolveMS(width,height)){
+        draw(view,time)
+        return
+      }
+    }
     if(water.length){
       if(captureWater(width,height)){
         gl.activeTexture(gl.TEXTURE10);gl.bindTexture(T,backdrop.depth)
@@ -849,6 +941,7 @@ export function createRenderer(canvas) {
         gl.uniform3fv(optics.u.eye,eye)
         gl.uniform1f(optics.u.reflectionTier,low?0:1)
         gl.uniform1i(optics.u.motionMap,15)
+        gl.activeTexture(gl.TEXTURE15);gl.bindTexture(T,motion)
         gl.uniform1f(optics.u.motionMix,smooth(0,220,clockGL()-riverAt))
         gl.uniform1f(optics.u.probeMix,smooth(0,410,performance.now()-lit))
       }else gl.useProgram(terrain.p)
@@ -885,6 +978,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,detailsReady,mossReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,landmarkTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,landmarkTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
