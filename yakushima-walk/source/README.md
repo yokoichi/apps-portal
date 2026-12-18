@@ -116,6 +116,7 @@ the browser entry and its content-addressed code parts at the app root:
 
 ```sh
 node yakushima-walk/source/build_browser_bundle.mjs /path/to/esbuild
+node yakushima-walk/source/build_browser_bundle.mjs /path/to/esbuild --check
 ```
 
 The build uses esbuild 0.28.2 only during authoring. The public runtime
@@ -124,3 +125,19 @@ still uses standard WebGL2, and makes no new framework requests. Keep
 cannot load the main script. Review the diff to make sure textures,
 workers, and the DEM remain lazy. Assets fetched via `new URL` continue
 to resolve beside the entry (not to a different site or prefix).
+
+
+The entrance cliff is authored separately from the boardwalk and water.
+Shallow rock spalls overlap the exact terrain; low fern clusters only use
+the dry far bank. Verify the opposite bank by turning both ways at the
+entrance, rather than just looking toward the trail. Retain the clear
+separation between the patchy stones on the Kusugawa trail and the
+unpaved upper scramble.
+
+Before publishing, run `node --test tests/yakushima_*.test.mjs` and serve
+the repository root over HTTP. Check normal-speed arrival, the 2× and 4×
+settings, turning, the previously saved volume, the JPEG view at the
+summit, and the static alternative when WebGL is unavailable. Updating
+static stills also requires a version change for the HTML links and the
+runtime slide image. `--check` compares the live entry and all reachable
+generated bundles byte for byte against a fresh pinned build.
