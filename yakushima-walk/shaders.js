@@ -782,6 +782,40 @@ void main(){
     base=mix(vec3(.153,.064,.029),vec3(.613,.393,.170),smoothstep(.24,.72,autumn));
     base=mix(base,vec3(.24,.327,.112),.54*smoothstep(.57,.76,tile.r));
     gloss=.046;
+  } else if(kind==64){
+    // Amber-red cavities and old ruptures where the root arches over
+    // the trail. Unlike the log's cut end, grain runs along the split.
+    float rasp=n(vec2(uv.x*8.3+.077*tile.b,uv.y*1.65));
+    float checks=smoothstep(.34,.72,.44*rasp+.31*fine.r+.25*tile.g);
+    float heart=smoothstep(.30,.79,.68*coarse+.32*fine.b);
+    vec3 cedar=mix(vec3(.124,.055,.039),vec3(.452,.255,.151),checks);
+    base=mix(cedar,vec3(.548,.377,.226),.31*heart);
+    base*=1.-.22*smoothstep(.559,.69,rasp);
+    gloss=.064;wetness=.42;rough=.80;
+  } else if(kind==61){
+    // Flat-moist masonry with wide runs under the roof and fine white
+    // calcium marks, rather than wood grain pasted onto a wall.
+    vec2 at=vec2(p.x*.59+p.z*.44,p.y);
+    float streak=smoothstep(.48,.75,n(at*vec2(3.8,.29)+vec2(.026*fine.g,.15)));
+    float pale=smoothstep(.34,.72,.53*fine.r+.47*tile.g);
+    float damp=(1.-smoothstep(15.91,17.43,p.y))*(.47+.53*streak);
+    base=mix(vec3(.606,.577,.484),vec3(.744,.703,.596),pale);
+    base*=1.-.26*damp-.105*streak;
+    base=mix(base,vec3(.257,.329,.195),smoothstep(.68,.90,tile.r+.16*damp)*.17);
+    wetness=damp*.39;rough=.86;gloss=.037;
+  } else if(kind==62){
+    float facingGlass=abs(dot(dir,N));
+    float patina=smoothstep(.47,.78,.50*tile.r+.31*fine.r+.19*coarse);
+    vec3 capture=probe(reflect(dir,N),3.0+patina*1.9);
+    vec3 reflectedSky=capture/(.80+.64*capture);
+    base=mix(vec3(.035,.049,.044)*(.66+.49*lightness),reflectedSky,
+             (.17+.29*pow(1.-facingGlass,3.7))*probeMix);
+    base+=vec3(.034,.041,.029)*patina;
+    gloss=.464;wetness=.20;rough=.23+.22*patina;
+  } else if(kind==63||kind==65){
+    float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(kind==63?.50:.75)+.25*(1.-uv.y))).a;
+    base=mix(vec3(.177,.135,.096)*(.79+.33*fine.r),vec3(.82,.767,.60),label);
+    rough=.70;gloss=.067;
   } else if(kind==59){
     // Galvanized steel holds a cool broad highlight and restrained zinc
     // mottling, not the same warm wood or near-black handrail material.
@@ -820,7 +854,7 @@ void main(){
     base=mix(vec3(.167,.125,.085),vec3(.604,.514,.394),timber);
     if(kind==12)base=vec3(.678,.643,.53)*(.82+tile.r*.28);
     if(kind==16){
-      float stamp=texture(lettering,vec2(uv.x,uv.y*.5+step(lightness,.7)*.5)).a;
+      float stamp=texture(lettering,vec2(uv.x,uv.y*.25+step(lightness,.7)*.25)).a;
       base=mix(base*.74,vec3(1.28),stamp);
     }
     if(kind==3||kind==29){
@@ -1061,6 +1095,7 @@ void main(){
   float windows=max(exp(-dot(nearWindow,nearWindow)),.76*exp(-dot(farWindow,farWindow)));
   float falling=smoothstep(22.,31.,p.y)*(1.-smoothstep(35.,43.,p.y));
   vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
+  if(kind==61)fill+=vec3(.17,.162,.115)*(.63+.37*top);
   vec3 c=base*base*(fill+direct+reflectedLeaves)*lightness*lightness;
   bool porous=kind==18||kind==28||kind==43||kind==45;
   float coat=wetness*(1.-moss*.89);

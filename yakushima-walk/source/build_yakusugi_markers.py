@@ -1,0 +1,241 @@
+"""Editable interpretive Kugurisugi and Nanahonsugi for the white valley.
+References: Forestry Agency giant-cedar photographs img_32 and img_33.
+All geometry/material controls are original; no source photo pixels.
+"""
+import argparse,math,random,struct,sys,zlib
+from pathlib import Path
+import bpy
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+P=argparse.ArgumentParser();P.add_argument('--out',type=Path,required=True)
+out=P.parse_args(sys.argv[sys.argv.index('--')+1:]).out
+out.mkdir(parents=True,exist_ok=True)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+S=bpy.context.scene
+BARK,MOSS,LEAF,EXPOSED=44,43,54,64
+materials={}
+for k,name,c in [(BARK,'Deep wet cedar bark',(.134,.072,.049)),(MOSS,'Felty damp moss',(.098,.226,.061)),
+                  (LEAF,'Needled broad sprays',(.093,.242,.051)),(EXPOSED,'Dark red cedar scar',(.26,.112,.061))]:
+    m=bpy.data.materials.new(name);m.diffuse_color=(*c,1.);materials[k]=m
+V=lambda x,y,z:Vector((x,z,y)) # author as X / up / route
+Z=Vector((0,0,1))
+def separate(G,name,raw,polys,uv,shade,kind):
+    data=bpy.data.meshes.new(name)
+    data.from_pydata(raw,[],polys);data.update();data.materials.append(materials[kind])
+    lt=data.uv_layers.new(name='Longitudinal cedar grain')
+    for l in data.loops:lt.data[l.index].uv=uv[l.vertex_index]
+    for f in data.polygons:f.use_smooth=True
+    o=bpy.data.objects.new(name,data);G.objects.link(o)
+    o['tone']=shade;o['kind']=kind
+    return o
+def Cat(P,i,t):
+    a,b,c,d=P[max(0,i-1)],P[i],P[i+1],P[min(len(P)-1,i+2)]
+    return .5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)
+
+def tube(G,name,P,R,seed,n=16,blocks=3,oval=1.0,tear=0.0,phase=.41):
+    P=list(map(lambda p:V(*p),P));spine=[];radii=[];run=0.
+    phi=seed*.731
+    for i in range(len(P)-1):
+        for j in range(blocks):
+            t=j/blocks;q=t*t*(3-2*t)
+            spine.append(Cat(P,i,t));radii.append(R[i]*(1-q)+R[i+1]*q)
+    spine.append(P[-1]);radii.append(R[-1])
+    verts=[];faces=[];uv=[];strip=[]
+    A=Vector((1.,0,0))
+    for k,(p,r) in enumerate(zip(spine,radii)):
+        if k:run+=(p-spine[k-1]).length
+        T=(spine[min(k+1,len(spine)-1)]-spine[max(0,k-1)]).normalized()
+        if abs(T.dot(A))>.94:A=Vector((0,1,0))
+        B=T.cross(A).normalized()
+        A=B.cross(T).normalized()
+        for j in range(n+1):
+            theta=j/n*math.tau
+            cos,sin=math.cos(theta),math.sin(theta)
+            rs=(1+.16*math.sin(theta*4+phi+k*.38)+.11*math.cos(theta*7+phi*.48)
+                  +.064*math.cos(15*theta-k*.43))
+            rs*=1+.20*math.exp(-k*.19)*math.sin(theta*3+phase)
+            t=k/(len(spine)-1)
+            broken=tear*math.exp(-((t-.50)*3.8)**2)*(max(0,math.cos(theta-phi-1.31))**5)
+            at=p+(A*cos+B*sin*oval)*r*(rs-broken*.28)
+            verts.append(at);uv.append((j/n,min(.999,run*.047)))
+            if k and j<n:
+                q=k*(n+1)+j
+                f=(q-n-1,q-n,q+1,q)
+                edge=math.cos(theta-phi-1.31+.37*math.sin(t*11.2))
+                if tear>.01 and edge>.73+.16*math.sin(t*14.2) and .16<t<.825:
+                    strip.append(f)
+                else:faces.append(f)
+    mesh=separate(G,name,verts,faces,uv,.90,BARK)
+    if strip:
+        use=sorted({i for f in strip for i in f});ids={a:j for j,a in enumerate(use)}
+        separate(G,name+' / weathered exposed heartwood',[verts[i] for i in use],
+                 [tuple(ids[a] for a in f) for f in strip],[uv[i] for i in use],.90,EXPOSED)
+    return mesh
+
+def foliage(G,knots,seed):
+    rng=random.Random(seed)
+    p=list(map(lambda p:V(*p),knots));v=[];f=[];uv=[];branches=[]
+    for i in range(6):
+        t=(i+.25)/6.;at=p[0].lerp(p[1],t) if i<2 else p[1].lerp(p[2],t)
+        azi=rng.uniform(0,math.tau)
+        D=Vector((math.cos(azi),math.sin(azi),rng.uniform(-.27,.50)))
+        A=Vector((-D.y,D.x,0));B=D.cross(A).normalized()
+        w=rng.uniform(.61,1.50)
+        stem=[at+D*(w*j/3) for j in range(4)]
+        def ext(P):return (P.x,P.z,P.y)
+        branches.append(tube(G,'Thin cedar shoot attached to limb',[ext(p) for p in stem],
+                              [.024,.015,.009,.002],seed+i,5,1))
+        for k in range(8):
+            base=at+D*(w*k/7)
+            h=D*.37+(1 if (k+i)%2 else -1)*A*.49+B*(.11+.16*rng.random())
+            along=h.normalized()*rng.uniform(.15,.48)
+            side=Z.cross(along.normalized())*.15*along.length
+            offset=len(v)
+            for j in range(4):
+                q=j/3
+                y=base+along*q+Z*(along.length*.19*math.sin(math.pi*q))
+                rim=side*max(.009,math.sin(math.pi*q)**.83)
+                v.extend([y-rim,y+rim]);uv.extend([(0,q),(1,q)])
+                if j:
+                    a=offset+j*2
+                    f.append((a-2,a-1,a+1,a))
+    if f:separate(G,'Curved needles at the upturned tips',v,f,uv,.83,LEAF)
+    return branches
+
+def lichen(G,body,seed,cap,front=False):
+    rng=random.Random(seed)
+    vs=[];fs=[];uv=[]
+    graph=bpy.context.evaluated_depsgraph_get()
+    bvs=BVHTree.FromObject(body,graph)
+    picks=[v for v in body.data.vertices if (v.normal.z>.30 or front and v.normal.y<-.38 and v.normal.z>-.49) and .06<v.co.z<cap]
+    if not picks:return
+    rng.shuffle(picks)
+    for v in picks[:52]:
+        p=v.co;N=v.normal.normalized();A=N.cross(Vector((0,1,0))).normalized()
+        B=N.cross(A);r=rng.uniform(.063,.224)
+        first=len(vs)
+        for i in range(3):
+            t=i/2
+            for j in range(7):
+                th=j*math.tau/7
+                off=(A*math.cos(th)+B*math.sin(th))*r*max(.006,math.cos(t*math.pi*.5))
+                start=p+off+N*.16
+                q,n,_,_=bvs.ray_cast(start,-N,.36)
+                if q is None:q=p+off*.33-N*.029
+                vs.append(q+N*(t*r*.31-.018));uv.append((j/7,t))
+                if i:
+                    u=first+i*7+j;b=first+i*7+(j+1)%7
+                    fs.append((u-7,b-7,b,u))
+    if fs:separate(G,'Moss follows the exposed bark skin',vs,fs,uv,.85,MOSS)
+
+def kuguri(G):
+    primary=[]
+    root1=[(-2.43,-.34,-.43),(-1.67,.30,-.25),(-1.31,1.02,-.19),(-1.07,1.98,-.03),(-.67,2.78,.06),(-.17,3.27,.10),(.06,3.69,.35)]
+    root2=[(2.52,-.43,.50),(1.92,.32,.38),(1.28,1.09,.25),(1.12,1.98,.20),(.74,2.72,.17),(.32,3.36,.19),(-.08,3.61,.34)]
+    primary.append(tube(G,'Weather-riven root jamb',root1,[.74,.60,.42,.31,.35,.43,.42],72,24,4,1.21,.67))
+    primary.append(tube(G,'Living root folding over the opening',root2,[.66,.53,.42,.335,.31,.35,.46],14,24,4,1.09,.51))
+    pts=[(-.21,3.35,.25),(-.23,3.93,.47),(-.22,4.72,.73),(-.63,6.07,.63),(-.83,7.81,.81),(-.44,9.4,.61),(-.57,11.50,.83),(-.18,13.1,1.04),(-.49,14.68,1.11)]
+    primary.append(tube(G,'Living cedar above the root chamber',pts,[.63,.61,.52,.47,.38,.30,.23,.136,.025],38,25,4,1.11,.19))
+    # A riven sidewall and a second living root draped over the front
+    # face form the asymmetric, layered entrance of the actual tree.
+    primary.append(tube(G,'Outer root buttress and exposed heartwood',[
+      (-2.05,-.32,-.48),(-2.03,.49,-.56),(-1.83,1.19,-.53),
+      (-1.57,1.91,-.43),(-1.24,2.53,-.38),(-.72,3.18,-.27),(-.31,3.73,.08)
+    ],[.59,.53,.43,.363,.295,.252,.136],146,23,4,1.14,.79))
+    primary.append(tube(G,'Living mossy root looping around the mouth',[
+      (-.86,4.57,.18),(-.42,4.11,-.28),(.29,3.60,-.38),(.86,3.03,-.40),
+      (1.24,2.54,-.42),(1.44,1.79,-.43),(1.47,1.23,-.48),(1.82,.51,-.63),(2.08,-.27,-.73)
+    ],[.11,.146,.165,.163,.146,.141,.167,.196,.037],226,20,4,1.13,.18))
+    for i,knots in enumerate([
+       [(-1.63,.40,-.24),(-1.53,.20,-1.04),(-1.60,.03,-1.57),(-1.03,-.24,-2.24)],
+       [(1.67,.53,.49),(1.90,.24,1.01),(2.34,.083,1.88),(2.17,-.23,2.59)],
+       [(-1.62,.51,-.33),(-2.29,.21,-.79),(-2.98,.13,-1.18),(-3.43,-.30,-1.50)],
+       [(1.55,.78,.35),(1.74,.27,-.52),(1.74,.098,-1.31),(2.16,-.28,-2.21)],
+       [(1.33,1.06,.34),(1.58,.40,.99),(1.65,.11,1.54),(1.39,-.24,2.19)]
+    ]):
+        primary.append(tube(G,'Tapered intertwined surface root',knots,[.31,.173,.083,.016],
+                            310+i*91,13,3,1.13,.17))
+    limbs=[
+      ([pts[2],(-1.78,5.15,1.05),(-3.23,6.21,1.11),(-3.75,7.08,1.64)],[.31,.24,.14,.019]),
+      ([pts[3],(.94,6.55,.79),(1.71,6.35,1.52),(3.42,7.42,2.19)],[.28,.21,.11,.019]),
+      ([pts[5],(-.78,9.95,1.92),(-1.50,10.58,3.19),(-2.52,11.43,4.12)],[.25,.19,.093,.012]),
+      ([pts[6],(.41,11.64,1.51),(1.75,12.21,2.51),(2.42,12.66,2.96)],[.203,.158,.094,.012])
+    ]
+    for i,(p,r) in enumerate(limbs):
+        primary.append(tube(G,'Low bough of the root-arch cedar',p,r,341+i*91,13,3))
+        primary.extend(foliage(G,p[-3:],784+i*29))
+    bpy.context.view_layer.update()
+    for i,p in enumerate(primary[:7]):lichen(G,p,99+i*129,5.5,front=i in [0,1,3,4])
+    return primary
+
+def seven(G):
+    P=[(.05,-.55,.08),(.13,.61,-.09),(-.09,1.85,-.08),(-.27,3.31,.02),
+       (-.11,4.7,.24),(.12,6.45,.46),(.18,7.85,.29),(.52,9.5,.55),
+       (.83,10.74,.37),(.26,12.65,.49),(.68,14.84,.55),(.43,17.92,.86)]
+    thick=[1.57,1.19,1.05,.93,.88,.80,.73,.61,.48,.38,.27,.10]
+    p=[tube(G,'Massive asymmetrical old-growth trunk',P,thick,613,34,4,1.11,.97)]
+    rng=random.Random(331)
+    for j in range(7):
+        a=j*2.399963+rng.uniform(-.20,.20);d=rng.uniform(1.43,2.27)
+        xx=math.cos(a);zz=math.sin(a)
+        roots=[(xx*.38,1.25,zz*.31),(xx*.89,.43,zz*.73),
+               (xx*d*.78,.09,zz*d*.73),(xx*d,-.31,zz*d)]
+        p.append(tube(G,'Flaring roots on the trail shoulder',roots,[.57,.32,.16,.021],278+j,17,3,1.08,.13))
+    for i,(n,a,k,h) in enumerate([(7,.76,2.2,17.2),(7,3.82,1.87,16.34),(8,1.91,2.17,18.16),
+                                 (8,5.44,1.91,14.98),(8,2.92,1.23,16.05),(9,.18,1.96,18.87),(9,4.66,1.08,18.43)]):
+        x,y,z=P[n];xx=math.cos(a);zz=math.sin(a)
+        knobs=[P[n],(x+k*xx*.52,y+.81,z+k*zz*.32),(x+k*xx*.85,y+2.05,z+k*zz*.76),
+               (x+k*xx*1.12,.44*(y+2.)+.56*h,z+k*zz*.91),(x+k*xx*1.56,h,z+k*zz*1.18)]
+        p.append(tube(G,'Forked leader '+str(i+1),knobs,[.49,.38,.30,.191,.031],17+i*119,18,3,1.07,.35))
+        p.extend(foliage(G,knobs[-3:],101+i*223))
+        for j in range(2):
+            rr=knobs[j+2];v=math.cos(a+.98+j)*1.51;u=math.sin(a+.98+j)*1.51
+            sprouts=[rr,(rr[0]+v*.42,rr[1]+.41,rr[2]+u*.51),(rr[0]+v,rr[1]+1.01,rr[2]+u)]
+            p.append(tube(G,'Small fork of leader '+str(i+1),sprouts,[.184,.107,.0093],i*41+j,11,2))
+    bpy.context.view_layer.update()
+    for i,o in enumerate(p[:6]):lichen(G,o,741+i*317,8.5,front=i in [0,3])
+    return p
+
+packs=[]
+for index,(label,build) in enumerate([('Kuguri cedar: roots and riven arch',kuguri),('Nanahon cedar: seven rising leaders',seven)]):
+    G=bpy.data.collections.new(label);S.collection.children.link(G)
+    solids=build(G);pp=[];ff=[]
+    for o in solids:
+        start=len(pp);pp.extend(v.co.copy() for v in o.data.vertices)
+        ff.extend(tuple(i+start for i in f.vertices) for f in o.data.polygons)
+    rootBVH=BVHTree.FromPolygons(pp,ff,all_triangles=False,epsilon=.00012)
+    packed=[];idx=[]
+    for o in G.objects:
+        d=o.data;d.calc_loop_triangles();base=len(packed);kind=int(o['kind'])
+        # Drop unused split vertices (one bark object excludes the carved
+        # strip). Keep normal and UV values from the actual visible face.
+        actual=sorted({a for face in d.loop_triangles for a in face.vertices})
+        remap={a:k for k,a in enumerate(actual)}
+        uvs={}
+        for l in d.loops:uvs.setdefault(l.vertex_index,d.uv_layers.active.data[l.index].uv)
+        for k in actual:
+            v=d.vertices[k];n=v.normal.normalized();p=v.co;u,w=uvs[k]
+            light=float(o['tone'])
+            if kind!=LEAF:
+                A=n.cross(Vector((0,1,0) if abs(n.y)<.95 else (1,0,0))).normalized()
+                B=n.cross(A)
+                total=0.
+                for j in range(9):
+                    mu=math.sqrt((j+.5)/9);q=math.sqrt(1.-mu*mu);a=2.399963*j
+                    d0=n*mu+q*(math.cos(a)*A+math.sin(a)*B)
+                    probe=rootBVH.ray_cast(p+n*.016,d0,1.7)
+                    total+=1. if probe[0] is None else (probe[-1]/1.7)**.64
+                light*=.61+.39*total/9
+            packed.append(struct.pack('<hhhhhhBBHH',*(round(e*1000) for e in (p.x,p.z,p.y)),
+                                     *(round(e*32767) for e in (n.x,n.z,n.y)),kind,
+                                     round(light*255),round(u*65535),round(w*65535)))
+        for f in d.loop_triangles:
+            a,b,c=f.vertices
+            idx.extend((base+remap[a],base+remap[c],base+remap[b]))
+        o.location.x=11.8*index
+    print(label,len(packed),len(idx)//3)
+    assert len(packed)<65535
+    packs.append(struct.pack('<II',len(packed),len(idx))+b''.join(packed)+struct.pack('<'+'H'*len(idx),*idx))
+raw=struct.pack('<4sHH',b'YKS2',len(packs),18)+b''.join(packs)
+(out/'yakusugi-history.ykz').write_bytes(struct.pack('<4sI',b'YKZ2',len(raw))+zlib.compress(raw,9))
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'白谷雲水峡-くぐり杉と七本杉.blend'))

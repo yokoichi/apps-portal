@@ -1,3 +1,4 @@
+import {loadYakusugi,yakusugiNear,yakusugiChunk} from './yakusugi-history.js?v=1'
 import {mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough} from './moss-bough.js?v=1'
 import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './evergreen.js?v=1'
 import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted-rock.js?v=1'
@@ -250,11 +251,14 @@ export function createRenderer(canvas) {
   uploadFoliage(1,plants(),2)
   uploadFoliage(12,crownPattern(),1)
   texture(3)
-  const sign=document.createElement('canvas');sign.width=512;sign.height=256
+  const sign=document.createElement('canvas');sign.width=512;sign.height=512
   const s=sign.getContext('2d')
   s.fillStyle='white';s.textAlign='center';s.textBaseline='middle'
   s.font='600 76px serif'
   s.fillText('太 鼓 岩 →',256,66);s.fillText('← 白谷小屋',256,194)
+  s.font='600 68px serif'
+  s.fillText('白谷小屋',256,322)
+  s.fillText('辻 峠',256,450)
   gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sign)
   gl.generateMipmap(T)
   const shadow=texture(2)
@@ -600,7 +604,25 @@ export function createRenderer(canvas) {
   const evergreen=plantLayer(evergreenSites,evergreenNear,loadEvergreen,placeEvergreen,8)
   const arches=plantLayer(mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough,14)
   const plantLayers=[understory,midstory,living,stone,evergreen,arches]
+  let rootedTrees=null,treeTask=null
+  function landmarkTreesReady(){
+    if(!treeTask)treeTask=loadYakusugi().then(p=>{
+      if(p){
+        rootedTrees=p
+        for(const [i,m] of cache)if(yakusugiChunk(i,SPAN)){
+          dispose(m);cache.delete(i)
+          const tiles=forest.get(i)||[]
+          for(const {mesh,shadow} of tiles){dispose(mesh);if(shadow)dispose(shadow)}
+          forest.delete(i)
+        }
+        anchor=null
+      }
+      return !!p
+    })
+    return treeTask
+  }
   function prepare(z,low){
+    if(yakusugiNear(z))landmarkTreesReady()
     prepareDeadwood(z)
     for(const layer of plantLayers)layer.prepare(z)
     if(heroNear(z))heroReady()
@@ -619,7 +641,7 @@ export function createRenderer(canvas) {
       forest.delete(i)
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)if(!cache.has(i)){
-      const original=chunk(i,floraPack)
+      const original=chunk(i,floraPack,rootedTrees)
       const shapes=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?mergeBanks(original,satsukiBanks(i,SPAN)):original
       cache.set(i,{...upload(shapes),stems:shapes.stems})
     }
@@ -863,6 +885,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,detailsReady,mossReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,detailsReady,mossReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,landmarkTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

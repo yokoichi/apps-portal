@@ -1,3 +1,6 @@
+import {rootedSaddle} from './tsuji-ridge.js?v=1'
+import {placeYakusugi} from './yakusugi-history.js?v=1'
+import {hutGeometry} from './shiratani-hut.js?v=1'
 import {catchment} from './hiryu-ridge.js?v=1'
 // A seeded strip of forest at a time. Each mesh stores P.xyz, N.xyz,
 // material, baked light, u, v; the GPU shades them in a single draw.
@@ -1132,13 +1135,14 @@ function perch(axis,radii,x,side){
   }
   return axis[0]
 }
-function sights(m,base) {
+function sights(m,base,yakusugi) {
   const here=z=>z>=base&&z<base+SPAN
   if(here(8)){
     const z=8,d=3.1
     cedar(m,[path(z)+d,surface(d,z),z],1.17,19,true)
   }
-  if(here(162)){
+  if(here(162)&&yakusugi)m.append(placeYakusugi(yakusugi,0,groundY))
+  else if(here(162)){
     const z=162,p=[path(z),floor(z),z],left=shift(p,-2,0,0),right=shift(p,2.2,0,0)
     cedar(m,onGround(left),1.05,21,true)
     const arch=[onGround(left,-.48),shift(left,.2,2.3,0),shift(p,-.56,3.32,0),
@@ -1150,33 +1154,9 @@ function sights(m,base) {
       fern(m,perch(arch,widths,x,side),.32+m.R()*.43)
     }
   }
-  if(here(222)){
-    const p=[path(224)+5.9,16,224]
-    const b=(dx,dy,dz,w,h,l,mat,f)=>m.box(shift(p,dx,dy,dz),w,h,l,mat,f)
-    b(0,1.25,0,4.8,2.7,5.2,WALL)
-    b(0,.08,0,5.1,.3,5.5,STEP)
-    b(0,.24,-3,2,.25,.8,WOOD)
-    b(0,1.21,-2.64,1.06,2.15,.14,WOOD,.58)
-    b(0,1.57,-2.72,.77,.86,.05,WINDOW)
-    b(.37,1,-2.79,.076,.17,.09,CABLE)
-    b(0,2.36,-2.77,1.36,.096,.41,WOOD)
-    for(const s of [-1,1]){
-      b(s*1.45,1.52,-2.68,1.16,1.12,.06,WINDOW)
-      b(-2.46,1.5,s*1.15,.08,1.03,1.52,WINDOW)
-      for(const k of [-1,0,1]) {
-        b(s*1.45+k*.58,1.52,-2.73,.045,1.22,.06,WOOD)
-        b(-2.52,1.5,s*1.15+k*.75,.04,1.12,.055,WOOD)
-      }
-      b(-2.51,1.52,s*1.15,.04,.04,1.5,WOOD)
-      b(s*1.45,1.51,-2.76,1.33,.067,.05,WOOD)
-      b(s*1.45,.91,-2.76,1.36,.083,.22,WOOD)
-      b(s*2.36,1.36,-2.72,.15,2.8,.16,WOOD)
-      for(let k=0;k<2;k++)m.box(shift(p,s*1.44,s>0?3.54-.16*k:2.46-.16*k,0),2.91,.17,6.32,ROOF,1,-1.07*s)
-    }
-    b(0,2.85,0,3.5,.65,5.15,WALL)
-    b(0,3.28,0,1.45,.55,5.12,WALL)
-  }
-  if(here(243)){
+  if(here(222))hutGeometry(m,{path,floor,groundY})
+  if(here(243)&&yakusugi)m.append(placeYakusugi(yakusugi,1,groundY))
+  else if(here(243)){
     const z=244,d=-2.98,p=[path(z)+d,surface(d,z),z]
     cedar(m,p,1.42,22,true)
     const R=m.R,hub=shift(p,.2,12.4,.4)
@@ -1301,6 +1281,7 @@ function sights(m,base) {
     }
   }
   if(here(414)){
+    rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern})
     for(const s of [-1,1]){
       const p=[path(414)+s*2.6,36,414]
       m.box(shift(p,0,.44,0),.49,.12,2.25,WOOD)
@@ -1365,7 +1346,7 @@ function sights(m,base) {
     }
   }
 }
-export function chunk(i,nativeFlora=null) {
+export function chunk(i,nativeFlora=null,yakusugi=null) {
   const m=new Mesh(121031+i*11593),base=SPAN*i
   m.stems=[]
   const useNative=Array.isArray(nativeFlora)&&(bedding(base+.001)||bedding(base+SPAN-.001)||bedding(base+SPAN*.5))
@@ -1378,7 +1359,7 @@ export function chunk(i,nativeFlora=null) {
     litter(m,base)
     waterways(m,base)
   }
-  sights(m,base)
+  sights(m,base,yakusugi)
   paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern,nativeFlora:useNative})
   return {...m.pack(),stems:m.stems}
 }
