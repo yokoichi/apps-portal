@@ -190,6 +190,7 @@ function showAudio(on){
   audible=on
   audioButton.setAttribute('aria-pressed',String(on))
   audioButton.removeAttribute('aria-busy')
+  audioButton.title='自然音のオン・オフ'
   $('#audio use').setAttribute('href',on?'#ic-volume':'#ic-muted')
 }
 function muteSound(immediately=false){
@@ -207,6 +208,8 @@ audioButton.addEventListener('click',async()=>{
   requested=true
   const attempt=++audioAttempt
   audioButton.setAttribute('aria-busy','true')
+  audioButton.title='自然音を準備中（もう一度押すと中止）'
+  $('#audio use').setAttribute('href','#ic-audio-loading')
   try {
     sound??=soundscape(interrupted,volume)
     await sound.play(view.z,view.yaw,view.offset)

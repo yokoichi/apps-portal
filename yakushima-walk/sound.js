@@ -70,7 +70,7 @@ export function soundscape(onInterrupted,volume=100) {
     return buffer
   }
   function getRiver(){
-    return riverJob??=read('river','','high').then(raw=>riverBuffer=loopBuffer(raw)).catch(e=>{
+    return riverJob??=read('brook-start','1','high').catch(()=>read('river','','high')).then(raw=>riverBuffer=loopBuffer(raw)).catch(e=>{
       riverJob=null
       throw e
     })
