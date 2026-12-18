@@ -2,8 +2,8 @@
 // They do not change the water, rock heights or gameplay collision.
 import {random} from './world.js?v=20'
 export const SOURCES=Object.freeze([
-  [-2.56,1.09,37.18],[-4.94,2.31,40.0],[-7.03,2.77,40.89],
-  [-6.68,3.69,43.81],[-8.58,3.68,42.08]
+  [-3.186,1.101,38.418],[-3.742,1.640,39.114],[-4.756,2.574,39.787],
+  [-7.242,5.121,42.370],[-8.601,6.444,43.950]
 ].map(Object.freeze))
 export const nearCascadeSpray=z=>z>20&&z<69
 export function cascadeSpray(high){
@@ -11,9 +11,9 @@ export function cascadeSpray(high){
   for(let k=0;k<SOURCES.length;k++){
     const [x,y,z]=SOURCES[k]
     for(let i=0;i<count;i++){
-      const dir=(rng()-.5)*.68,along=.25+.43*rng()
-      const p=[x+(rng()-.5)*.38,y+.024+rng()*.065,z+(rng()-.5)*.29]
-      const velocity=[.74*along+dir,.65+rng()*.86,-.67*along+dir*.64]
+      const dir=(rng()-.5)*.61,along=.24+.50*rng()
+      const p=[x+(rng()-.5)*.38,y+.023+rng()*.058,z+(rng()-.5)*.29]
+      const velocity=[.74*along+dir,.61+rng()*(k<3?1.01:.71),-.67*along+dir*.64]
       const size=.0087+rng()**1.8*.0183,phase=rng(),base=vertices.length/10
       for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]])
         vertices.push(...p,...velocity,size,phase,u,v)

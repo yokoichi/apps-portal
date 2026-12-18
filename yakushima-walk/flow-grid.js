@@ -43,7 +43,7 @@ export async function decodeCurrent(input){
 export async function loadCurrent(){
   if(typeof DecompressionStream!=='function')return null
   try{
-    const response=await fetch(new URL('./materials/river-current.ywf?v=1',import.meta.url))
+    const response=await fetch(new URL('./materials/river-current.ywf?v=2',import.meta.url))
     if(response.ok)return await decodeCurrent(await response.arrayBuffer())
   }catch{/* The original procedural water remains playable offline. */}
   return null

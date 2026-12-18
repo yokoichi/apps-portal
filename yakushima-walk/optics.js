@@ -232,6 +232,19 @@ void main(){
   float flecks=seam*smoothstep(.50,.71,surge)*.44+shortFoam*(cascade?.065:.026);
   float inherit=cascade?.33*drop:0.;
   float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
+  if(cascade){
+    // Aeration begins where the sheet accelerates in the granite slot.
+    // Fine streaks move lengthwise inside a continuous clear/white film;
+    // don't make a second velocity model or an opaque white rectangle.
+    float axis=.737*(world.x+1.52)+.675*(world.z-36.12);
+    float channelT=(-9.32*(world.x+1.52)+10.30*(world.z-36.12))/192.9524;
+    float cut=smoothstep(.115,.315,channelT)*(1.-smoothstep(.755,.917,channelT));
+    float belly=1.-smoothstep(.38,1.07,abs(uv.x));
+    float slit=1.-smoothstep(.43,1.18,abs(axis));
+    float lace=n(vec2(uv.x*1.47+sin(uv.y*.77)*.09,uv.y*.41+time*.72));
+    float body=belly*cut*slit*smoothstep(.069,.33,1.-normal0.y);
+    foam=max(foam,.81*body*(.57+.43*smoothstep(.27,.74,lace)));
+  }
   float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.);
   c+=solar*vec3(.79,.68,.54)*shadeValue*(.22+.88*mix(n(crossflow),surge,solved*.76));
   c+=vec3(.13,.19,.24)*smoothstep(.615,.78,mix(sweep,surge,solved*.74))*fresnel*(.38+.62*shadeValue);

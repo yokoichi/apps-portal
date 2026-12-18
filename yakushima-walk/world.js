@@ -1,3 +1,4 @@
+import {catchment} from './hiryu-ridge.js?v=1'
 // A seeded strip of forest at a time. Each mesh stores P.xyz, N.xyz,
 // material, baked light, u, v; the GPU shades them in a single draw.
 import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, mix, band, smooth} from './trail.js?v=7'
@@ -5,7 +6,7 @@ import {paintAncientGrove} from './ancient-grove.js?v=2'
 import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
 import {buildHiryu} from './cascade-sculpt.js?v=2'
 import {plank,approachZ} from './board-grain.js?v=1'
-import {bridgeStation} from './bridge-rig.js?v=1'
+import {bridgeStation,approachRail} from './bridge-rig.js?v=1'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27
 // Submission order matters only for the partially transparent water layer.
@@ -318,6 +319,7 @@ function surface(d,z) {
     y=mix(y,r.h-.65+hill*.48,r.extent*chasm)
     y-=.43*band(-8,-5,15,18,z)*(1-smooth(1,1.8,D))
   }
+  if(z>36.4&&z<69.6) y=catchment(path(z)+d,d,z,y,stream(36.12).h-.36)
   if(z>117&&z<151){
     const cut=ford(d)
     const distance=abs(z-cut.z)
@@ -884,6 +886,8 @@ function footway(m,base) {
   const R=m.R
   for(let s=0;s<SPAN*4;s++){
     const z=base+s*.25,centre=path(z),height=floor(z)
+    if(s%4===0&&((z>=51&&z<55)||(z>=89&&z<93)))
+      approachRail(m,z,{path,floor,groundY})
     if(z>=-5&&z<17||z>=55&&z<=89){
       const suspension=z>=55
       const width=suspension?1.46:1.83

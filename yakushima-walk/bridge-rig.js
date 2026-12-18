@@ -1,6 +1,6 @@
 // The visible structural fittings of Satsuki Bridge. The planks, deck
 // profile, navigable strip and riverbed are generated independently.
-const WOOD=3,CABLE=7,FIXING=22,STONE=26
+const WOOD=3,CABLE=7,FIXING=22,ZINC=59,CONCRETE=60
 const xRail=.675,railEnd=89
 const rise=z=>1.24+2.4*((z-72)/15)**2
 const up=([x,y,z],by)=>[x,y+by,z]
@@ -11,28 +11,45 @@ function footing(m,x,z,width,depth,top,groundY,light){
   let bottom=top-.21
   for(const u of [-.5,0,.5])for(const v of [-.5,0,.5])
     bottom=Math.min(bottom,groundY(x+u*width,z+v*depth)-.21)
-  m.box([x,(top+bottom)*.5,z],width,top-bottom,depth,STONE,light)
+  m.box([x,(top+bottom)*.5,z],width,top-bottom,depth,CONCRETE,light)
 }
 
 function tower(m,p,side,{path,groundY},phase){
   const [x,y,z]=p,a=x+side*.17
-  const cap=y+3.85,base=y-1.24
-  footing(m,a,z,.455,.52,base+.15,groundY,.78)
-  m.box([a,(cap+base)*.5,z],.31,cap-base,.33,FIXING,.79)
-  // A single cross member joins the two posts; the cast saddles on it
-  // contain both the span cable and the backstay's first ring.
-  if(side<0)m.box([path(z),y+3.55,z],1.82,.25,.33,FIXING,.82)
+  const cap=y+3.85,base=y-1.24,rot=(z*.239+side*.38)
+  footing(m,a,z,.502,.60,base+.15,groundY,.80)
+  // The reference bridge uses round galvanized posts, a narrow cross
+  // beam and flange-mounted feet, not broad dark timber-looking blocks.
+  m.tube([base+.106,base+.177,base+.26,y+.25,y+2.54,y+3.72,cap,cap+.018].map(h=>[a,h,z]),
+    [.245,.236,.157,.143,.139,.128,.123,.026],ZINC,18,.95,0,rot)
+  for(const dx of [-.175,.175])for(const dz of [-.156,.156]){
+    const q=[a+dx,base+.194,z+dz]
+    m.box(q,.040,.038,.047,FIXING,.93)
+    m.tube([up(q,-.066),up(q,.031)],[.013,.012],ZINC,6,.91,0,rot)
+  }
+  if(side<0){
+    // I-section visible from the walkway; both flanges and end plates
+    // are separate surfaces which close around the welded supports.
+    m.box([path(z),y+3.55,z],1.77,.187,.105,ZINC,.81)
+    for(const h of [3.437,3.661])m.box([path(z),y+h,z],1.83,.045,.261,ZINC,.95)
+    for(const s of [-1,1]){
+      m.box([path(z)+s*.827,y+3.55,z],.057,.258,.267,ZINC,.91)
+      for(const h of [3.469,3.625])m.box([path(z)+s*.802,y+h,z-.099],.043,.063,.065,FIXING,.87)
+    }
+  }
   const saddle=up(p,rise(z))
-  m.box(saddle,.205,.173,.35,FIXING,.93)
-  m.box(up(saddle,.088),.176,.046,.33,FIXING,.79)
+  m.box(saddle,.213,.175,.35,ZINC,.95)
+  m.box(up(saddle,.089),.185,.050,.329,ZINC,1.01)
+  // A steel web physically joins the cable saddle to its round post.
+  m.box([a-side*.062,saddle[1]-.051,z],.242,.14,.188,ZINC,.88)
   const close=z===57
   const bank=close?(side<0?51.63:51.77):(side<0?92.14:92.19)
   const d=close?(side<0?-1.212:1.67):(side<0?-1.58:1.19)
   const xx=path(bank)+d,top=groundY(xx,bank)+.14
   footing(m,xx,bank,.49,.65,top,groundY,.82)
   const socket=[xx,top+.074,bank]
-  m.box([xx,top+.012,bank],.307,.055,.36,FIXING,.91)
-  m.box(socket,.202,.174,.266,FIXING,.89)
+  m.box([xx,top+.012,bank],.307,.055,.36,ZINC,.91)
+  m.box(socket,.202,.174,.266,ZINC,.89)
   // A taut stay is not a perfectly straight pole. Its socket and cable
   // are coaxial; the terminal ring sits entirely inside the fixing.
   const stay=t=>up(line(saddle,socket,t),-.12*t*(1-t))
@@ -44,6 +61,8 @@ function tower(m,p,side,{path,groundY},phase){
 
 export function bridgeStation(m,z,env){
   const {path,floor}=env
+  // Keep original chunk RNG sequence for the bank's trees: extra metal
+  // hardware uses a station-local phase, not incidental foliage seeds.
   const phase=()=>m.R()*11
   for(const side of [-1,1]){
     const rail=at=>[path(at)+side*xRail,floor(at),at],p=rail(z)
@@ -76,5 +95,22 @@ export function bridgeStation(m,z,env){
       }
     }
     if(z===57||z===87)tower(m,p,side,env,phase())
+  }
+}
+
+
+export function approachRail(m,z,env){
+  const {path,floor,groundY}=env,near=z<57
+  const edge=q=>near?xRail+.33*(55-q)/4:xRail+.20*(q-89)/4
+  for(const s of [-1,1]){
+    const at=q=>[path(q)+s*edge(q),floor(q),q]
+    const p=at(z),end=at(z+1),seed=z*.773+s*.29
+    if(z!==89){
+      const anchor=[p[0],Math.min(p[1]-.21,groundY(p[0],p[2])-.179),p[2]]
+      m.tube([anchor,up(p,-.08),up(p,1.07),up(p,1.092)],[.083,.073,.070,.045],
+        WOOD,10,.81,0,seed)
+    }
+    for(const h of [.49,1.])m.tube([up(p,h),up(line(p,end,.51),h-.017),up(end,h)],
+      [.049,.048,.046],WOOD,8,.88,0,seed)
   }
 }

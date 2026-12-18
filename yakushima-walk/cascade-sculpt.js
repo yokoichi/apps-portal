@@ -59,60 +59,71 @@ function surfaceOf(m,start,end,kind){
   }
 }
 
+// The public Forestry Agency photograph shows one long slanted chute
+// pinched between granite sides. Model the continuous main run, with
+// short side chutes only near the entrance and the foot of the crevice.
+const flatJoin=(a,b,t)=>{
+  const u=min(1,max(0,(t-a)/(b-a)))
+  return (b-a)*(u*u*u*(1.-.5*u))+max(0,t-b)
+}
+const ramp=t=>10.08*(flatJoin(.119,.248,t)-flatJoin(.632,.836,t))
+export const hiryuBend=t=>.25*sin(8.7*t)-.18*sin(17.2*t)+.29*smooth(.73,1,t)
+export const hiryuWidth=t=>.76+.54*(1-smooth(.09,.28,t))+.478*smooth(.64,.83,t)-.63*smooth(.89,1,t)
+export const hiryuLevel=(t,u)=>{
+  const a=t+.017*sin(u*2.5+t*8)+.017*u*cos(t*13),c=hiryuBend(t),s=u-c
+  const walls=smooth(.40,.95,abs(s))*smooth(.11,.42,t)*(1.-smooth(.80,.98,t))
+    *(s<0?.80+.37*sin(t*12+.5):.66+.34*cos(t*11+.58))
+  return .36*t+ramp(a)+.24*smooth(.777,.901,a)+walls
+    +.019*sin(t*62+u*6.4)+.022*cos(t*49-u*9.4)
+}
+
 export function buildHiryu(m,{path,stream,groundY,random}){
   const riffle=random(430126)
-  // t increases upstream, u runs across the fan towards the trail. The
-  // upstream end disappears into earth; the foot joins the original pool.
-  const toe=stream(36.12).h-.35
-  const level=(t,u)=>{
-    const a=t+.018*sin(u*2.3+t*10)+.022*u*cos(t*15)
-    return toe+.56*t+.47*smooth(.076,.164,a)+.91*smooth(.244,.327,a+.037*u)
-      +.38*smooth(.418,.488,a)+.82*smooth(.553,.604,a)
-      +.78*smooth(.699,.756,a)+.29*smooth(.819,.905,a)
-      +.012*sin(t*79+u*6.4)+.013*cos(t*57-u*9.4)
-  }
+  // The toe joins the existing pool without changing the route profile.
+  const toe=stream(36.12).h-.36
+  const level=(t,u)=>toe+hiryuLevel(t,u)
   const position=(t,u,y)=>[-1.52-9.32*t+.737*u,y,36.12+10.30*t+.675*u]
-  const bend=t=>.27*sin(10*t)+.15*cos(18*t)+.80*smooth(.76,1,t)
-  const breadth=t=>1.70+.23*cos(13*t)-1.53*smooth(.76,1,t)
-  // Offset reefs split the current in different places on consecutive
-  // steps. The gutters reunite over the lower shelves and in the pool.
+  const bend=hiryuBend,breadth=hiryuWidth
   function lane(t,i,s){
     const w=breadth(t),c=bend(t)
-    const left=c-w*(.33+.17*sin(14*t)),right=c+w*(.33+.14*cos(21*t))
-    const l=min(.028+.24*(.5+.5*cos(32*t))**2,(right-left)*.28)
-    const r=min(.027+.23*(.5+.5*sin(24*t))**2,(right-left)*.28)
-    const a=i===0?c-w:i===1?left+l:right+r
-    const b=i===0?left-l:i===1?right-r:c+w
-    return a+(b-a)*(.5+.5*s)
+    const split=1.-smooth(.17,.30,t)+.70*smooth(.67,.82,t)
+    const middle=w*(.83-.50*min(1,split))
+    const small=.045+.115*split
+    const bounds=i===0?[-w,-middle-small]:i===1?[-middle,middle]:[middle+small,w]
+    return c+bounds[0]+(bounds[1]-bounds[0])*(.5+.5*s)
   }
   // Each side broadens down the bank as it loses height. Bury the
   // actual perimeter in the drawn terrain, not in the stream surface.
   function apron(t,s){
-    const bank=s>0?3.36+2.05*t:4.11
+    const bank=s>0?3.36+2.05*t:4.11+1.76*smooth(.34,.83,t)
     const u=s*(bank+.27*sin(17*t+s*2)+.19*cos(29*t-s))
     const p=position(t,u,0),z=p[2]
     p[0]=min(p[0],path(z)-1.48)
     const ground=groundY(p[0],z)-.28
-    const dry=smooth(-.14,.30,abs(u-bend(t))-breadth(t))
+    const dry=smooth(-.14,.32,abs(u-bend(t))-breadth(t))
     const grain=.18*sin(4*u+t*16)+.12*cos(7*u-t*31)+.09*sin(13*u+t*27)
-    const top=level(t,u)-.092+grain*.077+dry*(.106+grain*.55)
+    const plunge=smooth(.11,.24,t)*(1.-smooth(.76,.92,t))
+    const shoulder=smooth(.32,1.24,abs(u-bend(t)))*(1.-smooth(2.8,4.3,abs(u)))
+    const top=level(t,u)-.117+grain*.064+dry*(.092+grain*.46)
+      +shoulder*plunge*(1.13+.37*sin(t*17+s)+.20*cos(t*43+2*s))
+      +(s<0?.81:.28)*smooth(.35,.81,t)*(1.-smooth(.82,1.,t))*dry
     const a=s+.038*cos(23*t)+.021*sin(40*t+3*s)
-    const rim=s<0?.67*smooth(.47,.993,abs(s)):.42*smooth(.41,.598,a)
+    const rim=s<0?.60*smooth(.65,.993,abs(s)):.42*smooth(.41,.598,a)
       +.38*smooth(.683,.788,a)+.13*smooth(.83,.963,a)
-    const edge=smooth(0,.065,t)*(1-smooth(.962,1,t))*(abs(s)<1?1-rim*dry:0)
+    const edge=smooth(0,.062,t)*(1-smooth(.917,1,t))*(abs(s)<1?1-rim*dry:0)
     p[1]=top-(1-edge)*max(0,top-ground)
     return [...p,.78-dry*.33+grain*.24,u,t*12]
   }
   const apronStart=m.m
-  sheet(m,72,36,WET_STONE,apron)
+  sheet(m,88,52,WET_STONE,apron)
   const apronEnd=m.m,rock=surfaceOf(m,apronStart,apronEnd)
   // Cover the ridge line and split the flow with partially buried masses.
   // Use the same number of chunk RNG draws as the original nine boulders:
   // this change can't reshuffle the trees, pebbles or ferns downstream.
   const R=m.R
-  for(const [k,d,r] of [[.17,-1.68,.88],[.23,1.77,.63],[.35,-.61,.51],
-    [.44,1.95,.66],[.51,-2.13,1.14],[.54,.42,.47],[.71,1.85,1.07],
-    [.76,-1.22,.82],[.86,1.46,1.30]]){
+  for(const [k,d,r] of [[.17,-1.68,.88],[.23,1.77,.63],[.35,-1.98,.51],
+    [.44,1.95,.66],[.51,-2.13,1.14],[.54,2.12,.47],[.71,1.85,1.07],
+    [.76,-1.48,.82],[.86,1.66,1.30]]){
     const t=k+(R()-.5)*.035,u=d+.15*(R()-.5),size=r*(.93+.15*R())
     const shoulder=abs(d)>1
     const y=level(t,u)-size*(.33+R()*.18)
@@ -124,7 +135,7 @@ export function buildHiryu(m,{path,stream,groundY,random}){
   for(const [k,u,a,b,h] of [[.307,2.39,.92,.63,1.69],[.20,2.21,.60,.82,1.64],
     [.375,3.74,.66,.68,1.33],[.465,2.98,.72,.66,1.58],[.575,2.69,.59,.77,1.78],
     [.641,3.61,1.29,.91,1.71],[.80,2.8,1.33,1.14,3.06],[.91,2.13,1.41,1.15,3.72],
-    [.269,.43,.46,.34,1.89],[.195,-.78,.72,.46,1.42],[.302,1.47,.64,.45,1.74],
+    [.269,-1.615,.46,.34,1.89],[.195,-.78,.72,.46,1.42],[.302,1.47,.64,.45,1.74],
     [.318,-1.65,.78,.63,2.36],[.36,3.04,.61,.32,1.42],[.739,3.40,.93,.95,2.39]]){
     const [x,,z]=position(k,u,0),phase=riffle()*6.28
     const wet=u>2.5||abs(u)<.6
@@ -144,22 +155,29 @@ export function buildHiryu(m,{path,stream,groundY,random}){
   const slope=(t,u)=>(level(min(1,t+.009),u)-level(max(0,t-.009),u))/.018
   function current(i,t,s){
     const a=lane(t,i,-1),b=lane(t,i,1),mid=(a+b)*.5
-    const velocity=smooth(2.6,18.3,slope(t,mid))
+    const velocity=smooth(2.6,12.8,slope(t,mid))
     const relief=.5-.5*cos(35*t+i*1.7)
-    const spread=.56+.062*(i===1)-.17*velocity+.19*relief+.085*sin(21*t+2*i)**2
-    const lean=.16*sin(15*t+i)+.09*sin(40*t-i*3)
+    const main=i===1?1.:0.
+    const cohesion=smooth(.16,.27,t)*(1.-smooth(.66,.77,t))
+    const spread=.55+.18*main+.14*cohesion*main-.079*velocity
+      +.12*relief+.072*sin(21*t+2*i)**2
+    const lean=(.17-.11*cohesion)*sin(15*t+i)+(.091-.056*cohesion)*sin(40*t-i*3)
     const u=mid+curved(lean+s*spread)*(b-a)*.5
     const p=position(t,u,0),h=rock(p[0],p[2])
     // Shallow at the wetted margins; a few cm thicker at the centre of
     // the fast fall. Beneath a boulder the opaque boulder hides the flow.
     const wet=1-abs(s)**1.8
-    p[1]=(Number.isFinite(h)?h:level(t,u)-.095)+.016
-      +wet*(.027+velocity*.055)+wet*.007*sin(t*119+i*6+s*5)
+    p[1]=(Number.isFinite(h)?h:level(t,u)-.114)+.013
+      +wet*(.021+velocity*(.040+.023*main))+wet*.004*sin(t*119+i*6+s*5)
     return p
   }
   // UV.x is bank-to-bank; UV.y increases uphill for both kinds of fall.
-  for(let i=0;i<3;i++){
-    sheet(m,94,7,FALL,(t,s)=>[...current(i,t,s),1,s,t*9.2+i*1.34])
+  sheet(m,122,10,FALL,(t,s)=>[...current(1,t,s),1,s,t*9.9+1.34])
+  for(const i of [0,2]){
+    for(const [a,b] of [[0,.220],[.728,.977]])sheet(m,42,6,FALL,(t,s)=>{
+      const f=a+(b-a)*t,d=sin(Math.PI*t)
+      return [...current(i,f,s*(.22+.78*d)),.45+.45*d,s,f*9.9+i*1.34]
+    })
   }
   // Two narrow cross-cut gullies turn toward the landing pool. Warp
   // their cross section in longitudinal rock coordinates to follow the
@@ -244,7 +262,7 @@ export function buildHiryu(m,{path,stream,groundY,random}){
   // Broad shallow ledges catch the short rock falls. Start at the
   // downhill lip where the slope becomes steep, then thin and trail
   // out along each channel. Foam UV.y increases downstream.
-  for(const toe of [.076,.244,.418,.553,.699,.819])for(let i=0;i<3;i++){
+  for(const [toe,i] of [[.113,1],[.20,1],[.232,1],[.362,1],[.58,1],[.759,0],[.79,1],[.88,2]]){
     const u=lane(toe,i,0)
     let at=toe
     for(let q=0;q<13;q++){

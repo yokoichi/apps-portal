@@ -1,9 +1,10 @@
+import {mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough} from './moss-bough.js?v=1'
 import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './evergreen.js?v=1'
 import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted-rock.js?v=1'
 import {alphaMipmaps} from './leaf-alpha.js?v=1'
 import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=1'
 import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=2'
-import {hiryuBanks,mergeBanks} from './hiryu-banks.js?v=2'
+import {hiryuBanks,satsukiBanks,mergeBanks} from './hiryu-banks.js?v=2'
 import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=1'
 import {addDuff} from './forest-duff.js?v=2'
 import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=3'
@@ -597,7 +598,8 @@ export function createRenderer(canvas) {
   const living=plantLayer(livingSites,livingNear,loadLivingWood,placeLivingWood,12)
   const stone=plantLayer(rockSites,rockNear,loadSculptedRocks,placeSculptedRock,9)
   const evergreen=plantLayer(evergreenSites,evergreenNear,loadEvergreen,placeEvergreen,8)
-  const plantLayers=[understory,midstory,living,stone,evergreen]
+  const arches=plantLayer(mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough,14)
+  const plantLayers=[understory,midstory,living,stone,evergreen,arches]
   function prepare(z,low){
     prepareDeadwood(z)
     for(const layer of plantLayers)layer.prepare(z)
@@ -618,7 +620,7 @@ export function createRenderer(canvas) {
     }
     for(let i=center-2;i<=Math.min(23,center+2);i++)if(!cache.has(i)){
       const original=chunk(i,floraPack)
-      const shapes=i===1?mergeBanks(original,hiryuBanks()):original
+      const shapes=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?mergeBanks(original,satsukiBanks(i,SPAN)):original
       cache.set(i,{...upload(shapes),stems:shapes.stems})
     }
     // Build the supplemental strips only once per stop/section, not on a
@@ -861,6 +863,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,detailsReady,mossReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,detailsReady,mossReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

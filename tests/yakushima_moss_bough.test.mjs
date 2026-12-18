@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {mossBoughSites,mossBoughNear,unpackMossBoughs,placeMossBough} from '../yakushima-walk/moss-bough.js'
+import {groundY,STRIDE,wetBank} from '../yakushima-walk/world.js'
+import {floor,limit,path} from '../yakushima-walk/trail.js'
+const b=fs.readFileSync(new URL('../yakushima-walk/flora/moss-boughs.ykz',import.meta.url))
+const buf=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)
+test('Blender cedar silhouettes have trunk roots, occlusion and individually curved foliage',async()=>{
+ const mesh=await unpackMossBoughs(buf)
+ assert.equal(mesh.length,2)
+ assert.ok(b.length<790000)
+ for(const parcel of mesh){
+  let leaf=0,trunk=0,moss=0,dark=0
+  for(let i=0;i<parcel.vertices.length;i+=STRIDE){
+   const kind=parcel.vertices[i+6],lux=parcel.vertices[i+7]
+   if(kind===54)leaf++
+   if(kind===44){trunk++;if(lux<.69)dark++}
+   if(kind===43)moss++
+  }
+  assert.ok(leaf>8800&&trunk>1550&&moss>760&&dark>35,{leaf,trunk,moss,dark})
+ }
+ assert.equal(mossBoughNear(0),false)
+ assert.equal(mossBoughNear(552),false)
+ const malformed=new Uint8Array(buf.slice(0))
+ malformed[7]=254
+ await assert.rejects(()=>unpackMossBoughs(malformed.buffer),/header/)
+})
+test('the eye can walk under the spanning boughs and the roots are buried',async()=>{
+ const mesh=await unpackMossBoughs(buf)
+ for(const site of mossBoughSites){
+  assert.ok(!wetBank(site.d,site.z,.28))
+  const {vertices:v}=placeMossBough(mesh,site,groundY)
+  let roots=0,span=0,min=Infinity
+  for(let i=0;i<v.length;i+=STRIDE){
+    const [x,y,z]=v.subarray(i,i+3),h=y-floor(z),d=Math.abs(x-path(z))
+    if(h>0&&d<limit(z)+.25){min=Math.min(min,h);span++}
+    if(v[i+6]===44&&y<groundY(x,z)-.14)roots++
+  }
+  assert.ok(roots>65&&span>187&&min>2.49,{site,roots,span,min})
+ }
+})

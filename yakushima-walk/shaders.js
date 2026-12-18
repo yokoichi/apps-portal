@@ -782,6 +782,23 @@ void main(){
     base=mix(vec3(.153,.064,.029),vec3(.613,.393,.170),smoothstep(.24,.72,autumn));
     base=mix(base,vec3(.24,.327,.112),.54*smoothstep(.57,.76,tile.r));
     gloss=.046;
+  } else if(kind==59){
+    // Galvanized steel holds a cool broad highlight and restrained zinc
+    // mottling, not the same warm wood or near-black handrail material.
+    vec2 at=vec2(p.x*.54+p.z*.71,p.y*.48);
+    float patina=smoothstep(.27,.77,.55*n(at*.48)+.32*fine.r+.13*coarse);
+    float waterTrack=n(vec2(at.x*2.87,at.y*.36)+vec2(.17*coarse,.26));
+    float oxide=smoothstep(.67,.88,waterTrack)*smoothstep(.48,.72,coarse);
+    base=mix(vec3(.218,.265,.253),vec3(.54,.579,.544),patina);
+    base=mix(base,vec3(.228,.218,.157),oxide*.51);
+    rough=.385+.24*patina;wetness=.21+.19*waterTrack;gloss=.43;
+  } else if(kind==60){
+    float sand=smoothstep(.32,.66,.56*fine.r+.44*tile.g);
+    float pores=smoothstep(.56,.75,n(p.xz*3.18+p.y*.87));
+    base=mix(vec3(.206,.218,.194),vec3(.53,.522,.454),sand);
+    base*=1.-.27*pores;
+    base=mix(base,vec3(.132,.214,.100),.53*smoothstep(.56,.82,coarse+.11*fine.r));
+    rough=.90;wetness=.36*pores;gloss=.045;
   } else if(kind==22){
     base=mix(vec3(.14,.151,.155),vec3(.355,.271,.179),smoothstep(.34,.74,tile.r));
     gloss=.34;
@@ -1055,6 +1072,7 @@ void main(){
   if(mature)r=max(r,.77-.22*barkWet);
   if(porous)r=.82+.13*fine.r;
   vec3 f0=mix(vec3(.033,.036,.032),vec3(.022,.025,.025),coat);
+  if(kind==59)f0=mix(vec3(.17,.21,.19),vec3(.41,.45,.42),smoothstep(.27,.73,.52*tile.r+.48*fine.r));
   if(leaf)f0=kind==50?vec3(.024,.028,.022)+vec3(.007)*bladeWet:vec3(.025,.031,.018);
   float facingView=clamp(dot(N,-dir),0.,1.);
   vec3 reflected=reflect(dir,N);
