@@ -32,3 +32,9 @@ https://creativecommons.org/publicdomain/zero/1.0/
   https://freesound.org/people/conleec/sounds/149245/
 
 素材が読み込めないときは、合成した短い足音で代替します。
+
+• 林の風: Borgory, “Soft Wind in the Trees - Leaves rustle”
+  https://freesound.org/people/Borgory/sounds/751473/
+• 山の風: Partiels, “Partiels_Wind_Mountain_Drome.wav”
+  https://freesound.org/people/Partiels/sounds/688899/
+  いずれもCC0。風の録音は白谷雲水峡の現地収録ではなく、素材が届かないときは弱い合成音で代替します。

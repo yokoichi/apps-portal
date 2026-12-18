@@ -1,6 +1,6 @@
 // User-triggered field recording mix. No audio payloads at launch.
 import {smooth} from './trail.js?v=7'
-import {soundField,stitchLoop,footSurface,boundStep,WATER_SECTIONS,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
+import {soundField,stitchLoop,footSurface,boundStep,WATER_SECTIONS,WIND_SECTIONS,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
 import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
 // Unbroken phrases from the two credited CC0 recordings. Never repitched
@@ -47,7 +47,7 @@ export function soundscape(onInterrupted,volume=100) {
   birdTone.type='highshelf';birdTone.frequency.value=3290;birdTone.gain.value=-2.4
   birdsGain.gain.value=.93;birdsGain.connect(birdTone);birdTone.connect(limiter)
   let nextBird=Infinity,nextLayer=0,foot=0,birdCountry=false,lastPhrase=-1
-  let threshold=.82,riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps
+  let threshold=.82,riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
   let intent=0,started=false,fade,releaseRoute,activeTime=0
   const stepBanks=new Map(),recentSteps=new Set()
   async function read(name,revision=''){
@@ -84,6 +84,13 @@ export function soundscape(onInterrupted,volume=100) {
     }).catch(()=>{creekJob=null;return false})
     return creekJob
   }
+  function prepareWind(){
+    if(!windJob)windJob=read('forest-wind','1').then(raw=>{
+      const next=new Map()
+      for(const [kind,range] of Object.entries(WIND_SECTIONS))next.set(kind,loopBuffer(raw,range))
+      windBuffers=next;windArrived=ctx.currentTime
+    }).catch(()=>false)
+  }
   function prepareSteps(){
     if(!stepJob)stepJob=read('steps-field','1').then(raw=>{
       const spans=recordedStepSpans(raw.sampleRate,raw.length)
@@ -107,7 +114,7 @@ export function soundscape(onInterrupted,volume=100) {
       birdBank=buffer
     }).catch(()=>{birdJob=null})
   }
-  function waterLayer(name){
+  function fieldLayer(resolve){
     const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
     filter.type='lowpass';filter.Q.value=.54
     filter.frequency.value=1950;gain.gain.value=0;filter.connect(gain)
@@ -135,7 +142,7 @@ export function soundscape(onInterrupted,volume=100) {
         quiet=t
         // Use the original recording as a soft provisional layer on a
         // slow connection, then blend without a hole or a hard swap.
-        const buffer=closeBuffers?.get(name)||riverBuffer
+        const buffer=resolve()
         if(buffer&&active?.buffer!==buffer)open(buffer,t)
       }else if(active&&t-quiet>3.45){retire(active,t);active=null}
       drive(filter.frequency,mix.hz,t,.37,26)
@@ -144,14 +151,15 @@ export function soundscape(onInterrupted,volume=100) {
       drive(gain.gain,floor,t,.49)
     }
   }
-  const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,waterLayer(k)]))
+  const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,fieldLayer(()=>closeBuffers?.get(k)||riverBuffer)]))
+  const breeze=Object.fromEntries(['canopy','ridge'].map(k=>[k,fieldLayer(()=>windBuffers?.get(k))]))
   function birdCall(at,yaw,forest,z,position){
     const R=Math.random
     const i=lastPhrase<0?Math.floor(CALLS.length*R()):
       (lastPhrase+1+Math.floor((CALLS.length-1)*R()))%CALLS.length
     lastPhrase=i
     const [offset,length]=CALLS[i],end=at+length,first=at+.109
-    const node=ctx.createBufferSource(),voice=ctx.createGain()
+    const node=ctx.createBufferSource(),voice=ctx.createGain(),cut=ctx.createGain()
     const pan=ctx.createStereoPanner?.(),azimuth=(R()<.5?-1:1)*(.48+R()*.90)
     const anchor=birdAnchor(z,position,azimuth,10.5+R()*6.7)
     // Keep the call a little off centre without pushing it into one ear.
@@ -161,13 +169,13 @@ export function soundscape(onInterrupted,volume=100) {
     voice.gain.linearRampToValueAtTime(strength,first)
     voice.gain.setValueAtTime(strength,end-.225)
     voice.gain.linearRampToValueAtTime(0,end-.015)
-    node.buffer=birdBank;node.connect(voice)
-    if(pan){pan.pan.value=birdBalance(z,position,yaw,anchor);voice.connect(pan);pan.connect(birdsGain)}
-    else voice.connect(birdsGain)
-    const call={node,voice,pan,anchor,until:end}
+    node.buffer=birdBank;node.connect(voice);voice.connect(cut)
+    if(pan){pan.pan.value=birdBalance(z,position,yaw,anchor);cut.connect(pan);pan.connect(birdsGain)}
+    else cut.connect(birdsGain)
+    const call={node,cut,pan,anchor,until:end}
     activeBird=call
     node.onended=()=>{
-      node.disconnect();voice.disconnect();pan?.disconnect()
+      node.disconnect();voice.disconnect();cut.disconnect();pan?.disconnect()
       if(activeBird===call)activeBird=null
     }
     node.start(at,offset,length)
@@ -179,13 +187,11 @@ export function soundscape(onInterrupted,volume=100) {
     if(!call)return
     activeBird=null
     const now=ctx.currentTime
-    const v=call.voice.gain
-    if(immediately){v.cancelScheduledValues(now);v.setValueAtTime(0,now)}
-    else{
-      if(v.cancelAndHoldAtTime)v.cancelAndHoldAtTime(now)
-      else v.cancelScheduledValues(now)
-      v.setTargetAtTime(0,now,.012)
-    }
+    // A separate cut gain fades from 1 even on browsers without
+    // cancelAndHoldAtTime; the scheduled chirp shape is never rewritten.
+    const v=call.cut.gain
+    if(immediately)v.setValueAtTime(0,now)
+    else v.setTargetAtTime(0,now,.012)
     call.node.stop(immediately?now:now+.094)
   }
   const lastStep=new Map()
@@ -278,9 +284,12 @@ export function soundscape(onInterrupted,volume=100) {
     nextLayer=t+.11
     const field=soundField(z,yaw,offset)
     for(const [name,driveLayer] of Object.entries(wet))driveLayer(field[name],t)
+    if(z>103&&!windJob)prepareWind()
+    for(const [name,driveLayer] of Object.entries(breeze))driveLayer(field[name],t)
+    const textured=smooth(0,2.1,t-windArrived)*Math.max(field.forest,field.exposed)
     const phase=t-activeTime,breath=.62+.23*Math.sin(phase*.51)+.105*Math.sin(phase*1.26+.4)+.045*Math.sin(phase*.127+1.5)
-    air(field.wind*breath,t)
-    leaves((.0025+.0055*field.forest+.005*field.exposed)*(.61+.39*breath),t)
+    air(field.wind*breath*(1-.61*textured),t)
+    leaves((.0025+.0055*field.forest+.005*field.exposed)*(.61+.39*breath)*(1-.69*textured),t)
     if(activeBird&&t>=activeBird.until)activeBird=null
     if(activeBird?.pan)drive(activeBird.pan.pan,birdBalance(z,offset,yaw,activeBird.anchor),t,.33,.012)
     const was=birdCountry

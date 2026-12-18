@@ -7,6 +7,10 @@ export const WATER_SECTIONS=Object.freeze({
   ford:Object.freeze([19.19,37.74]),
   seep:Object.freeze([38.23,54.23])
 })
+export const WIND_SECTIONS=Object.freeze({
+  canopy:Object.freeze([.24,26.24]),
+  ridge:Object.freeze([26.73,54.73])
+})
 const {sin,cos,hypot,sqrt,PI}=Math
 function localSource(z,offset,yaw,sx,sz,span=.66){
   const dx=sx-path(z)-offset,dz=sz-z,side=dx*cos(yaw)-dz*sin(yaw)
@@ -34,6 +38,8 @@ export function soundField(z,yaw,offset=0){
     fall:channel(z,absolute,offset,37.4,-7.1,BASE.fall*fallReach*(1-.084*offset),2550,720),
     ford:channel(z,absolute,offset,134.1,-1.15,BASE.ford*fordReach*(1-.055*offset),4920,1250),
     seep:channel(z,absolute,offset,271.35,4.20,BASE.seep*seepReach*seepNear,5550,1650,.66),
+    canopy:{gain:.146*forest,hz:1940,pan:.105*sin(.33+z*.02-absolute)},
+    ridge:{gain:.178*exposed,hz:1620,pan:.143*sin(.77-absolute)},
     forest,exposed,wind:mix(.019,.059,exposed)
   }
 }

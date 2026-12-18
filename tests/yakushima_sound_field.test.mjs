@@ -96,3 +96,10 @@ test('one bird remains anchored across camera turns and walk movement',async()=>
  assert(Math.abs(birdBalance(278,0,-.87,bird))<.001)
  assert.notEqual(birdBalance(281,0,0,bird),birdBalance(278,0,0,bird))
 })
+
+test('the recorded canopy and ridge air have separate quiet territories',()=>{
+ const far=soundField(552,0),wood=soundField(283,0),bridge=soundField(71,0)
+ assert(far.ridge.gain>.15&&far.canopy.gain===0)
+ assert(wood.canopy.gain>.13&&wood.ridge.gain===0)
+ assert(bridge.ridge.gain+bridge.canopy.gain===0)
+})
