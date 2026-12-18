@@ -1,3 +1,4 @@
+import {mossTreadGLSL} from './moss-tread.js?v=1'
 import {ravineGlazeGLSL} from './ravine-profile.js?v=20261218.3'
 import {forestVolumeGLSL,volumeUpsampleGLSL} from './forest-volume.js?v=20261218.3'
 import {forestTreadGLSL} from './forest-tread.js?v=20261218.3'
@@ -160,6 +161,7 @@ ${grovePenumbraGLSL}
 ${entryDeckRainGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
+${mossTreadGLSL}
 float visibleSun(vec3 p,vec3 normal,float soft){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
   float weight=1.-smoothstep(.402,.495,max(abs(q.x-.5),abs(q.y-.5)));
@@ -1532,6 +1534,18 @@ void main(){
     wetness=max(wetness,wet*(.64+.19*run));
     rough=mix(rough,.40,wet*.55);
     gloss=max(gloss,wet*(.18+.10*stain)*profile);
+  }
+  if(kind==0&&p.z>237.&&p.z<338.&&dist<31.){
+    float d=uv.x;
+    float shade=shadedDirt(d,p.z)*(1.-smoothstep(17.,31.,dist));
+    float damp,detail;
+    vec3 loam=wetMulch(p,d,fine,tile,coarse,damp,detail);
+    float cover=shade*(1.-.84*moss);
+    base=mix(base,loam,.63*cover*(.83+.17*coarse));
+    base*=1.-.19*cover*detail*damp;
+    wetness=max(wetness,.52*cover*damp);
+    rough=mix(rough,.44,cover*damp*.35);
+    gloss=max(gloss,.08*cover*detail*damp);
   }
   if(dist<34.&&p.z>449.&&p.z<540.){
     float visible=scrambleRain(p.z)*(1.-smoothstep(20.,34.,dist));
