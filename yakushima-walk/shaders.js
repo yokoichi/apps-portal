@@ -6,6 +6,7 @@ import {diffuseGLSL} from './diffuse-field.js?v=20261218.3'
 import {leafMotionGLSL} from './leaf-motion.js?v=20261218.3'
 import {grovePenumbraGLSL} from './grove-penumbra.js?v=20261219.1'
 import {entryWetRockGLSL} from './entry-wet-rock.js?v=20261219.1'
+import {scrambleWashGLSL} from './scramble-wash.js?v=1'
 import {fieldGradeGLSL} from './field-grade.js?v=20261218.3'
 import {beamPathGLSL,beamIntegrationGLSL} from './beam-paths.js?v=20261218.3'
 import {ridgeLightGLSL} from './ridge-light.js?v=20261218.3'
@@ -156,6 +157,7 @@ ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${
 
 ${grovePenumbraGLSL}
 ${entryWetRockGLSL}
+${scrambleWashGLSL}
 float visibleSun(vec3 p,vec3 normal,float soft){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
   float weight=1.-smoothstep(.402,.495,max(abs(q.x-.5),abs(q.y-.5)));
@@ -1497,6 +1499,38 @@ void main(){
     wetness=max(wetness,wet*(.64+.19*run));
     rough=mix(rough,.40,wet*.55);
     gloss=max(gloss,wet*(.18+.10*stain)*profile);
+  }
+  if(dist<34.&&p.z>449.&&p.z<540.){
+    float visible=scrambleRain(p.z)*(1.-smoothstep(20.,34.,dist));
+    if(kind==0){
+      float d=abs(uv.x),rim=(1.-smoothstep(1.05,1.87,d));
+      float runnel=washGroove(uv.x,p.z)*(.64+.36*coarse)*rim;
+      float shoulder=smoothstep(.41,.94,d)*(1.-smoothstep(1.16,2.51,d));
+      float bed=n(vec2(p.x*.89+.23*p.z,p.z*.124-.15*p.x)+.12*tile.b);
+      float aggregate=smoothstep(.34,.72,.46*bed+.39*fine.b+.15*tile.r);
+      float exposed=smoothstep(.46,.83,.54*bed+.46*coarse)*rim;
+      vec3 gravel=mix(vec3(.259,.205,.166),vec3(.563,.492,.386),aggregate);
+      vec3 bedHue=mix(vec3(.234,.151,.104),vec3(.436,.321,.211),aggregate);
+      float damp=visible*(.53*runnel+.24*shoulder*smoothstep(.22,.69,bed));
+      base=mix(base,bedHue,visible*rim*.37*(1.-.66*moss));
+      base=mix(base,gravel,exposed*visible*.26*(1.-moss));
+      base*=mix(vec3(1.),vec3(.46,.61,.63),damp);
+      wetness=max(wetness,runnel*.69);
+      rough=mix(rough,.47,damp);
+      gloss=max(gloss,.24*runnel*visible);
+    }else if(kind==1||kind==35||kind==36){
+      vec2 fracture=tiltedGraniteJoints(p,N,.61*tile.r+.39*fine.b);
+      float skin=smoothstep(.17,.78,.58*coarse+.42*tile.r);
+      float inner=fracture.x*visible*(1.-.57*moss);
+      float crystal=fracture.y*visible*(1.-moss);
+      float sand=smoothstep(.36,.90,skin+.16*N.y);
+      vec3 mineral=mix(vec3(.216,.240,.229),vec3(.587,.516,.398),sand);
+      base=mix(base,mineral,.25*visible*(1.-moss)*(1.-.39*skin));
+      base=mix(base,base*vec3(.48,.58,.57),inner*.55);
+      base=mix(base,vec3(.742,.694,.579),crystal*.21);
+      rough=mix(rough,.39,inner*.58);
+      gloss+=.10*inner+.13*crystal;
+    }
   }
   if((kind==0||kind==31)&&p.z>409.&&p.z<425.&&dist<18.){
     // Compact soil around the rest clearing lets the older root ribs
