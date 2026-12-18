@@ -1,9 +1,10 @@
+import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=1'
 import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=3'
-import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=1'
-import {canopyTile,canopyVisible} from './forest-sides.js?v=3'
+import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=2'
+import {canopyTile,canopyVisible} from './forest-sides.js?v=5'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=16'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=16'
+import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=18'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=18'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
@@ -503,43 +504,46 @@ export function createRenderer(canvas) {
       deadwood.set(site,upload(mesh));anchor=null
     }
   }
-  let understoryTask=null,understoryData=null
-  const understory=new Map()
-  const understorySpan=8
-  function understoryReady(){
-    if(!understoryTask)understoryTask=loadUnderstory().then(data=>{
-      understoryData=data
-      return !!data
-    })
-    return understoryTask
-  }
-  function prepareUnderstory(z){
-    if(understoryNear(z))understoryReady()
-    if(!understoryData)return
-    const center=Math.floor(z/understorySpan)
-    for(const [tile,part] of understory)if(Math.abs(tile-center)>3){
-      if(part)dispose(part)
-      understory.delete(tile);anchor=null
+  // Both original Blender vegetation layers share lazy, bounded meshes.
+  function plantLayer(sites,near,load,place,span) {
+    let task=null,geometry=null
+    const tiles=new Map()
+    function ready(){
+      if(!task)task=load().then(data=>{geometry=data;return !!data})
+      return task
     }
-    for(let tile=center-2;tile<=center+2;tile++){
-      if(understory.has(tile))continue
-      const parts=understorySites.filter(site=>Math.floor(site.z/understorySpan)===tile)
-        .map(site=>placeUnderstory(understoryData,site,groundY))
-      if(!parts.length){understory.set(tile,null);continue}
-      const vertices=new Float32Array(parts.reduce((a,b)=>a+b.vertices.length,0))
-      const indices=new Uint32Array(parts.reduce((a,b)=>a+b.indices.length,0))
-      let v=0,i=0
-      for(const part of parts){
-        vertices.set(part.vertices,v)
-        for(const index of part.indices)indices[i++]=index+v/STRIDE
-        v+=part.vertices.length
+    function prepare(z){
+      if(near(z))ready()
+      if(!geometry)return
+      const center=Math.floor(z/span)
+      for(const [tile,part] of tiles)if(Math.abs(tile-center)>3){
+        if(part)dispose(part)
+        tiles.delete(tile);anchor=null
       }
-      understory.set(tile,upload({vertices,indices}));anchor=null
+      for(let tile=center-2;tile<=center+2;tile++){
+        if(tiles.has(tile))continue
+        const parts=sites.filter(site=>Math.floor(site.z/span)===tile)
+          .map(site=>place(geometry,site,groundY))
+        if(!parts.length){tiles.set(tile,null);continue}
+        const vertices=new Float32Array(parts.reduce((a,b)=>a+b.vertices.length,0))
+        const indices=new Uint32Array(parts.reduce((a,b)=>a+b.indices.length,0))
+        let v=0,i=0
+        for(const part of parts){
+          vertices.set(part.vertices,v)
+          for(const index of part.indices)indices[i++]=index+v/STRIDE
+          v+=part.vertices.length
+        }
+        tiles.set(tile,upload({vertices,indices}));anchor=null
+      }
     }
+    return {tiles,ready,prepare,span}
   }
+  const understory=plantLayer(understorySites,understoryNear,loadUnderstory,placeUnderstory,8)
+  const midstory=plantLayer(midstorySites,midstoryNear,loadMidstory,placeMidstory,11)
+  const plantLayers=[understory,midstory]
   function prepare(z,low){
     prepareDeadwood(z)
-    prepareUnderstory(z)
+    for(const layer of plantLayers)layer.prepare(z)
     if(heroNear(z))heroReady()
     if(!hero&&heroData&&heroNear(z)){
       hero=upload(heroData)
@@ -631,7 +635,8 @@ export function createRenderer(canvas) {
     for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paint(mesh)
     for(const [i,mesh] of detail)if(mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17))paint(mesh)
     if(hero&&Math.abs(HERO_Z-local)<31)paint(hero)
-    for(const [tile,mesh] of understory)if(mesh&&Math.abs(understorySpan*(tile+.5)-local)<16)paint(mesh)
+    for(const layer of plantLayers)for(const [tile,mesh] of layer.tiles)
+      if(mesh&&Math.abs(layer.span*(tile+.5)-local)<18)paint(mesh)
     for(const [site,mesh] of deadwood)if(Math.abs(site.z-local)<28)paint(mesh)
     for(const [i,o] of flora)if(o.mesh&&Math.abs(FLORA_SPAN*(i+.5)-local)<(lowest?16:24))paint(o.mesh)
     gl.disable(gl.POLYGON_OFFSET_FILL)
@@ -692,7 +697,8 @@ export function createRenderer(canvas) {
       const near=detail.get(i)
       if(near)paint(near)
     }
-    for(const [tile,mesh] of understory)if(mesh&&(understorySpan*(tile+.5)-z)*ca>-7-Math.abs(sa)*8)paint(mesh)
+    for(const layer of plantLayers)for(const [tile,mesh] of layer.tiles)
+      if(mesh&&(layer.span*(tile+.5)-z)*ca>-9-Math.abs(sa)*8)paint(mesh)
     if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
     for(const [site,mesh] of deadwood)if((site.z-z)*ca>-6-Math.abs(sa)*5)paint(mesh)
     for(const [i,o] of flora)if(o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12)paint(o.mesh)
@@ -736,6 +742,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,currentReady,heroReady,deadwoodReady,understoryReady,summitReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,summitReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

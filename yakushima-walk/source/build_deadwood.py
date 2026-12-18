@@ -101,6 +101,9 @@ def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False):
             delta=(a*math.cos(ang)+b*math.sin(ang))*r*(1+pattern)
             ragged=splinter and i==len(P)-1
             end=(.24*math.sin(9*ang+seed)+.11*math.sin(3*ang)) if ragged else 0
+            if ragged and seed==73:
+                cleft=max(0.,math.cos(ang*1.8-.61))**4
+                end=.104*math.sin(13*ang+seed)+.068*math.sin(6*ang)+.139*math.cos(3*ang)-.26*cleft
             pts.append(tuple(p+delta+t*end))
             uv.append((j/(sides-1),min(.99,run*.22)))
             if i:
@@ -163,11 +166,12 @@ stump=collection('00 • cleft cryptomeria stump')
 axial(stump,'Split, sloping stump',[(0,0,-.25),(-.05,-.05,.06),(-.12,.02,.42),(-.15,.05,.77),(-.20,.11,1.12)],
       [.85,.78,.63,.57,.48],BARK,42,73,True)
 root_flare(stump,(0,0,0),69,8,1.)
-for i,(x,y,z,h) in enumerate([(.22,.38,.65,1.28),(-.65,.01,.58,1.53),(-.3,.57,.84,1.26),(.28,-.19,.63,1.21),(-.14,-.33,.72,1.34)]):
+for i,(x,y,z,h) in enumerate([(.20,.36,.60,1.15),(-.56,.04,.55,1.33),(-.31,.52,.76,1.10),
+    (.26,-.18,.59,1.04),(-.14,-.32,.68,1.17)]):
     axial(stump,'Broken spear of cedar heartwood',[(x,y,z),(x-.07,y+.07,(z+h)*.5),(x-.19,y+.11,h)],
-          [.106,.084,.012],WOOD,6,22+i)
+          [.112,.066,.014],WOOD,8,22+i)
 for i,(x,y,z) in enumerate([(.53,.12,.37),(.44,-.22,.48),(-.63,.18,.57),(.17,.62,.36),(-.29,.50,.64),(.22,-.53,.36),(.6,.28,.21),(-.52,-.22,.61),(-.53,-.38,.37),(-.08,.71,.22)]):
-    cushion(stump,(x,y,z),(.17+.038*(i%3),.16,.074+.018*(i%4)),192+i)
+    cushion(stump,(x*.87,y*.91,z-.038),(.187+.038*(i%3),.12,.046+.01*(i%4)),192+i)
 
 log=collection('01 • snapped nurse log and sapwood')
 log_shell=axial(log,'Fallen trunk',[(.04,1.51,.35),(-.04,.99,.44),(-.16,.43,.53),(-.09,-.25,.54),(.06,-.84,.48),(.16,-1.34,.41)],

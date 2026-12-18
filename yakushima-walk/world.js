@@ -1056,13 +1056,27 @@ function graniteShelf(m,h){
     for(let i=0;i<count;i++){
       const a=i*TAU/count,lobe=(1+.077*cos(a*3+.18)+.031*cos(5*a-1.7))*r
       const x=5.31*sin(a)*lobe
-      const front=cos(a),z=(front>.0?2.2:3.64)*front*lobe+.018
+      const front=cos(a)
+      const rear=1.-smooth(-.92,-.38,front)
+      const z=(front>.0?2.2:3.64)*front*lobe+.018
+        -rear*lobe*lobe*(.64+.108*sin(a*6.)+.080*cos(a*9.))
       const seam=smooth(.74,.98,sin(x*1.45+z*.64+.37*sin(z*1.7)))*.049
       const fracture=abs(z-(x*.391-.86+.16*sin(x*1.57+.11*(z+END))))
       const fissure=(1-smooth(.02,.127,fracture))*smooth(-4.62,-3.87,x)*(1-smooth(1.94,2.59,x))
       const rough=.062*sin(x*1.113+z*2.1)*sin(z*1.53-.60*x)-seam-.081*fissure
-      const rounded=(.66+.25*sin(a-.4)+.11*sin(a*7))*smooth(.76,1,r)
-      const y=h+.16-.26*r*r-rounded+rough
+      // The back of the slab blends into the climb on a worn diagonal
+      // shoulder; retain the steep outboard sides and the exposed lip.
+      const contact=smooth(.48,.94,r)*rear
+      const rounded=(.66+.25*sin(a-.4)+.11*sin(a*7))*
+        mix(smooth(.76,1,r),smooth(.50,.99,r),rear)+contact*(.090*x+.06*sin(a*11))
+      // A few broad spalled plates with narrow steps, all part of the
+      // same bedrock surface. Soft corners leave no disconnected flakes.
+      const veins=z+x*.329+.13*sin(x*1.13+z*.67)
+      const surfacePlate=smooth(-.61,-.49,veins)*(1.-smooth(.06,.27,veins))
+      const tipPlate=smooth(.70,.83,veins)*(1.-smooth(1.18,1.35,veins))
+      const face=(.068*surfacePlate-.051*tipPlate)*(1.-smooth(.79,1.,r))
+      const roll=.041*sin(x*1.63+z*.81)*(1.-smooth(.76,1.,r))
+      const y=h+.16-.26*r*r-rounded+rough+face+roll
       row.push([x,y,END+z])
     }
     shelf.push(row)

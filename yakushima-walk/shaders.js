@@ -356,7 +356,10 @@ void main(){
     bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
-    bool summit=kind==10||kind==23||trail&&p.z>545.&&shoulder<.47;
+    bool summit=kind==10||kind==23||trail&&p.z>541.;
+    float rockTongue=smoothstep(541.4,549.4,p.z+(tile.r-.5)*2.3)
+      *(1.-smoothstep(2.74,5.92,abs(uv.x)+(coarse-.5)*1.27));
+    if(trail)rockTongue*=1.-.94*shoulder;
     float rise=trail?smoothstep(${SCRAMBLE_START}.0,443.,p.z)*(1.-smoothstep(538.,${SCRAMBLE_END}.0,p.z)):0.;
     float wear=trail?1.-smoothstep(mix(.72,.40,rise),mix(1.53,.94,rise),
       abs(uv.x)+(.51-.10*rise)*(tile.r-.5)+.86*(coarse-.5)):0.;
@@ -437,6 +440,16 @@ void main(){
       base=mix(base,vec3(.80,.77,.69),quartzEdge*.27+mica*.12);
       gloss=.11+.16*mica;
       wetness=fracture*.19;
+      if(trail){
+        vec3 grit=mix(vec3(.114,.102,.078),vec3(.467,.409,.302),breakup);
+        vec3 leafSoil=mix(grit,vec3(.179,.244,.102),coarse*.32*smoothstep(.91,3.2,abs(uv.x)));
+        base=mix(leafSoil,base,rockTongue);
+        moss*=rockTongue;
+        gloss*=rockTongue;
+        wetness*=rockTongue;
+        layer=mix(1.,0.,step(.49,rockTongue));
+        scan*=.22+.53*rockTongue;
+      }
 
     }else{
       vec3 granite=mix(vec3(.095,.106,.11),vec3(.5,.498,.463),smoothstep(.14,.88,breakup));
@@ -582,7 +595,8 @@ void main(){
     float rib=1.-smoothstep(.014,.052,abs(uv.x-.5));
     float vein=1.-smoothstep(.022,.19,abs(fract(uv.y*10. + abs(uv.x-.5)*2.4)-.5));
     float age=clamp(.61*lightness+.23*tile.g+.16*fine.b,0.,1.);
-    vec3 shade=mix(vec3(.061,.174,.072),vec3(.345,.537,.164),smoothstep(.40,.85,age));
+    vec3 shade=mix(vec3(.055,.159,.081),mix(vec3(.269,.405,.179),vec3(.374,.518,.177),
+                   smoothstep(.37,.72,coarse)),smoothstep(.40,.85,age));
     base=shade*(.87+.13*uv.y)+vec3(.041,.062,.013)*vein;
     base=mix(base,vec3(.363,.477,.148),rib*.63);
     gloss=.17;rough=.35+.20*breakup;wetness=.58;
@@ -651,6 +665,10 @@ void main(){
     vec3 sap=mix(vec3(.204,.131,.074),vec3(.60,.389,.206),fine.b*.65+.22);
     base=mix(heart,sap,smoothstep(.46,.95,uv.y)*.79);
     base*=1.-ring*.18-rot*.23-.20*smoothstep(.66,.78,checking);
+    // Fissures in the years-old break keep the deep heartwood dark.
+    // On old broken wood the damp fibres never look like exposed bone.
+    float ruin=smoothstep(.32,.72,.50*checking+.39*tile.r+.11*fine.r);
+    if(p.z>270.&&p.z<301.)base*=mix(vec3(.56,.54,.47),vec3(.96,.85,.70),ruin);
     gloss=.085+.10*rot;
     wetness=.27+.26*rot;
   } else if(kind==32){
@@ -761,6 +779,14 @@ void main(){
     if(kind==0){
       vec3 sediment=vec3(.282,.337,.319)*(1.+.42*(fine.b-.54));
       base=mix(base,sediment,channel*.38);
+      if(p.z>541.&&p.z<551.){
+        // Carry moss and loose earth into the weathered edges rather
+        // than switching to stone at a straight route coordinate.
+        float fade=smoothstep(541.,543.,p.z)*(1.-smoothstep(549.7,551.,p.z));
+        float edge=smoothstep(1.13,3.7,abs(uv.x)+.81*(tile.r-.5));
+        vec3 shoreMoss=mix(base,vec3(.199,.293,.126)*(1.+.30*(fine.b-.5)),fade*edge*.50);
+        base=mix(shoreMoss,base,smoothstep(.36,.93,breakup));
+      }
       vec3 rainClay=base*vec3(.84,.79,.71)+vec3(.022,.009,.008);
       base=mix(base,rainClay,grove*.51);
     }
@@ -793,7 +819,19 @@ void main(){
     base=mix(base,vec3(.335,.389,.246),lichen*.52);
     wetness=max(wetness,puddle*.72);
     rough=mix(rough,.29,puddle*.65);
-    gloss+=.10*quartz*(1.-darkBand)+.12*puddle;
+    // Granite is a collection of grains and slightly different sheets.
+    // In particular the lip faces turn cold rather than reflecting the
+    // same pale light as the flat face next to the player's feet.
+    float cutAxis=(p.z-552.)+p.x*.329+.13*sin(p.x*1.13+(p.z-552.)*.67);
+    float plates=smoothstep(-.66,-.48,cutAxis)*(1.-smoothstep(.04,.23,cutAxis));
+    float lower=smoothstep(.71,.87,cutAxis)*(1.-smoothstep(1.15,1.38,cutAxis));
+    float shell=plates*smoothstep(.12,.78,eroded)+lower*.69;
+    float pits=smoothstep(.56,.88,.52*fine.r+.48*fine.b);
+    float faceAge=(1.-smoothstep(.23,.91,N.y))*.68+.32*shell;
+    base*=mix(vec3(1.04,1.01,.92),vec3(.70,.78,.79),faceAge);
+    base=mix(base,vec3(.29,.33,.233),lichen*.49+shell*pits*.16);
+    base*=1.-pits*.18*(.26+.74*shell);
+    gloss+=.10*quartz*(1.-darkBand)+.12*puddle+.079*shell;
   }
   if(dist<36.&&p.z>120.&&p.z<151.&&
     (kind==0||kind==1||kind==18||kind==26||kind==30||kind==43||kind==52)){
