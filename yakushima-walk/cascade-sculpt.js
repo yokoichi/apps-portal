@@ -217,8 +217,9 @@ export function buildHiryu(m,{path,stream,groundY,random}){
     p[1]=(Number.isFinite(h)?h:p[1])+.012+wet*(.036+.028*cos(v*13+i)**2)
     return p.slice(0,3)
   }
+  // v.lightness > 1.1 marks the secondary spill film for the optics shader.
   for(let i=0;i<2;i++)
-    sheet(m,spillRows,7,FALL,(v,s)=>[...spill(i,v,s),.99,s,v*4.8-i*.88])
+    sheet(m,spillRows,7,FALL,(v,s)=>[...spill(i,v,s),1.21,s,v*4.8-i*.88])
   const sheetWater=surfaceOf(m,streamStart,m.m,FALL)
   function film(x,z,intensity,s,v){
     const y=max(sheetWater(x,z),bankWater(x,z))

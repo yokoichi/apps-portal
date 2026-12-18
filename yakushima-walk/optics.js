@@ -101,6 +101,7 @@ void main(){
   float rillStill=seep?rillPause(world.z):0.;
   bool cascade=kind==24&&world.z<61.;
   bool ford=kind==24&&!cascade;
+  bool sideFall=cascade&&lightness>1.10;
   // Small surface overlays still have their original grounded curves.
   // Choose the correct local field for e.g. the toe of a fall, which
   // joins the creek instead of inheriting the hillside's velocity.
@@ -181,7 +182,7 @@ void main(){
     float drift=n((world.xz-direction*.44*time)*vec2(1.27,1.67)+.29*surge);
     slope+=rib*.137*strength*(.37+.63*drift);
   }
-  vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(seep?mix(.78,.46,rillStill):cascade?.98:1.06));
+  vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(seep?mix(.78,.46,rillStill):cascade?(sideFall?.56:.98):1.06));
   vec3 P=screen(world);vec2 original=clamp(P.xy,vec2(.001),vec2(.999));
   float zBed=sceneDepth(original);
   float vFacing=clamp(dot(-dir,N),0.,1.);
@@ -190,7 +191,7 @@ void main(){
   vec3 refracted=refract(dir,N,.7519);
   float underwaterRay=clamp(thickness/max(.14,abs(dot(refracted,normal0))),0.,5.7);
   vec3 distorted=screen(world+refracted*underwaterRay);
-  vec2 shift=original+(distorted.xy-original)*(cascade?.41:.81+.055*quiet);
+  vec2 shift=original+(distorted.xy-original)*(cascade?(sideFall?.24:.41):.81+.055*quiet);
   float inView=smoothstep(.009,.06,margin(shift));
   float refractedDepth=sceneDepth(clamp(shift,vec2(.002),vec2(.998)));
   // Do not pull a dry stone, unrelated riverbank, or the sky through the
@@ -296,8 +297,21 @@ void main(){
     float body=belly*cut*slit*smoothstep(.069,.33,1.-normal0.y);
     foam=max(foam,.81*body*(.57+.43*smoothstep(.27,.74,lace)));
   }
+  if(sideFall){
+    // The two secondary spillways distribute air across the steep
+    // rock face. Averaging the fine striations into broad, translucent
+    // folds keeps these narrow cascades soft without changing the main
+    // chute, the plunge pool, or the orientation of the running water.
+    float roll=uv.y*.71+time*.92;
+    float width=uv.x*.98+.14*sin(roll*1.71);
+    float rollFoam=smoothstep(.20,.78,.73*n(vec2(width,roll))+
+      .27*n(vec2(width*1.48+roll*.28,roll*.68+7.)));
+    float widthFade=1.-smoothstep(.55,1.02,abs(uv.x));
+    float shoulder=widthFade*smoothstep(.09,.392,1.-normal0.y);
+    foam=mix(foam,max(foam*.52,.25+.31*rollFoam),shoulder*.57);
+  }
   float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.)*(seep?.48:1.);
-  c+=solar*vec3(.79,.68,.54)*shadeValue*(.22+.88*mix(n(crossflow),surge,solved*.76));
+  c+=solar*vec3(.79,.68,.54)*shadeValue*(sideFall?.64:1.)*(.22+.88*mix(n(crossflow),surge,solved*.76));
   c+=vec3(.13,.19,.24)*smoothstep(.615,.78,mix(sweep,surge,solved*.74))*fresnel*(.38+.62*shadeValue);
   c=mix(c,vec3(.71,.78,.744)*(.72+.28*shadeValue),clamp(foam,.0,.84));
   float haze=smoothstep(8.,45.,distanceToWater);

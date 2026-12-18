@@ -1610,7 +1610,8 @@ void main(){
     vec3 reflectedWood=mix(vec3(.31,.26,.19),vec3(.47,.42,.32),ash);
     base=mix(base,reflectedWood,graphite*side*(.18+.25*rockGrove)*(1.-smoothstep(17.,29.,dist)));
   }
-  vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*lightness*lightness;
+  float gradeLight=kind==24&&lightness>1.10?.99:lightness;
+  vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*gradeLight*gradeLight;
   bool porous=kind==18||kind==28||kind==43||kind==45||kind==69;
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);

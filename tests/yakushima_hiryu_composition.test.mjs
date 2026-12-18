@@ -28,3 +28,21 @@ test('new flume geometry stays behind the trail and includes deep root-facing gr
  }
  assert.ok(count>1200&&max>5.8&&high>80,{count,max,high})
 })
+
+test('only the two secondary films select the soft water folds',()=>{
+ const thirds=[0,0,0,0]
+ for(const id of [0,1,2,5,11]){
+  const {vertices:v}=chunk(id)
+  let marked=0
+  for(let i=0;i<v.length;i+=STRIDE){
+   const [x,,z,,,,kind,tint,u,flow]=v.subarray(i,i+STRIDE)
+   if(kind!==24||tint<1.1)continue
+   assert.ok(z>38&&z<46&&x<path(z)-limit(z))
+   assert.ok(Math.abs(u)<1.001&&flow>=-.882&&flow<=4.802)
+   thirds[Math.floor((flow+.882)/1.425)]++
+   marked++
+  }
+  assert.equal(marked,id===1?912:0)
+ }
+ assert.ok(thirds.every(x=>x>0))
+})
