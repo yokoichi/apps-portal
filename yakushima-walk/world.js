@@ -930,6 +930,7 @@ function litter(m,base) {
     const t=ring(p,a,l,.021),s=ring(p,a+1.46,l*.27,.008)
     m.rect(p,s,t,ring(p,a-1.54,l*.26,.008),17,.63+.54*R())
   }
+  let nativeFloor=0
   for(let j=0;j<80;j++){
     const z=base+R()*SPAN
     if(z>541||z>54&&z<89||z>215&&z<230)continue
@@ -937,7 +938,19 @@ function litter(m,base) {
     if(wetBank(d,z,.14))continue
     const p=[path(z)+d,surface(d,z)-.03,z]
     const k=.13+R()*.51
-    for(let q=0;q<5;q++)m.spray(p,TAU*R(),k*.87,k*.57,k*(.38+R()*.8),q%2?FERN:BUSH,.94+.5*R(),k*.22)
+    // The nearest moss glades used to add a second layer of perforated
+    // card silhouettes over the Blender plants. Thin the duplicates, but
+    // selectively replace empty camera-side pockets with the native mesh.
+    const foreground=m.nativeFlora&&bedding(z)&&abs(d)<3.69
+    const overlap=foreground&&reservesFlora(d,z)
+    const rillView=foreground&&d>1.38&&d<3.01&&z>266&&z<280.2
+    const graft=(rillView||foreground&&z>264&&z<311&&abs(d)<2.46)&&!overlap&&k>.36&&nativeFloor<4&&
+      packBeddedFlora(m.nativeFlora,p,k*.93,TAU*abs(sin(z*3.853+d*.72)),j%3===2,groundY)
+    for(let q=0;q<5;q++){
+      const a=TAU*R(),rise=k*(.38+R()*.8),shade=.94+.5*R()
+      if(!graft&&!overlap&&(!rillView||q===0||q===2))m.spray(p,a,k*.87,k*.57,rise,q%2?FERN:BUSH,shade,k*.22)
+    }
+    if(graft){m.append(graft);nativeFloor++}
   }
 }
 function footway(m,base) {

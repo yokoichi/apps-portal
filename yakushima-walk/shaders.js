@@ -897,6 +897,13 @@ void main(){
     if(kind==40){
       float lower=.38+.62*smoothstep(.04,.85,uv.y);
       base=mix(vec3(.029,.133,.057),vec3(.394,.552,.208),variation)*(.84+.16*lower);
+    }else if(kind==13){
+      // Separate muted established foliage from a handful of young leaves.
+      // Avoid the alternating neon ribbons that made cards look like cloth.
+      float flush=smoothstep(.37,.79,.49*tile.r+.29*fine.b+.22*coarse);
+      vec3 old=mix(vec3(.037,.127,.061),vec3(.204,.361,.137),flush);
+      vec3 young=mix(vec3(.092,.225,.084),vec3(.421,.508,.173),flush);
+      base=mix(old,young,smoothstep(.47,.81,coarse)*smoothstep(.15,.73,uv.y));
     }else if(kind==6||kind==25)base*=vec3(.73,.81,.88);
     else if(kind==19){
       float rib=(1.-smoothstep(.0,.096,abs(uv.x-.48)))*(1.-smoothstep(.15,1.,uv.y));
@@ -1483,7 +1490,7 @@ void main(){
       vec3 transmission=mix(vec3(.103,.216,.070),vec3(.31,.388,.081),bladeAge*.61);
       float tissue=(.51+.53*leafTransmission)*(1.-.31*bladeRib);
       c+=transmission*tissue*beam*(.073+.62*pow(back,1.50))*(.39+.61*through)*(1.-.39*top);
-    }else c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top);
+    }else c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top)*(kind==13?.67:1.);
   }
   if(channel>.05){
     float ripple=n(p.xz*vec2(.37,.82)+vec2(.026*time,-.19*time));

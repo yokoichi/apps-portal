@@ -35,3 +35,23 @@ test('each plant has a rooted base, clearance, and dry placement',async()=>{
     assert.ok(indices.length%3===0 && indices.length>240)
   }
 })
+
+
+test('card fallback remains available, and near rill leaves use a bounded Blender mesh tier',async()=>{
+  const {decodeFlora}=await import('../yakushima-walk/flora-fit.js')
+  const {chunk,STRIDE}=await import('../yakushima-walk/world.js')
+  const file=new URL('../yakushima-walk/flora/understory.ylf',import.meta.url)
+  const bytes=Uint8Array.from(await readFile(file)).buffer
+  const pack=decodeFlora(bytes)
+  const counts=(m,kind)=>{
+    let n=0
+    for(let i=0;i<m.indices.length;i+=3)if(kind.includes(m.vertices[m.indices[i]*STRIDE+6]))n++
+    return n
+  }
+  const far=chunk(10,pack),reserve=chunk(11,pack),fallback=chunk(11,null)
+  assert.equal(counts(far,[50,51]),0,'mesh upgrade is local, not a compulsory atlas task')
+  assert.equal(counts(fallback,[50,51]),0)
+  assert.ok(counts(fallback,[5,13])>7400,'offline forest still carries its plants')
+  assert.ok(counts(reserve,[5,13])<counts(fallback,[5,13])*.77)
+  assert.ok(counts(reserve,[50,51])>9900&&counts(reserve,[50,51])<17600)
+})

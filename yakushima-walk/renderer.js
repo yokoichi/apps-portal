@@ -166,19 +166,35 @@ function plants() {
       }
     }
   }
-  ctx.save();ctx.translate(-512,512)
-  stroke(768,0,768,462,7)
-  for(let j=0;j<12;j++){
-    const y=18+33*j,s=j%2?1:-1,len=212*(1-.43*(j/12)**2)*(.7+R()*.3)
-    const x=768+len*s,b=y+105
-    stroke(768,y,x,b,3)
-    for(let i=0;i<14;i++){
-      const k=i/15,dx=768+len*k*s,dy=y+105*k,t=i%2?1:-1
-      const size=21+43*R()
-      petal(dx,dy,dx+s*size*(.58+t*.36),dy+size*(.48-t*.94),.27+.18*R())
+  // Broadleaf understory cutout. Give branches individual paired leaves
+  // instead of a nearly solid fern slab with pinholes between the lobes.
+  // The other species retain their prior seeded draws.
+  for(let i=0;i<12*29;i++)R()
+  const shrub=random(17411)
+  ctx.save();ctx.translate(6,518);ctx.scale(500/512,500/512)
+  stroke(255,0,254,485,5.3)
+  const limb=(x,y,dx,dy,t)=>[x+dx*t,y+dy*(.42*t+.58*t*t)]
+  for(let j=0;j<9;j++){
+    const y=27+41.9*j+(shrub()-.5)*13,s=j%2?1:-1
+    const dx=s*(126+107*shrub())*(.76+.24*Math.sin((j+.2)*Math.PI/9.4))
+    const dy=39+shrub()*49
+    const end=limb(255,y,dx,dy,1.)
+    ctx.beginPath();ctx.moveTo(255,y)
+    ctx.quadraticCurveTo(255+dx*.50,y+dy*.29,...end)
+    ctx.lineWidth=4.5-.24*j;ctx.stroke()
+    for(let i=0;i<7;i++){
+      const t=(i+.68)/7.55,[x,y0]=limb(255,y,dx,dy,t)
+      const side=i%2?-1:1
+      const L=(42+29*shrub())*(.67+.36*Math.sin(t*Math.PI))
+      const bend=.43+shrub()*.60
+      const u=x+s*L*.143,v=y0+side*L*.255
+      stroke(x,y0,u,v,2.1)
+      petal(u,v,Math.max(9,Math.min(501,u+s*L*bend)),Math.max(8,Math.min(505,v+side*L*(.78-bend*.36))),
+        .21+shrub()*.077)
     }
+    petal(end[0],end[1],Math.max(8,Math.min(501,end[0]+s*31)),Math.min(503,end[1]+24),.31)
   }
-  petal(768,417,763,507,.25)
+  petal(254,435,251,505,.25)
   ctx.restore()
   ctx.save();ctx.translate(0,512)
   stroke(768,0,768,501,5)
