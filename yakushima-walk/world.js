@@ -1,3 +1,4 @@
+import {summitChips,summitRemnants} from './summit-weathering.js'
 import {mossFibrils} from './moss-fibrils.js'
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
@@ -1401,6 +1402,7 @@ function sights(m,base,yakusugi,named) {
       else for(let q=0;q<22;q++)R() // keep random geometry beyond this patch
     }
     summitHeath(m,{path,groundY,shelfTop,END,random})
+    summitChips(m,{path,limit,groundY,shelfTop,random})
     // The near forested shoulder falls diagonally away along the left.
     // Crown volume, dead snags and a fine boundary against pale granite.
     for(let i=0;i<81;i++){
@@ -1410,17 +1412,10 @@ function sights(m,base,yakusugi,named) {
       const size=(.53+R()**1.3*1.32)*(1+.037*max(0,z-END))
       summitCrown(m,root,size,i%4===0||z<END+8&&i%2===0)
     }
-    for(const [d,z,long,tilt,spread] of [[-8.66,561.7,4.40,-.69,1.11],[-12.4,566.3,7.1,.39,.77]]){
-      const p=onGround([path(z)+d,0,z],-.25)
-      const a=shift(p,-.11,long*.42,.36),b=shift(a,tilt,long*.44,-.31),c=shift(b,tilt*.33,long*.14,.09)
-      m.tube([p,a,b,c],[.32,.24,.134,.066],SNAG,13,.83)
-      for(let j=0;j<4;j++){
-        if(j===2&&tilt>0)continue
-        const f=j%2?-1:1,q=shift(a,0,j*long*.091,.085*f)
-        m.tube([q,shift(q,f*(.51+j*.147)*spread,.1+.14*j,.29*f),
-          shift(q,f*(1.44-j*.27)*spread,.36+.095*j,.41*f)],[(.077-j*.012)*spread,.038,.013],SNAG,8,.85)
-      }
-    }
+    summitRemnants(m,{path,groundY})
+    // Preserve all other authored/random summit placements after the new
+    // stems. The previous two snags consumed nine tube phase values.
+    for(let i=0;i<9;i++)R()
     for(let k=0;k<43;k++){
       const z=END+1+R()**1.41*20.4,d=-4.4-R()**1.2*13.2
       const p=[path(z)+d,surface(d,z)-.08,z]
