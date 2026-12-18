@@ -1,4 +1,4 @@
-import {seepOpticsGLSL} from './moss-seep.js?v=20261218.3'
+import {seepOpticsGLSL} from './moss-seep.js?v=20261219.1'
 import {rippleFieldGLSL} from './ripple-field.js?v=20261218.3'
 import {bedLightGLSL} from './bed-light.js?v=20261218.3'
 import {currentGLSL} from './flow-grid.js?v=20261218.3'

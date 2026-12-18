@@ -2,7 +2,7 @@
 // boundaries into the original slope; don't tilt the path or the creek
 // running alongside the path. This is reconstruction, not surveyed DEM.
 import {smooth,band} from './trail.js?v=7'
-import {hiryuBend,hiryuLevel} from './cascade-sculpt.js?v=20261218.3'
+import {hiryuBend,hiryuLevel} from './cascade-sculpt.js?v=20261219.1'
 export function catchment(x,d,z,terrain,foot){
   if(d>-2.95||z<36.4||z>69.6)return terrain
   const X=x+1.52,Z=z-36.12,t=(-9.32*X+10.30*Z)/192.9524

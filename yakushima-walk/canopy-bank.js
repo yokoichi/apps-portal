@@ -1,5 +1,5 @@
 import {path} from './trail.js?v=7'
-import {decodeMidstory} from './midstory.js?v=20261218.3'
+import {decodeMidstory} from './midstory.js?v=20261219.1'
 // Bushier evergreen shapes seen *between* the existing tall, straight
 // sugi. Pick pockets from the walking camera rather than fill the world.
 const placements=[

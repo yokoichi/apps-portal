@@ -1,7 +1,7 @@
 import {tuneDisplay} from './display-budget.js?v=20261219.1'
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
-import {createRenderer} from './renderer.js?v=20261218.3'
-import {soundscape} from './sound.js?v=7'
+import {createRenderer} from './renderer.js?v=20261219.1'
+import {soundscape} from './sound.js?v=20261219.1'
 import {stepContact} from './sound-field.js?v=20261219.1'
 import {bootDevice,bootDrawing,bootFirstFrame,bootMaterials,bootSlides,paintOpportunity} from './loading.js?v=1'
 import {terrainAttribution,withTerrainAttribution} from './terrain-credit.js?v=20261218.3'
@@ -67,7 +67,7 @@ function updateStage(force=false){
   profileStops.forEach((dot,j)=>dot.classList.toggle('current',i===j))
   if(slides){
     $('#still').alt=stop.name+'の3D風景'
-    $('#still').src='./views/'+i+'.jpg?v=17'
+    $('#still').src='./views/'+i+'.jpg?v=18'
     $('#previous').disabled=i===0
     $('#next').textContent=i===STOPS.length-1?'最初へ':'次へ'
   }

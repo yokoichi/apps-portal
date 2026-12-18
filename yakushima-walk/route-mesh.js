@@ -1,7 +1,7 @@
-import {chunk,SPAN} from './world.js?v=20261218.3'
-import {satsukiCliff} from './satsuki-cliff.js?v=20261218.3'
-import {hiryuBanks,satsukiBanks,mergeBanks} from './hiryu-banks.js?v=20261218.3'
-import {canopyTile} from './forest-sides.js?v=20261218.3'
+import {chunk,SPAN} from './world.js?v=20261219.1'
+import {satsukiCliff} from './satsuki-cliff.js?v=20261219.1'
+import {hiryuBanks,satsukiBanks,mergeBanks} from './hiryu-banks.js?v=20261219.1'
+import {canopyTile} from './forest-sides.js?v=20261219.1'
 
 // Main thread and Worker deliberately compile identical geometry, including
 // the light-only shadow batch. Delivery can never change how a tile looks.

@@ -68,7 +68,7 @@ export function bedDeadwood(geometry,site,groundY){
 
 export async function loadDeadwood(){
   try{
-    const r=await fetch(new URL('./hero/deadwood.ykd?v=20261218.4',import.meta.url))
+    const r=await fetch(new URL('./hero/deadwood.ykd?v=20261219.1',import.meta.url))
     return r.ok?decodeDeadwood(await r.arrayBuffer()):null
   }catch{return null}
 }

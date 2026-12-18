@@ -1,6 +1,6 @@
 // Sources follow the small landing ledges of the original Hiryu mesh.
 // They do not change the water, rock heights or gameplay collision.
-import {random} from './world.js?v=20261218.3'
+import {random} from './world.js?v=20261219.1'
 export const SOURCES=Object.freeze([
   [-3.186,1.101,38.418],[-3.742,1.640,39.114],[-4.756,2.574,39.787],
   [-7.242,5.121,42.370],[-8.601,6.444,43.950]
