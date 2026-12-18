@@ -1,5 +1,6 @@
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
+import {dressFordBank} from './ford-bedrock.js?v=1'
 import {treadRoots} from './forest-tread.js?v=20261218.3'
 import {carveSeep,seepDepth,mossSeep} from './moss-seep.js?v=20261218.3'
 import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261218.3'
@@ -146,7 +147,7 @@ export class Mesh {
     // the existing lower profile instead of lowering the walking surface.
     const bed=seat==='attached'||kind===FIXING||kind===CROWN?null:groundY(x,z)
     const buried=seat==='outcrop'?max(0,y-ry-bed+.065):0
-    const bankFace=seat==='bankface',welded=seat==='arrival-face',bankRock=seat==='rockbank'||bankFace||welded
+    const bankFace=seat==='bankface',welded=seat==='arrival-face',fordFace=seat==='ford-face',bankRock=seat==='rockbank'||bankFace||welded||fordFace
     // A centre-only footing can hold the upslope corner but leave the
     // complete downhill silhouette detached. Use the rendered facets
     // where a dry, broad boulder straddles a steep triangle edge.
@@ -187,7 +188,15 @@ export class Mesh {
           if(bankFace&&f>=-.10)p[1]=min(p[1],g+.39+.25*ry*smooth(.01,.81,f))
           // The entrance bedrock should read as continuous, with shallow
           // spalls instead of dark five-sided stones stuck to the face.
-          if(welded) {
+          if(fordFace){
+            // On the very steep reversal of the ford, the base of a loose
+            // boulder visually detaches even when its uphill corner touches.
+            // Leave a stepped, asymmetric in-place crown rather than a
+            // spherical underside. Shallow pebbles are treated too.
+            const ledge=smooth(-.18,.46,f)*(.63+.37*cos(2*a+seed)**2)
+            p[1]=min(p[1],g-.125+(.20+.59*ry)*ledge)
+          }
+          if(welded){
             const crest=smooth(-.012,.71,f)
             const width=(.77+.23*cos(3*a+.52*seed))*crest
             p[1]=min(p[1],g-.136+(.278+.23*ry)*width)
@@ -854,14 +863,19 @@ function forest(m,base) {
       const h=size*(.65+.58*R())
       const rim=D<5.1&&size>.38&&i%3===1&&z>21? .63 : 0
       const reach=size*(.65+.4*R())
-      let pivot=point[1]-h*.24
-      if(size>.37){
+      let pivot=point[1]-h*.24,fordFace=false
+      const dryFord=z>123&&z<144&&D>3.35&&size>.20&&!wetBank(d,z,.58)
+      if(size>.37||dryFord){
         const [x,,zz]=point,baseHeight=groundY(x,zz)
         const foot=min(groundY(x-size*.80,zz),groundY(x+size*.80,zz),
           groundY(x,zz-reach*.76),groundY(x,zz+reach*.76))
         // A corner in the high bank is not enough contact for a loose
         // boulder where its visible side hangs out over a deep cut.
         if(baseHeight-foot>max(.59,size*.81))pivot=min(pivot,foot+h*.48)
+        if(dryFord&&baseHeight-foot>max(.105,size*.39)){
+          fordFace=true
+          pivot=min(pivot,baseHeight-h*.25)
+        }
       }
       const dry=size>.54&&D>2.2&&!wetBank(d,z,.48)
       const fixed=dry&&((z>266&&z<315)||(z>426&&z<532))
@@ -872,12 +886,13 @@ function forest(m,base) {
         &&!wetBank(d,z,.52)
       const footing=arrival?min(pivot,groundY(point[0],z)-h*.42):
         joined?min(pivot,groundY(point[0]+.43,z+.31)-h*.28):pivot
-      const first=m.m,y=m.rock([point[0],footing,z],arrival?size*1.13:joined?size*.84:size,arrival?h*.77:joined?h*.48:h,
+      const first=m.m,y=m.rock([point[0],footing,z],arrival?size*1.13:joined?size*.84:fordFace?size*1.12:size,arrival?h*.77:joined?h*.48:h,
         arrival?reach*1.32:joined?reach*1.26:reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim,
-        arrival?'arrival-face':exposedBank||joined?'bankface':fixed?'rockbank':'ground')
+        arrival?'arrival-face':fordFace?'ford-face':exposedBank||joined?'bankface':fixed?'rockbank':'ground')
       if(i%8===0&&D<8&&!wetBank(d,z,.27)){
         const p=[point[0],y+h*.89,z],scale=.25+.38*R()
-        const seat=m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
+        const seat=fordFace||m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
+        if(fordFace)p[1]=max(groundY(p[0],z),seat??-Infinity)-.028
         fern(m,p,scale,FERN,seat)
       }
       if(above>=0){m.n=above;m.m=baseFace}
@@ -1442,6 +1457,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
     forest(m,base)
     litter(m,base)
     waterways(m,base)
+    dressFordBank(m,base,SPAN,{path,groundY,wetBank,random})
     mossSeep(m,base,SPAN,{path,groundY,random})
   }
   sights(m,base,yakusugi,named)

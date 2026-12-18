@@ -484,7 +484,7 @@ void main(){
   faceNormal*=inversesqrt(max(dot(faceNormal,faceNormal),1e-12));
   if(dot(faceNormal,N)<0.)faceNormal=-faceNormal;
   bool stoneFace=kind==1||kind==8||kind==10||kind==23||kind==26||
-    kind==35||kind==36||kind==41||kind==52||kind==66||kind==72||kind==73;
+    kind==35||kind==36||kind==41||kind==52||kind==66||kind==72||kind==73||kind==76;
   float misaligned=stoneFace?(1.-smoothstep(.23,.86,dot(N,faceNormal))):0.;
   vec3 planar=mix(N,faceNormal,misaligned*.92);
   vec3 axes=planar*planar;
@@ -507,7 +507,7 @@ void main(){
   vec3 warpX=dFdx(warp),warpY=dFdy(warp);
   vec2 du=dFdx(uv),dv=dFdy(uv);
   vec3 original=N;
-  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52||kind==66||kind==73){
+  if(kind==0||kind==1||kind==8||kind==10||kind==2||kind==14||kind==20||kind==23||kind==26||kind==30||kind==31||kind==35||kind==36||kind==37||kind==38||kind==41||kind==42||kind==44||kind==47||kind==52||kind==66||kind==73||kind==76){
     bool trunk=kind==2||kind==14||kind==31||kind==37||kind==38||kind==42||kind==44||kind==47;
     bool trail=kind==0;
     float shoulder=(trail&&p.z>545.)?smoothstep(3.0,6.10,-uv.x)*smoothstep(546.,553.,p.z):0.;
@@ -619,7 +619,7 @@ void main(){
 
     }else{
       vec3 granite=mix(vec3(.095,.106,.11),vec3(.5,.498,.463),smoothstep(.14,.88,breakup));
-      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41||kind==52||kind==73)?0.:1.;
+      layer=(kind==26||kind==20||kind==8||kind==30||kind==35||kind==36||kind==41||kind==52||kind==73||kind==76)?0.:1.;
       scan=kind==26?.82:kind==8?.67:.79;scale=kind==8?.99:kind==30?1.87:kind==52?2.4:.56;
       if(kind==26||kind==30)granite=mix(vec3(.131,.171,.175),vec3(.71,.675,.594),smoothstep(.09,.83,breakup));
       if(kind==52){
@@ -645,6 +645,16 @@ void main(){
         granite=mix(vec3(.093,.126,.136),vec3(.487,.478,.414),.31*breakup+.59*cleft+.10*mica);
         granite*=.73+.33*smoothstep(.38,.56,coarse);
         scan=.77;scale=.93;
+      }
+      if(kind==76){
+        // Ford granite is irregularly chipped; never draw a regular
+        // horizontal joint at repeated world-space Y bands.
+        float sheet=n(vec2(p.x*.37+p.z*.47,p.y*.69-p.z*.15)+vec2(.043*tile.r,.021*fine.g));
+        float flake=smoothstep(.32,.75,.50*sheet+.50*breakup);
+        float salts=smoothstep(.60,.89,.74*tile.b+.26*fine.r);
+        vec3 g=mix(vec3(.128,.154,.146),vec3(.438,.449,.386),flake);
+        granite=mix(g,vec3(.538,.531,.46),salts*.26);
+        scale=.76;scan=.66;
       }
       if(trail){
         vec3 soil=mix(vec3(.128,.084,.06),vec3(.57,.405,.265),smoothstep(.18,.83,breakup));
@@ -696,6 +706,14 @@ void main(){
       if(kind==52)cover-=.34;
       if(kind==26)cover-=.079;
       if(kind==36)cover+=.08*uv.y-.077;
+      if(kind==76){
+        float rain=n(vec2(p.x*.22+p.z*.35,p.y*.057)+vec2(.15,.09));
+        float damp=smoothstep(.33,.73,.63*rain+.37*coarse);
+        float organic=.22*damp+.18*smoothstep(.23,.91,N.y);
+        base=mix(base,base*vec3(.79,.88,.82),damp*.36);
+        cover+=organic-.17*smoothstep(.61,.94,uv.y);
+        wetness=max(wetness,damp*.42+.18*(1.-uv.y));
+      }
       if(kind==73){
         float joint=p.y*3.8+p.z*.37+1.13*sin(p.z*.51)+1.2*(tile.r-.5);
         float ledge=1.-smoothstep(.042,.16,abs(fract(joint)-.23));
@@ -1252,7 +1270,7 @@ void main(){
     gloss+=.10*quartz*(1.-darkBand)+.12*puddle+.079*shell;
   }
   if(dist<36.&&p.z>120.&&p.z<151.&&
-    (kind==0||kind==1||kind==18||kind==26||kind==30||kind==43||kind==52)){
+    (kind==0||kind==1||kind==18||kind==26||kind==30||kind==43||kind==52||kind==73||kind==76)){
     // The capillary band follows the crossing's river cut, rather than
     // painting every rock beside the trail equally. Water geometry and
     // transparency are unchanged.
@@ -1263,13 +1281,31 @@ void main(){
     float freeboard=p.y-(6.25-.056*shoreX+.022*sin(.38*shoreX));
     float flood=(1.-smoothstep(.50,2.20,abs(p.z-centre)-breadth))
         *(1.-smoothstep(.21,1.06,freeboard+.21*(tile.r-.5)));
-    float rockSkin=kind==26||kind==30||kind==52||kind==1?1.:.63;
+    float rockSkin=kind==26||kind==30||kind==52||kind==1||kind==73||kind==76?1.:.63;
     float edge=(1.-smoothstep(.052,.186,abs(freeboard-.16+.19*(coarse-.5))))*flood;
     base=mix(base,base*vec3(.67,.815,.85),flood*.52*rockSkin);
     base=mix(base,base*vec3(.66,.75,.56),edge*.41*rockSkin);
     rough=mix(rough,.31,flood*.76*rockSkin);
     gloss=max(gloss,.27*flood*rockSkin);
     wetness=max(wetness,.83*flood*rockSkin);
+  }
+  // In drizzle the shaded south of a woody root reads as rich humus and
+  // oxidized bark, not the saturated green of the exposed leaf above.
+  float groveShade=rockGrove*(1.-smoothstep(10.,33.,dist));
+  if(groveShade>.006&&(kind==0||kind==1||kind==18||kind==28||kind==31||kind==36||kind==43||kind==45||kind==44||kind==52)){
+    vec2 stainAt=vec2(p.x*.19+p.z*.22,p.y*.34-p.z*.046);
+    float stainSpread=n(stainAt+vec2(.051*coarse,.025*fine.g));
+    float matt=smoothstep(.39,.75,.52*stainSpread+.31*tile.b+.17*fine.b);
+    float shroom=smoothstep(.61,.83,fine.g)*smoothstep(.40,.65,coarse);
+    float plantLike=kind==18||kind==28||kind==43||kind==45?1.:moss;
+    float slate=(1.-smoothstep(.18,.61,plantLike))*matt;
+    vec3 stoneDust=mix(vec3(.287,.303,.28),vec3(.409,.383,.298),stainSpread);
+    base=mix(base,stoneDust,groveShade*slate*.265);
+    vec3 foliage=mix(vec3(.10,.228,.121),vec3(.288,.368,.153),matt);
+    float trampling=kind==0?smoothstep(1.0,3.3,abs(uv.x)):1.;
+    base=mix(base,foliage*(.79+.36*shroom),groveShade*plantLike*trampling*(.28+.32*stainSpread));
+    wetness*=1.-groveShade*plantLike*.29*matt;
+    rough=mix(rough,.79,groveShade*plantLike*matt*.43);
   }
   float mossResponse=kind==18||kind==28||kind==43||kind==45?1.:moss;
   float dew=.0;
@@ -1324,11 +1360,12 @@ void main(){
   float top=.5+.5*N.y,canopy=(.59+.41*beam)*(1.-openness)+openness;
   vec3 sky=mix(vec3(.234,.299,.353),vec3(.72,.825,.927),top);
   if(probeMix>.01)sky=mix(sky,forestFill(N),probeMix*(1.-openness)*.71);
-  vec3 bounce=vec3(.157,.198,.064)*(1.-top*.62)*(.51+garden*.43);
+  vec3 bounce=mix(vec3(.157,.198,.064),vec3(.183,.188,.085),rockGrove*.72)
+    *(1.-top*.62)*(.51+garden*.43);
   vec3 fill=(sky+bounce)*(.77+.29*coarse)*(.75+.25*canopy);
   // Shaded wood has green-blue diffuse fill only; sunlight through the
   // broken upper canopy brings back the crisp chartreuse at leaf edges.
-  fill*=mix(vec3(1.),vec3(.72,.90,.868)+vec3(.16,.12,.032)*beam,rockGrove*.83);
+  fill*=mix(vec3(1.),vec3(.79,.885,.886)+vec3(.157,.104,.044)*beam,rockGrove*.77);
   // Soft opposing sky windows interrupt the wall of uniform shadow.
   // Blend in world coordinates so they are stable through a camera turn.
   float pocketLight=0.;
@@ -1337,7 +1374,10 @@ void main(){
     vec2 w1=(p.xz-vec2(4.1,281.9))*vec2(.146,.126);
     float lowLight=(1.-smoothstep(16.,35.,dist))*.48+.52;
     pocketLight=max(.86*exp(-dot(w0,w0)),exp(-dot(w1,w1)))*grove*lowLight;
-    fill+=pocketLight*vec3(.10,.26,.17)*(.42+.58*top);
+    // The damp glade is cool, but bounced earth and leaf litter warm the
+    // underside of low branches. Dapple still comes from the shadow map.
+    float lo=1.-smoothstep(1.1,6.1,p.y-eye.y);
+    fill+=pocketLight*mix(vec3(.12,.245,.221),vec3(.197,.221,.133),lo)*(.40+.60*top);
   }
   // Keep the bright patches associated with actual mesh shadows. Cool
   // diffuse sky fills the back of each object, not its specular layer.
@@ -1354,7 +1394,7 @@ void main(){
     fill*=mix(vec3(1.),room,influence);
   }
 
-  vec3 daylight=mix(vec3(2.94,2.417,1.64),vec3(3.05,2.64,1.70),rockGrove*.64);
+  vec3 daylight=mix(vec3(2.94,2.417,1.64),vec3(3.24,2.57,1.694),rockGrove*.71);
   daylight=mix(daylight,vec3(2.73,2.675,2.492),openness*.74);
   vec3 direct=daylight*face*beam;
   direct*=1.+treeGap*(.40+.15*(leaf?1.:0.))*(1.-openness);
@@ -1430,7 +1470,7 @@ void main(){
   // A slight cold response in the darkest exposed mineral light; warm
   // directional highlights remain legible against the shaded ravine.
   float shadowTone=1.-smoothstep(.18,.70,beam);
-  if((kind==1||kind==41||kind==36||kind==26||kind==73)&&dist<26.){
+  if((kind==1||kind==41||kind==36||kind==26||kind==73||kind==76)&&dist<26.){
     float mineralPatch=smoothstep(.35,.75,.54*coarse+.46*tile.g);
     c*=mix(vec3(1.),vec3(.76,.91,1.05),shadowTone*mineralPatch*.21);
   }
@@ -1442,7 +1482,7 @@ void main(){
     // between leaf surfaces, deep hollows and rain-dark wood.
     float pocket=1.-smoothstep(.13,.51,col.g);
     float growth=.49+.51*smoothstep(.24,.73,breakup);
-    col+=vec3(.012,.047,.019)*growth*pocket*forestMood*(1.-smoothstep(8.,25.,dist));
+    col+=vec3(.025,.040,.025)*growth*pocket*forestMood*(1.-smoothstep(8.,25.,dist));
   }
   float humid=1.-smoothstep(1.75,12.2,p.y-eye.y);
   // Moisture sits under the crowns and in open pockets of the ravine.
