@@ -1,6 +1,6 @@
 // User-triggered field recording mix. No audio payloads at launch.
 import {smooth} from './trail.js?v=7'
-import {soundField,stitchLoop,footSurface,boundStep,WATER_SECTIONS,WIND_SECTIONS,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
+import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
 import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
 // Unbroken phrases from the two credited CC0 recordings. Never repitched
@@ -46,8 +46,8 @@ export function soundscape(onInterrupted,volume=100) {
   const birdsGain=ctx.createGain(),birdTone=ctx.createBiquadFilter()
   birdTone.type='highshelf';birdTone.frequency.value=3290;birdTone.gain.value=-2.4
   birdsGain.gain.value=.93;birdsGain.connect(birdTone);birdTone.connect(limiter)
-  let nextBird=Infinity,nextLayer=0,foot=0,birdCountry=false,lastPhrase=-1
-  let threshold=.82,riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
+  let nextBird=Infinity,nextLayer=0,birdCountry=false,lastPhrase=-1
+  let riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
   let intent=0,started=false,fade,releaseRoute,activeTime=0
   const stepBanks=new Map(),recentSteps=new Set()
   async function read(name,revision=''){
@@ -197,6 +197,13 @@ export function soundscape(onInterrupted,volume=100) {
   const lastStep=new Map()
   const stepGain=ctx.createGain()
   stepGain.gain.value=.32;stepGain.connect(limiter)
+  let footCursor=0
+  const footSides=[-.077,.077].map(p=>{
+    const pan=ctx.createStereoPanner?.()
+    if(!pan)return stepGain
+    pan.pan.value=p;pan.connect(stepGain)
+    return pan
+  })
   function step(t,z){
     const s=footSurface(z),recorded=realSteps?.get(s),total=recorded?.length??footVariants[s]
     const previous=lastStep.get(s)
@@ -214,7 +221,8 @@ export function soundscape(onInterrupted,volume=100) {
     }
     const node=ctx.createBufferSource()
     node.buffer=buffer
-    node.connect(stepGain);recentSteps.add(node)
+    node.connect(footSides[footCursor]);recentSteps.add(node)
+    footCursor^=1
     node.onended=()=>{node.disconnect();recentSteps.delete(node)}
     node.start(t+.008)
   }
@@ -265,8 +273,8 @@ export function soundscape(onInterrupted,volume=100) {
       }
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output interrupted')
-      nextLayer=0;nextBird=Infinity;birdCountry=false;foot=0;threshold=.82;activeTime=ctx.currentTime
-      update(z,yaw,0,offset)
+      nextLayer=0;nextBird=Infinity;birdCountry=false;activeTime=ctx.currentTime
+      update(z,yaw,offset)
       const now=ctx.currentTime
       master.gain.cancelScheduledValues(now);master.gain.setTargetAtTime(.84,now,.14)
       started=true
@@ -275,11 +283,9 @@ export function soundscape(onInterrupted,volume=100) {
   ctx.addEventListener('statechange',()=>{
     if(started&&ctx.state!=='running'){stop(true);onInterrupted?.()}
   })
-  function update(z,yaw,moved,offset=0){
+  function update(z,yaw,offset=0,contact=false){
     const t=ctx.currentTime
-    let stepReady=false
-    ;[foot,stepReady]=boundStep(foot,moved,threshold)
-    if(stepReady){step(t,z);threshold=.787+.08*Math.random()}
+    if(contact)step(t,z)
     if(t<nextLayer)return
     nextLayer=t+.11
     const field=soundField(z,yaw,offset)

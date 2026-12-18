@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {soundField,stitchLoop,footSurface,boundStep,WATER_SECTIONS} from '../yakushima-walk/sound-field.js'
+import {soundField,stitchLoop,footSurface,WATER_SECTIONS} from '../yakushima-walk/sound-field.js'
 
 test('each recorded water layer belongs to the location it represents',()=>{
  const at=z=>soundField(z,0)
@@ -46,17 +46,12 @@ test('loop splice avoids encoder edges and joins adjacent samples',()=>{
  assert.equal(stitchLoop(f,-5,900,40).length,0)
 })
 
-test('steps match the surfaces and stop accumulating after pause or a teleport',()=>{
+test('steps match the wood, stone and soil surfaces',()=>{
  assert.equal(footSurface(5),'wood')
  assert.equal(footSurface(61),'wood')
  assert.equal(footSurface(134),'stone')
  assert.equal(footSurface(281),'soil')
  assert.equal(footSurface(499),'soil')
- assert.deepEqual(boundStep(.4,0,1),[0,false])
- const y=boundStep(.76,.13,.80)
- assert.equal(y[1],true)
- assert(Math.abs(y[0]-.09)<.000001)
- assert.deepEqual(boundStep(.3,12,.8),[0,false])
  assert.equal(Object.keys(WATER_SECTIONS).length,3)
 })
 
@@ -102,4 +97,27 @@ test('the recorded canopy and ridge air have separate quiet territories',()=>{
  assert(far.ridge.gain>.15&&far.canopy.gain===0)
  assert(wood.canopy.gain>.13&&wood.ridge.gain===0)
  assert(bridge.ridge.gain+bridge.canopy.gain===0)
+})
+
+test('foley contacts coincide with the bottom of the camera gait, including after a pause',async()=>{
+ const {stepContact}=await import('../yakushima-walk/sound-field.js')
+ const contact=3*Math.PI/4
+ assert.equal(stepContact(contact-.02,contact-.002),false)
+ assert.equal(stepContact(contact-.02,contact+.002),true)
+ assert.equal(stepContact(contact+.002,contact+.02),false)
+ assert.equal(stepContact(contact,contact),false)
+ assert.equal(stepContact(contact+.01,contact-.01),false)
+ assert.equal(stepContact(.1,200),false)
+ const seen=[]
+ let prior=0
+ for(let n=1;n<=240;n++){
+   const current=n/60*1.5*3.86
+   if(stepContact(prior,current)){
+     seen.push(current)
+     assert(Math.abs(Math.sin(2*current)+1)<.04)
+   }
+   prior=current
+ }
+ assert(seen.length===7)
+ assert(seen.every((t,i)=>!i||Math.abs(t-seen[i-1]-Math.PI)<.12))
 })

@@ -63,10 +63,12 @@ export function footSurface(z){
   if((z>96&&z<109.4)||(z>123.7&&z<142.5)||z>547)return 'stone'
   return 'soil'
 }
-export function boundStep(progress,delta,threshold){
-  if(!Number.isFinite(delta)||delta<=0||delta>.62)return [0,false]
-  const next=Math.max(0,progress)+delta
-  return next>=threshold?[Math.min(.25,next-threshold),true]:[next,false]
+// The renderer uses sin(2*phase) for the subtle up/down motion.
+// A foot meets the floor at a bottom crossing, not on a separate clock.
+export function stepContact(before,after){
+  if(!Number.isFinite(before)||!Number.isFinite(after)||after<=before||after-before>PI)return false
+  const bottom=3*PI/4
+  return Math.floor((after-bottom)/PI)>Math.floor((before-bottom)/PI)
 }
 
 export function birdAnchor(z,offset,azimuth,distance){

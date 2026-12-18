@@ -1,6 +1,7 @@
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
 import {createRenderer} from './renderer.js?v=20261218.3'
 import {soundscape} from './sound.js?v=7'
+import {stepContact} from './sound-field.js?v=20261219.1'
 import {bootDevice,bootDrawing,bootFirstFrame,bootMaterials,bootSlides,paintOpportunity} from './loading.js?v=1'
 import {terrainAttribution,withTerrainAttribution} from './terrain-credit.js?v=20261218.3'
 
@@ -337,13 +338,14 @@ function frame(now) {
     else advanceManual(view,dt,direction,across)
     const lateral=automatic?view.offset-offset:path(view.z)+view.offset-path(z)-offset
     const distance=Math.hypot((view.z-z)/rate,lateral)
+    const previousPhase=phase
     phase+=distance*3.86
     if(!reduced)view.step=Math.sin(phase*2)*.024
-    if(audible)sound.update(view.z,view.yaw,distance,view.offset)
+    if(audible)sound.update(view.z,view.yaw,view.offset,stepContact(previousPhase,phase))
     updateStage()
   }else{
     view.step*=.76
-    if(audible)sound.update(view.z,view.yaw,0,view.offset)
+    if(audible)sound.update(view.z,view.yaw,view.offset)
   }
   if(moving&&dt>0&&dt<.245){
     samples++
