@@ -932,6 +932,19 @@ void main(){
     wet=mix(wet,vec3(.90,.934,.921),(cascade?.97:.85)*foam);
     wet+=.75*vec3(.69,.84,1.)*pow(max(0.,dot(reflect(dir,N),sun)),35.);
     base=wet;gloss=.24;
+  } else if(kind==77){
+    if(dot(N,dir)>0.)N=-N;
+    // Stony soil caught between exposed roots is matte, unlike the wet bark.
+    float grains=smoothstep(.36,.775,.41*fine.g+.37*tile.r+.22*breakup);
+    float aggregate=smoothstep(.50,.82,.69*breakup+.31*tile.b);
+    float settled=smoothstep(.58,.81,.52*coarse+.31*tile.b+.17*fine.g)
+      *smoothstep(-.41,.45,N.y);
+    vec3 crumb=mix(vec3(.115,.083,.047),vec3(.321,.257,.174),.38*grains+.49*aggregate);
+    base=mix(crumb,vec3(.200,.282,.104)*(.77+.28*tile.g),.85*settled);
+    rough=.86+.07*grains;
+    moss=.47*settled;
+    wetness=.21+.25*(1.-aggregate);
+    gloss=.035;
   } else if(kind==55){
     if(dot(N,dir)>0.)N=-N;
     // The nurse log opening is an annular shell; the fitted grain is

@@ -9,8 +9,8 @@ test('Blender mesh packs are validated and capped',async()=>{
  const bytes=await readFile(file)
  const ab=Uint8Array.from(bytes).buffer
  const copies=decodeDeadwood(ab)
- assert.equal(copies.length,3)
- assert(ab.byteLength<230000)
+ assert.equal(copies.length,4)
+ assert(ab.byteLength<240000)
  assert.throws(()=>decodeDeadwood(ab.slice(0,-19)))
  for(const c of copies){assert(c.indices.length<15000);assert(c.indices.length%3===0)}
 })
@@ -59,4 +59,26 @@ test('the snapped stump exposes endgrain normals facing the open air, not chalky
   if(k===53&&y>.82){vertical+=ny;votes++}
  }
  assert.ok(votes>44&&vertical/votes>.21,JSON.stringify({votes,vertical}))
+})
+
+
+test('windthrow shows distinct above-ground roots and leaflets along its own safe shoulder',async()=>{
+ const bytes=await readFile(file),geometry=decodeDeadwood(Uint8Array.from(bytes).buffer)
+ const site=deadwoodSites.find(s=>s.kind===3)
+ assert(site&&site.z>486&&site.z<529)
+ const {vertices}=bedDeadwood(geometry,site,groundY)
+ let rooted=0,rootWood=0,earthen=0,live=0,lift=0
+ for(let i=0;i<vertices.length;i+=10){
+   const [x,y,z,,,,kind]=vertices.subarray(i,i+7),h=y-groundY(x,z)
+   if(kind===42){
+     if(h<-.12)rooted++
+     if(h>.27)rootWood++
+   }
+   if(kind===77)earthen++
+   if(kind===54)live++
+   lift=Math.max(lift,h)
+ }
+ assert(rooted>60&&rootWood>350)
+ assert(earthen>150&&live>150)
+ assert(lift>1.70&&lift<2.05, String(lift))
 })

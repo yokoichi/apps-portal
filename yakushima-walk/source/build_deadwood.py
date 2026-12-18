@@ -22,7 +22,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 TAU = math.tau
-BARK, WOOD, MOSS, GRANITE, INNER, SHOOT = 42, 53, 43, 41, 55, 54
+BARK, WOOD, MOSS, GRANITE, INNER, SHOOT, ROOTBALL = 42, 53, 43, 41, 55, 54, 77
 groups = []
 mats = {}
 for k,label,rgb,rough in [
@@ -32,6 +32,7 @@ for k,label,rgb,rough in [
     (GRANITE,'Weathered Yakushima granite',(.29,.28,.243),.74),
     (INNER,'Damp cryptomeria cavity wood',(.17,.102,.051),.81),
     (SHOOT,'Evergreen shoots in sheltered wood',(.105,.31,.076),.41),
+    (ROOTBALL,'Wet soil held within the root plate',(.145,.103,.063),.90),
 ]:
     mat=bpy.data.materials.new(label)
     mat.diffuse_color=(*rgb,1)
@@ -88,7 +89,7 @@ def smoothstep(v):
     return v*v*(3-2*v)
 
 
-def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False):
+def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False,tipRag=1.):
     pts,uv,faces=[],[],[]
     P=[Vector(k) for k in knots]
     run=0.
@@ -106,7 +107,7 @@ def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False):
             if ragged and seed==73:
                 cleft=max(0.,math.cos(ang*1.8-.61))**4
                 end=.104*math.sin(13*ang+seed)+.068*math.sin(6*ang)+.139*math.cos(3*ang)-.26*cleft
-            pts.append(tuple(p+delta+t*end))
+            pts.append(tuple(p+delta+t*(end*tipRag)))
             uv.append((j/(sides-1),min(.99,run*.22)))
             if i:
                 v=(i-1)*sides+j;u=(i-1)*sides+(j+1)%sides
@@ -118,13 +119,13 @@ def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False):
         # Natural fractures draw the eye with irregular recessed, coloured growth bands,
         # never a flat sawn face. Separate topology keeps material colours continuous per face.
         ring=[Vector(v) for v in pts[-sides:]]
-        center=P[-1]-t*.28
+        center=P[-1]-t*(.28*tipRag)
         vs=[];ust=[];fs=[]
         for j,r in enumerate((.10,.27,.43,.65,.80,1.0)):
             for k,edge in enumerate(ring):
                 at=center.lerp(edge,r)
                 relief=(.051*math.sin(k*6.2+seed)+.028*math.cos(j*3+k*.84))*math.sin(math.pi*r)
-                at+=t*relief
+                at+=t*(relief*(.36+.64*tipRag))
                 vs.append(tuple(at));ust.append((k/(sides-1),r))
                 if j:
                     u=(j-1)*sides+k;w=(j-1)*sides+(k+1)%sides
@@ -292,6 +293,94 @@ for i,(a,b,c,d) in enumerate([
     ((-.59,.82,-.12),(-.58,.50,.59),(-.82,.17,.47),(-1.09,-.34,-.18)),
 ]):
     axial(shelf,'Exposed root clutching split rock',[a,b,c,d],[.145,.155,.11,.034],BARK,12,121+i)
+
+# An uprooted sugi leans against the shoulder rather than over the walk.
+# The tilted soil plate is a continuous irregular form; large roots branch
+# separately and bite into the real terrain after the browser's bedding.
+throw=collection('03 • windthrow root plate and weathered sugi')
+axial(throw,'Canted trunk with snapped fibres',[
+      (.15,-.63,.37),(.26,-.23,.40),(.42,.21,.43),(.58,.74,.40),
+      (.60,1.16,.31),(.44,1.71,.43),(.31,1.97,.49)],
+      [.49,.46,.42,.36,.32,.29,.21],BARK,28,58,True,.61)
+axial(throw,'Old lateral limb tracking the soil',[
+      (.38,.22,.61),(.63,.46,.71),(.91,.66,.62),(1.23,.72,.37)],
+      [.19,.152,.086,.023],BARK,12,102,True,.46)
+axial(throw,'Upward charred branch, snapped long ago',[
+      (.47,.83,.65),(.31,.97,.84),(.16,1.12,.99),(.21,1.28,1.18)],
+      [.112,.087,.049,.016],BARK,11,616)
+# A ragged, tapered wall of soil on the windward side uses the same angular
+# samples as the exposed roots. Holes are genuine gaps between woody arcs.
+G=random.Random(90982)
+n=37
+clod=[];uv=[];faces=[]
+rings=((.013,.025),(.19,.071),(.45,.125),(.68,.115),(.86,.071),(1.,.031),(.91,-.20),(.67,-.29),(.41,-.37),(.018,-.33))
+def profile(a,k=0):
+    return (.95+.17*math.cos(a-.84)+.18*math.cos(a*3+.93)+.11*math.sin(a*4-1.22)
+            +.056*math.sin(a*7+.55)+.037*math.cos(a*11-k*.23))
+for k,(r,w) in enumerate(rings):
+    for j in range(n):
+        a=j*math.tau/n
+        amp=profile(a,k)*r
+        X=1.10*amp*math.cos(a)
+        h=1.04*amp*math.sin(a)+.053*math.sin(a*5+k*.81)
+        y=-.783-.26*h+.09*X+w+.065*math.sin(a*3+.65)+.049*math.sin(a*6-.7*k)
+        z=.53+h+.052*math.sin(a*2+k*.53)
+        clod.append((X-.061*r,y,z));uv.append((j/(n-1),k/(len(rings)-1)))
+        if k:
+            prev=(k-1)*n+j;t=(k-1)*n+(j+1)%n
+            faces.append((prev,t,t+n,prev+n))
+mesh(throw,'Soil core split beside the exposed roots',clod,faces,ROOTBALL,uv)
+for j,(a,length,width,branch) in enumerate([
+    (-.18,1.39,.176,True),(.48,1.31,.178,True),(1.08,1.31,.219,True),
+    (1.68,1.03,.182,False),(2.08,1.12,.191,True),(2.57,1.32,.194,True),
+    (3.16,1.51,.199,True),(3.51,1.38,.175,False),(4.09,1.22,.143,True),
+    (4.91,1.17,.174,False),(5.55,1.54,.173,True)]):
+    q=G.random()
+    knot=lambda t,r,h:((length*r*math.cos(a+t))-.081,-1.015-.21*length*r*math.sin(a+t)+h,.49+length*r*math.sin(a+t))
+    bend=.38*(q-.28)
+    p=[knot(-.33+bend,.08,-.03),knot(-.27,.25,-.05),knot(-.16,.40,-.07),
+       knot(.009+.32*bend,.56,-.11),knot(.067+.39*bend,.71,-.117),
+       knot(-.04+bend,.85,-.127+.087*q),knot(-.21+bend,.98,-.16)]
+    if j in (0,6,8):
+        x,y,z=p[-1];p[-1]=(x,y-.29,min(-.17,z-.50))
+    if j in (7,9,10):
+        x,y,z=p[-1];p[-1]=(x,y-.15,min(-.23,z))
+    axial(throw,'Torn structural cedar root',p,[width*.85,width*.82,width*.71,width*.59,width*.42,width*.28,width*.16],BARK,9,810+j,True,.16+.12*q)
+    if branch:
+        source=Vector(p[3]);swing=Vector((-.25 if j in (0,1,2,3) else .33,-.13,.21*(q-.48)))
+        end=source+swing*2.2+Vector((.06,-.045,-.20+.32*q))
+        axial(throw,'Bifurcating finer root',[source,source+.58*swing,source+1.25*swing,end], [.075,.059,.038,.009],BARK,7,440+j)
+    if 0<j<7 and j%3:
+        x,y,z=p[4]
+        cushion(throw,(x*.89,y+.038,z-.028),(.161,.142,.098),8131+j)
+# Dark fine roots hang across the front and stop unevenly rather than tracing
+# clean radial marks. These shorter lines are irregularly split, not spokes.
+for j in range(8):
+    u=G.random()
+    x=(-.64+.184*j)+.12*G.random();z=.69+.45*G.random()
+    a=(x,-1.115+.25*abs(x)-.18*z,z)
+    q=(x+.16*(u-.7),a[1]-.049,z-.15-.09*u)
+    e=(q[0]+.18*(u-.73),q[1]+.070-.09*u,q[2]-.20-.31*u)
+    t=(e[0]+.18*(u-.44),e[1]+.04,e[2]-.22)
+    axial(throw,'Soft root fibre emerging from damp soil',[a,q,e,t],[.030,.021,.015,.005],BARK,6,744+j)
+# Stone fragments and fibrous rootlets share the same soil bed and give
+# scale to the large dark roots. Their front remains asymmetric.
+for j,(x,y,z) in enumerate([(-.49,-.82,.42),(.41,-.91,.30),(.32,-.91,.84),(-.28,-.98,1.18)]):
+    cushion(throw,(x,y,z),(.11+.055*G.random(),.079,.098+.045*G.random()),9912+j,GRANITE)
+for j,(x,y,z) in enumerate([(-.37,-.35,.55),(.46,.23,.62),(.57,.64,.64),(.26,1.27,.55),(-.63,-.56,.54)]):
+    root=Vector((x,y,z));mid=root+Vector((.04,.006,.072));tip=mid+Vector((.055,-.048,.097))
+    axial(throw,'Fresh leaves along the fallen trunk',[root,mid,tip],[.014,.010,.005],BARK,6,1570+j)
+    for k in range(3):
+        t=.25+.35*k;a=(j*2.399+k*1.75)
+        cavity_leaf(throw,root.lerp(tip,t),a,.11+.065*G.random(),.029+.017*G.random(),G.random())
+
+# Keep the curved leaf UVs and fine roots; decimate hidden/round mass
+# on the compact runtime copy, with full editable control mesh retained.
+for obj in throw.objects:
+    if len(obj.data.vertices)>59 and int(obj['kind'])!=SHOOT:
+        modifier=obj.modifiers.new('Browser budget • preserve the original root controls','DECIMATE')
+        modifier.ratio=(.58 if obj.name.startswith(('Moss lobe','Micaceous','Soil core','Torn structural')) else .78)
+        modifier.use_collapse_triangulate=True
 
 # Native editable geometry remains in the .blend. The compact file is an
 # evaluated mesh, with quantized smooth normals and bounded checked indices.
