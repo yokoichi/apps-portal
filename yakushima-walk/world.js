@@ -25,6 +25,7 @@ import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, 
 import {paintAncientGrove} from './ancient-grove.js?v=20261219.1'
 import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
 import {buildHiryu} from './cascade-sculpt.js?v=20261219.1'
+import {packKuguriTimbers,protectsCedarFooting} from './kuguri-timber.js?v=20261219.1'
 import {plank,approachZ,boardwalkAt} from './board-grain.js?v=20261219.1'
 import {packRootFlare} from './scramble-buttress.js?v=20261219.1'
 import {packEntryEnd,packEntryRailCoupling} from './entry-rail.js?v=20261219.1'
@@ -1052,11 +1053,14 @@ function footway(m,base) {
             [.081,.047,.016],ROOT,6,.83+R()*.25)
         }else{
           const giant=R()<.46,px=giant?.65+R()*.39:.31+R()*.36
-          const base=approachZ(z)?groundY(centre+d,z)-k*.97:height-(giant?.208:.234)
+          // Local loose stones sit under the old timbers, rather than
+          // appearing through their surfaces. Never change the tread map.
+          const pin=protectsCedarFooting(z)?(giant?.156:.102):0
+          const base=approachZ(z)?groundY(centre+d,z)-k*.97:height-(giant?.208:.234)-pin
           m.rock([centre+d,base,z],px,k,.25+R()*.24,STEP,.77+.29*R(),giant?9:7)
           if(!giant||R()<.65){
             const x=centre-Math.sign(d)*(.45+R()*.35)
-            m.rock([x,approachZ(z)?groundY(x,z+.19)-k*.72:height-.159,z+.19],.23+R()*.42,k*.76,.26+R()*.16,STEP,.62+.39*R(),8)
+            m.rock([x,approachZ(z)?groundY(x,z+.19)-k*.72:height-.159-(pin>0?.088:0),z+.19],.23+R()*.42,k*.76,.26+R()*.16,STEP,.62+.39*R(),8)
           }
         }
       }
@@ -1470,6 +1474,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
   if(base<END){
     footway(m,base)
     stoneWalk(m,base,SPAN,{path,floor,groundY,wetBank})
+    packKuguriTimbers(m,base,SPAN,{path,floor,groundY})
     treadRoots(m,base,SPAN,{groundY,random},wetBank)
 
     roughClimb(m,base)
