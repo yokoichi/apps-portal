@@ -1039,6 +1039,18 @@ void main(){
     base=mix(cedar,vec3(.548,.377,.226),.31*heart);
     base*=1.-.22*smoothstep(.559,.69,rasp);
     gloss=.064;wetness=.42;rough=.80;
+  } else if(kind==78){
+    // Alternating intact lime finish and rough concrete where rain works
+    // back under the projecting eaves. The chips have non-regular fronts.
+    vec2 at=vec2(p.x*.68+p.z*.31,p.x*-.323+p.z*.65);
+    float coarseFlake=.68*n(at*.25+vec2(.42,.65))+.32*n(at*.88);
+    float fineEdge=n(at*2.66+vec2(.08,.71));
+    float lost=smoothstep(.520,.646,coarseFlake+.26*(fineEdge-.5));
+    float lip=smoothstep(.478,.521,coarseFlake+.21*(fineEdge-.5))*(1.-lost);
+    vec3 finish=mix(vec3(.651,.618,.551),vec3(.782,.739,.647),coarse);
+    vec3 exposed=mix(vec3(.335,.323,.294),vec3(.52,.492,.435),breakup);
+    base=mix(finish,exposed,lost)*(1.-.21*lip);
+    rough=.80+.15*lost;wetness=.17+.21*lost;gloss=.043;
   } else if(kind==61){
     // Flat-moist masonry with wide runs under the roof and fine white
     // calcium marks, rather than wood grain pasted onto a wall.
@@ -1047,7 +1059,10 @@ void main(){
     float pale=smoothstep(.34,.72,.53*fine.r+.47*tile.g);
     float damp=(1.-smoothstep(15.91,17.43,p.y))*(.47+.53*streak);
     base=mix(vec3(.606,.577,.484),vec3(.744,.703,.596),pale);
-    base*=1.-.26*damp-.105*streak;
+    float runMix=.58*n(at*vec2(8.6,.303)+.11)+.42*n(at*vec2(1.37,.58)+.27);
+    float trails=smoothstep(.45,.74,runMix)*(1.-smoothstep(16.68,18.36,p.y));
+    base*=1.-.24*damp-.10*streak-.18*trails;
+    base=mix(base,vec3(.54,.49,.37),.17*trails);
     base=mix(base,vec3(.257,.329,.195),smoothstep(.68,.90,tile.r+.16*damp)*.17);
     wetness=damp*.39;rough=.86;gloss=.037;
   } else if(kind==72){
@@ -1064,14 +1079,21 @@ void main(){
     wetness=.20+.39*damp;rough=.65-.12*damp-.14*mica;gloss=.10+.14*mica;
     layer=0.;scale=.71;scan=.49;
   } else if(kind==62){
-    float facingGlass=abs(dot(dir,N));
-    float patina=smoothstep(.47,.78,.50*tile.r+.31*fine.r+.19*coarse);
-    vec3 capture=probe(reflect(dir,N),3.0+patina*1.9);
-    vec3 reflectedSky=capture/(.80+.64*capture);
-    base=mix(vec3(.035,.049,.044)*(.66+.49*lightness),reflectedSky,
-             (.17+.29*pow(1.-facingGlass,3.7))*probeMix);
-    base+=vec3(.034,.041,.029)*patina;
-    gloss=.464;wetness=.20;rough=.23+.22*patina;
+    float facingGlass=clamp(abs(dot(dir,N)),0.,1.);
+    float drip=smoothstep(.48,.79,n(vec2(uv.x*11.27,uv.y*1.11+.063*tile.g)));
+    float haze=smoothstep(.32,.82,.53*tile.r+.33*fine.r+.14*coarse);
+    float veil=haze*.62+.38*drip;
+    vec3 R=reflect(dir,N);
+    vec3 transmitted=mix(vec3(.021,.026,.018),vec3(.097,.130,.113),.34*veil+.38*lightness);
+    vec3 capture=probe(R,1.96+veil*2.4);
+    vec3 reflected=capture/(.97+.66*capture);
+    // The window stays dark head-on. At angles the blue-grey sky and
+    // surrounding leaves are just visible through patches of dirty glass.
+    float glancing=.072+.63*pow(1.-facingGlass,4.);
+    vec3 darkGlass=transmitted*(1.-.39*drip);
+    base=mix(darkGlass,mix(darkGlass,reflected,probeMix),glancing);
+    base+=vec3(.022,.031,.022)*veil;
+    gloss=.31+.16*glancing;wetness=.18+.15*drip;rough=.32+.27*veil;
   } else if(kind==63||kind==65||kind==67||kind==68){
     float slot=kind==63?2.:kind==65?3.:kind==67?4.:5.;
     float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(slot+1.-uv.y)/6.)).a;
@@ -1444,7 +1466,7 @@ void main(){
   float windows=max(exp(-dot(nearWindow,nearWindow)),.76*exp(-dot(farWindow,farWindow)));
   float falling=smoothstep(22.,31.,p.y)*(1.-smoothstep(35.,43.,p.y));
   vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
-  if(kind==61)fill+=vec3(.17,.162,.115)*(.63+.37*top);
+  if(kind==61||kind==78)fill+=vec3(.17,.162,.115)*(.63+.37*top);
   // Side-facing old wood gets a neutral reflected tone rather than
   // borrowing the saturated green coat of ground moss or young needles.
   bool timberWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71;

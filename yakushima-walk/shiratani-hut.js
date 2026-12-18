@@ -1,19 +1,19 @@
 // A weathered shelter in the woods. The official photograph is a
 // visual reference, not a texture. This is exterior-only artwork.
-const WOOD=3,ROOF=11,IRON=22,CONCRETE=60,PLASTER=61,GLASS=62,SIGN=63
+const WOOD=3,ROOF=11,IRON=22,CONCRETE=60,PLASTER=61,GLASS=62,SIGN=63,SOFFIT=78
 const width=5.6,depth=4.32,s=.5224,c=.8527
 export function hutGeometry(m,{path,floor,groundY}){
   const z=222.75,x=path(z)+6.20,base=floor(z)-.055
   const center=(u,h,v)=>[x+s*u+c*v,base+h,z-c*u+s*v]
   // Every exterior face owns its trim/material layer. Window openings
   // are real recesses, not a tinted square placed over an opaque block.
-  const box=(U,H,V,w,h,d,k,l=.9,pitch=0)=>{
+  const box=(U,H,V,w,h,d,k,l=.9,pitch=0,soffit=k)=>{
     const P=(u,y,v)=>center(U+u,H+y+v*pitch,V+v)
     const l0=-w/2,r0=w/2,a=-d/2,b=d/2,t=h/2,f=-h/2
     const q=[P(l0,f,a),P(r0,f,a),P(r0,f,b),P(l0,f,b)]
     const o=[P(l0,t,a),P(r0,t,a),P(r0,t,b),P(l0,t,b)]
     m.rect(o[0],o[3],o[2],o[1],k,l)
-    m.rect(q[0],q[1],q[2],q[3],k,l*.69)
+    m.rect(q[0],q[1],q[2],q[3],soffit,l*(soffit===k?.69:.94))
     for(let i=0;i<4;i++){
       const w=(i+1)%4
       m.rect(q[w],q[i],o[i],o[w],k,l*(i===0?1.:.92))
@@ -54,16 +54,30 @@ export function hutGeometry(m,{path,floor,groundY}){
   }
   // Low concrete roof slab, dark trim, rainwater drip line and the
   // separate shaded ledge over the left entry.
-  box(0,2.733,.032,width+.58,.147,depth+.64,CONCRETE,1.04,-.035)
+  box(0,2.733,.032,width+.58,.147,depth+.64,CONCRETE,1.04,-.035,SOFFIT)
   box(0,2.826,.019,width+.62,.047,depth+.72,ROOF,.78,-.035)
-  box(-1.71,2.668,front-.432,2.43,.104,1.08,CONCRETE,.96,.042)
+  box(-1.71,2.668,front-.432,2.43,.104,1.08,CONCRETE,.96,.042,SOFFIT)
   box(-1.71,2.732,front-.475,2.43,.028,1.14,ROOF,.85,.042)
   box(2.53,1.13,-1.84,.047,2.79,.062,IRON,.78)
+  // The small covered entrance is enclosed on one side. Its original
+  // weather perforations are represented by real openings, not decals.
+  const alcove=-2.68,alcoveV=front-.40
+  box(alcove,.315,alcoveV,.197,.39,.75,CONCRETE,.86)
+  box(alcove,2.126,alcoveV,.185,.89,.75,PLASTER,.95)
+  for(const v of [-.318,-.106,.106,.318])box(alcove,1.075,alcoveV+v,.185,1.24,.100,PLASTER,.96)
+  for(const h of [.599,.815,1.031,1.247,1.463,1.657])
+    box(alcove,h,alcoveV,.182,.077,.63,PLASTER,.91)
+  // Scuffed rainwater conduit follows the foot of the pale outside wall.
+  const line=[center(.47,.292,front-.039),center(1.54,.278,front-.052),center(2.29,.272,front-.039)]
+  m.tube(line,[.025,.026,.026],IRON,7,.93,0,5.97)
+  for(const u of [.59,1.37,2.19])box(u,.29,front-.018,.047,.09,.085,IRON,.81)
   // Entrance step, shallow supported apron and an outdoor bench.
   box(-1.64,.116,front-.52,1.59,.19,.75,CONCRETE,.96)
   box(-1.67,.025,front-.91,1.79,.19,.40,CONCRETE,.90)
   box(.065,.125,front-.69,1.47,.105,.55,CONCRETE,.91)
-  for(const y of [.38,.42])box(.27,y,front-1.08,1.40,.058,.29,WOOD,.83)
+  for(const v of [-.172,-.058,.058,.172])
+    box(.27,.418+v*.036,front-1.08+v,1.40,.059,.103,WOOD,.89-v*v*.30)
+  box(.27,.368,front-1.080,1.38,.093,.325,WOOD,.77)
   for(const u of [-.19,.73]){
     const q=center(u,0,front-1.074)
     const low=Math.min(-.12,groundY(q[0],q[2])-base-.13)
