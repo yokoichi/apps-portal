@@ -306,7 +306,7 @@ ${ridgeLightGLSL}
 ${summitAirGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
-vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist,vec3 dx,vec3 dy){
+vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   vec3 w=pow(abs(N),vec3(2.1));w/=max(dot(w,vec3(1.)),.001);
   vec3 slope=N;
   float hill=dot(w,vec3(n(p.zy*.018+.21),n(p.xz*.017+.11),n(p.xy*.025+.38)));
@@ -318,12 +318,11 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist,vec3 dx,vec3 dy){
   float contour=smoothstep(.40,.90,(1.-N.y)+.16*forestPatch);
   float altitude=kind==46?uv.x:(1050.+(p.y-69.6)/.19075)*.0005;
   float aboveTree=smoothstep(.723,.962,altitude+.056*(forestPatch-.5));
-  float tucked=.5,litCrown=.5,crownDetail=0.;
   if(canopyAvailable>.5&&dist<730.&&aboveTree<.91){
     vec2 warp=vec2(hill+forestPatch*.4,forestPatch-hill*.28)*.21;
     mat2 turn=mat2(.83,.55,-.55,.83);
     vec2 at=turn*(p.xz*.046)+warp;
-    vec4 upper=textureGrad(canopyMap,at,turn*(dx.xz*.046),turn*(dy.xz*.046));
+    vec4 upper=texture(canopyMap,at);
     vec2 topGrad=transpose(turn)*(upper.gb-.5);
     if(dist<522.){
       // The two stands only overlap over a well feathered boundary. Carry
@@ -332,7 +331,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist,vec3 dx,vec3 dy){
       mat2 twist=mat2(.53,-.849,.849,.53);
       float scale=mix(.034,.071,group);
       vec2 branch=twist*(p.xz*scale)+vec2(.48,.31)+warp.yx;
-      vec4 lower=textureGrad(canopyMap,branch,twist*(dx.xz*scale),twist*(dy.xz*scale));
+      vec4 lower=texture(canopyMap,branch);
       float mixLeaves=(1.-smoothstep(345.,522.,dist))*(.22+.46*group);
       upper=mix(upper,lower,mixLeaves);
       topGrad=mix(topGrad,transpose(twist)*(lower.gb-.5)*(scale/.046),mixLeaves);
@@ -342,8 +341,8 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist,vec3 dx,vec3 dy){
     if(w.y<.96){
       mat2 across=mat2(.59,.81,-.81,.59);
       mat2 along=mat2(.72,-.69,.69,.72);
-      vec4 a=textureGrad(canopyMap,across*(p.zy*.043)+warp.yx+vec2(.37,.12),across*(dx.zy*.043),across*(dy.zy*.043));
-      vec4 b=textureGrad(canopyMap,along*(p.xy*.047)-warp+vec2(.18,.67),along*(dx.xy*.047),along*(dy.xy*.047));
+      vec4 a=texture(canopyMap,across*(p.zy*.043)+warp.yx+vec2(.37,.12));
+      vec4 b=texture(canopyMap,along*(p.xy*.047)-warp+vec2(.18,.67));
       crowns=upper*w.y+a*w.x+b*w.z;
       vec2 dx=transpose(across)*(a.gb-.5),dz=transpose(along)*(b.gb-.5);
       spread+=vec3(0.,dx.y,dx.x)*w.x+vec3(dz.x,dz.y,0.)*w.z;
@@ -352,15 +351,6 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist,vec3 dx,vec3 dy){
     N=normalize(N-spread*textureFade*(1.-aboveTree)*1.05);
     crown=mix(crown,crowns.a*.76+crowns.r*.24,textureFade);
     micro=mix(micro,crowns.r,textureFade*.94);
-    // The green reflectance and height are separate Blender channels.
-    // Widen crown pockets without over-colouring the photographed slopes.
-    // Different projected slopes take different mip gradients, which
-    // keeps the wrinkles from snapping while panning along a steep face.
-    float footprint=max(length(dx),length(dy));
-    float freq=1.-smoothstep(.78,3.3,footprint);
-    tucked=smoothstep(.35,.68,crowns.a);
-    litCrown=smoothstep(.24,.74,crowns.r);
-    crownDetail=freq*smoothstep(76.,148.,dist)*(1.-smoothstep(410.,643.,dist))*(1.-aboveTree);
   }
   float canopy=vegetation*.60+.18+(crown-.49)*textureFade*.72;
   vec3 forest=mix(vec3(.043,.129,.092),vec3(.292,.418,.177),canopy);
@@ -446,10 +436,6 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist,vec3 dx,vec3 dy){
   trees+=vec3(.059,.057,.024)*sunStand*(.42+.58*canopy);
   float greenContrast=smoothstep(.17,.69,vegetation)*textureFade*(1.-aboveTree);
   trees=mix(trees,trees*vec3(.88+micro*.28,.96+micro*.17,1.035-.138*micro),greenContrast*.81);
-  float pocket=crownDetail*(1.-openAnbo)*(1.-mantle*.82)*(1.-scrub*.49);
-  vec3 crownsLight=mix(vec3(.683,.763,.828),vec3(1.17,1.165,1.039),tucked);
-  crownsLight+=vec3(.107,.082,.047)*(litCrown-.37)*strike;
-  trees*=mix(vec3(1.),crownsLight,pocket*.77);
   float aerial=1.-exp(-dist*.00106);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
   float hazeRay=.85+.18*smoothstep(-.28,.14,dir.y);
@@ -478,14 +464,13 @@ void main(){
   vec3 ray=p-eye;
   float dist=length(ray);
   vec3 dir=ray/max(dist,.001);
-  vec3 dpdx=dFdx(p),dpdy=dFdy(p);
   if(kind==46){
-    pixel=vec4(taikoiwaTerrain(p,N,dir,dist,dpdx,dpdy),1.);
+    pixel=vec4(taikoiwaTerrain(p,N,dir,dist),1.);
     return;
   }
   if(kind==48){
     vec3 canopyNormal=normalize(mix(vec3(0.,1.,0.),N,.34));
-    pixel=vec4(taikoiwaTerrain(p,canopyNormal,dir,dist,dpdx,dpdy),1.);
+    pixel=vec4(taikoiwaTerrain(p,canopyNormal,dir,dist),1.);
     return;
   }
   if(kind==9){
@@ -520,6 +505,7 @@ void main(){
   // an axis that is edge-on to the actual face. That projection streaks
   // moss horizontally. Correct the texture frame without flattening
   // the directional lighting of neighbouring rounded faces.
+  vec3 dpdx=dFdx(p),dpdy=dFdy(p);
   vec3 faceNormal=cross(dpdx,dpdy);
   faceNormal*=inversesqrt(max(dot(faceNormal,faceNormal),1e-12));
   if(dot(faceNormal,N)<0.)faceNormal=-faceNormal;
