@@ -1,6 +1,6 @@
 // Long wet leaf-litter channels, not evenly graveled rectangles. Qualities
 // vary along the compressed walking scene but the route height is fixed.
-import {band,smooth,path} from './trail.js?v=7'
+import {band,smooth,path,limit,floor} from './trail.js?v=7'
 const qs=Object.freeze([
  [143,152,185,209,.52],[236.8,252,309,344,.83],[341,356,394,409,.56]
 ].map(Object.freeze))
@@ -22,6 +22,52 @@ float treadOffset(float d,float z){
   return treadAmount(z)*(.112*sin(z*.81)+.076*sin(2.72*z+d*.84));
 }
 `
+// The exposed tops follow the visible earth, with a buried rib at either
+// side. In the moss glade that avoids long flat chords spanning hollows.
+function bend(points,t){
+ const l=points.length-1,j=Math.min(l-1,Math.floor(l*t)),u=l*t-j
+ const a=points[Math.max(0,j-1)],b=points[j],c=points[j+1],d=points[Math.min(l,j+2)]
+ return b.map((v,i)=>(2*v+(-a[i]+c[i])*u+(2*a[i]-5*v+4*c[i]-d[i])*u*u+
+   (-a[i]+3*v-3*c[i]+d[i])*u*u*u)*.5)
+}
+export function mossRootBands(points,radii,groundY,phase){
+ const total=points.length>=5?18:10,h=8
+ const out=[]
+ for(let i=0;i<=total;i++){
+   const t=i/total,p=bend(points,t),a=bend(points,Math.max(0,t-.025)),b=bend(points,Math.min(1,t+.025))
+   const j=Math.min(points.length-2,Math.floor(t*(points.length-1))),u=t*(points.length-1)-j
+   const r=radii[j]*(1-u)+radii[j+1]*u
+   const run=Math.hypot(b[0]-a[0],b[2]-a[2])||1
+   const vx=(b[2]-a[2])/run,vz=(a[0]-b[0])/run
+   const w=r*(.99+.16*Math.sin(phase+t*13.1))+.018
+   const env=smooth(0,.142,t)*(1-smooth(.71,1,t))
+   const above=Math.max(0,p[1]-groundY(p[0],p[2]))
+   const loft=Math.min(.192,above*.48+r*(.99+.32*(1-t))+.019)*env
+   const row=[]
+   for(let k=0;k<=h;k++){
+     const v=2*k/h-1,along=v*w*(1+.12*Math.sin(v*6.1+t*17+phase))
+     const x=p[0]+along*vx,z=p[2]+along*vz,soil=groundY(x,z)
+     const shape=Math.pow(Math.max(0,1-Math.abs(v+.091*Math.sin(t*12+phase)*(1-Math.abs(v)))),1.49)
+     let exposed=loft*shape*(.93+.18*Math.cos(v*8+t*17+phase))
+     if(Math.abs(x-path(z))<limit(z)+.05)exposed=Math.min(exposed,.116,Math.max(0,floor(z)+.119-soil))
+     row.push([x,soil-.047+exposed,z])
+   }
+   out.push(row)
+ }
+ return out
+}
+function mossRoot(m,points,radii,shade,groundY,phase){
+ const rows=mossRootBands(points,radii,groundY,phase),N=rows[0].length
+ for(let i=0;i<rows.length;i++)for(let j=0;j<N;j++){
+   const p=rows[i][j],l=rows[i][Math.max(0,j-1)],r=rows[i][Math.min(j+1,N-1)]
+   const before=rows[Math.max(i-1,0)][j],after=rows[Math.min(i+1,rows.length-1)][j]
+   const a=r.map((v,k)=>v-l[k]),b=after.map((v,k)=>v-before[k])
+   const n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+   const d=(Math.hypot(...n)||1)*(n[1]<0?-1:1)
+   const v=m.point(p,n.map(x=>x/d),31,shade*(.94+.083*Math.cos(j*.91+.37*i+phase)),phase+(j/(N-1))*.72,i*.113)
+   if(j&&i)m.cell(v-N-1,v-N,v,v-1)
+ }
+}
 export function treadRoots(m,base,span,env,isWet){
  if(treadAmount(base+.01)+treadAmount(base+.5*span)+treadAmount(base+.99*span)<.01)return 0
  const {groundY,random}=env,R=random(632211+base*8803)
@@ -39,12 +85,17 @@ export function treadRoots(m,base,span,env,isWet){
    const joint=at(s*off,z+.10,-.047)
    const tip=z+.50*R()+.26
    const reach=zone>.66?.03+.38*R():.47+.32*R()
-   m.tube([anchor,at(s*off*1.17,z-.16,-.052),joint,
+   const bedding=z>275&&z<319
+   const wood=(points,width,sides,shade)=>{
+     if(bedding)mossRoot(m,points,width,shade,groundY,R()*11)
+     else m.tube(points,width,31,sides,shade)
+   }
+   wood([anchor,at(s*off*1.17,z-.16,-.052),joint,
      at(s*reach,z+.31,-.060),at(s*(reach*.61-.17),tip,-.052)],
-      [.15+.081*k,.12*k,.086*k,.034*k,.013],31,8,.72+.24*R())
+      [.15+.081*k,.12*k,.086*k,.034*k,.013],8,.72+.24*R())
    if(R()>.33){
-     m.tube([joint,at(s*(off*.6+.25),z+hook,-.039),at(s*(off*.5+.22),z+hook+.36,-.052)],
-      [.062*k,.035*k,.009],31,6,.68+.23*R())
+     wood([joint,at(s*(off*.6+.25),z+hook,-.039),at(s*(off*.5+.22),z+hook+.36,-.052)],
+      [.062*k,.035*k,.009],6,.68+.23*R())
    }
    for(let j=0;j<2;j++){
      const d=s*(.49+.38*R()),zz=z+(.14+j*.25)*R()-.21
