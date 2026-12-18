@@ -48,3 +48,43 @@ test('middle foothill crowns reach the next ridge, under 31k triangles in the si
   assert(midRidge.length>4500)
   assert(Math.max(...midRidge)<296)
 })
+
+test('crowns remain seated in the actual triangle across both visible shoulders',()=>{
+  const raw=read('terrain/okudake.ykd')
+  const dem=decodeRealSummit(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength))
+  const {vertices:a,indices:f}=dem, {vertices:plants}=summitCanopy(dem)
+  const cols=768,rows=160,stride=10
+  const ranges=Array.from({length:rows},(_,i)=>Math.hypot(a[i*cols*stride],a[i*cols*stride+2]-552))
+  const azimuth=Array.from({length:cols},(_,i)=>{
+    const q=(20*cols+i)*stride
+    return Math.atan2(a[q],a[q+2]-552)
+  })
+  function groundAt(x,z,radians,distance){
+    let left=0,right=cols-1,i=0,j=rows-1
+    while(right-left>1){const m=(left+right)>>1;if(azimuth[m]<=radians)left=m;else right=m}
+    while(j-i>1){const m=(i+j)>>1;if(ranges[m]<=distance)i=m;else j=m}
+    for(let row=i-1;row<=i+1;row++)for(let k=0;k<2;k++){
+      const pos=(row*cols+left)*6+k*3
+      const [p,q,w]=f.slice(pos,pos+3).map(index=>index*stride)
+      const ux=a[q]-a[p],uz=a[q+2]-a[p+2],vx=a[w]-a[p],vz=a[w+2]-a[p+2]
+      const tx=x-a[p],tz=z-a[p+2],det=ux*vz-uz*vx
+      const r=(tx*vz-tz*vx)/det,s=(ux*tz-uz*tx)/det
+      if(r>=-.0004&&s>=-.0004&&r+s<=1.0004)
+        return a[p+1]*(1-r-s)+a[q+1]*r+a[w+1]*s
+    }
+    throw Error('No rendered ground below the crown')
+  }
+  let rims=0,leftShoulder=0,rightShoulder=0
+  for(let i=0;i<plants.length;i+=stride){
+    if(plants[i+8]!==0)continue
+    const [x,y,z]=plants.slice(i,i+3)
+    const angle=Math.atan2(x,z-552),d=Math.hypot(x,z-552)
+    const lift=y-groundAt(x,z,angle,d)
+    assert(lift<-.079&&lift>-.121,[i,lift])
+    if(d>105&&d<268&&angle>.83)rightShoulder++
+    if(d>105&&d<268&&angle<-.83)leftShoulder++
+    rims++
+  }
+  assert(rims>13_000)
+  assert(leftShoulder>200&&rightShoulder>260,[leftShoulder,rightShoulder])
+})

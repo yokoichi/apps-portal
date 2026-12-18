@@ -2,7 +2,7 @@
 // one of the rendered triangles, not on the unprojected source elevation.
 import {END,floor} from './trail.js?v=7'
 
-const cols=768,nearBudget=21980,budget=30800,stride=10
+const cols=768,nearBudget=21980,budget=30800,shoulderBudget=2040,stride=10
 const top=floor(END)
 export function summitCanopy(dem){
   const ground=dem.vertices,faces=dem.indices
@@ -105,14 +105,14 @@ export function summitCanopy(dem){
   // Behind the near shoulders the canopy comes and goes in bands of
   // individual crowns, not an opaque mound or extra texture plane.
   // Sparser distant clusters intentionally leave rock ribs visible.
-  for(let clump=0;clump<260&&n+18<=indices.length;clump++){
+  for(let clump=0;clump<260&&n+18<=(budget-shoulderBudget)*3;clump++){
     const column=384+(random()-.5)*(random()<.78?344:552)
     const row=27+20*random()**1.19
     const spread=2.2+random()*5.8
     const stand=.79+random()*.29
     const scale=.67+random()*.61
     const clusters=7+Math.floor(11*random())
-    for(let tree=0;tree<clusters&&n+18<=indices.length;tree++){
+    for(let tree=0;tree<clusters&&n+18<=(budget-shoulderBudget)*3;tree++){
       const a=random()*6.2831853,r=Math.sqrt(random())*spread
       const i=Math.floor(column+Math.cos(a)*r*31/(row+2))
       const j=Math.floor(row+Math.sin(a)*r*.32)
@@ -141,6 +141,60 @@ export function summitCanopy(dem){
         point(px,support(px,pz,j)-.095,pz,dx,.44+.38*random(),dz,0)
       }
       for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
+    }
+  }
+  // Keep short, loose groups on the side slopes the walker actually
+  // sees when looking along the edge. Repurpose a small part of the
+  // original triangle budget, rather than widening the whole forest.
+  // A rear ridge envelope prevents these trees from tracing or changing
+  // the existing summit skyline, even when the walker moves laterally.
+  const horizon=new Float32Array(cols*160),eye=top+1.56
+  for(let c=0;c<cols;c++){
+    let angle=-Math.PI/2
+    for(let j=159;j>=0;j--){
+      const k=(j*cols+c)*stride
+      angle=Math.max(angle,Math.atan2(ground[k+1]-eye,Math.hypot(ground[k],ground[k+2]-END)))
+      horizon[j*cols+c]=angle
+    }
+  }
+  for(let clump=0;clump<146&&n+15<=indices.length;clump++){
+    const side=clump%3===0?-1:1
+    const azimuth=side*(.77+random()*.62)
+    let c0=384
+    while(bearings[c0]<azimuth)c0++
+    while(bearings[c0-1]>azimuth)c0--
+    const row=19+random()*25
+    const broad=.79+.36*random(),stand=.83+.19*random()
+    const clusters=5+Math.floor(9*random())
+    for(let tree=0;tree<clusters&&n+15<=indices.length;tree++){
+      const theta=random()*6.2831853,spread=Math.sqrt(random())*(2.8+4.0*broad)
+      const col=Math.floor(c0+Math.cos(theta)*spread*31/(row+2))
+      const j=Math.floor(row+Math.sin(theta)*spread*.37)
+      if(j<18||j>45)continue
+      const f=6*(j*cols+col)+(random()>.5?3:0)
+      const a=faces[f]*stride,b=faces[f+1]*stride,c=faces[f+2]*stride
+      const t=Math.sqrt(random()),u=1-t,v=random()*t,w=t-v
+      const x=ground[a]*u+ground[b]*v+ground[c]*w
+      const y=ground[a+1]*u+ground[b+1]*v+ground[c+1]*w
+      const z=ground[a+2]*u+ground[b+2]*v+ground[c+2]*w
+      const r=Math.hypot(x,z-END),ny=ground[a+4]*u+ground[b+4]*v+ground[c+4]*w
+      const altitude=ground[a+8]*u+ground[b+8]*v+ground[c+8]*w
+      const creek=ground[a+7]*u+ground[b+7]*v+ground[c+7]*w
+      const drain=ground[a+9]*u+ground[b+9]*v+ground[c+9]*w
+      if(r<102||r>267||ny<.46||altitude>.731||(creek>.08&&Math.abs(drain)<18))continue
+      const size=broad*(.49+random()*.59),height=size*(.40+.28*random())
+      const protectedAngle=Math.min(horizon[(j+5)*cols+col],horizon[(j+5)*cols+col-2],horizon[(j+5)*cols+col+2])
+      if(Math.atan2(y+height-eye,r)+.034>=protectedAngle)continue
+      const first=used,width=size*(.72+.55*random()),phase=6.2831853*random()
+      tint=stand+.09*(random()-.50);variant=random()
+      point(x,y+height,z,ground[a+3]*.41,1,ground[a+5]*.41,1)
+      for(let k=0;k<5;k++){
+        const angle=phase+(k+.28*(random()-.5))*6.2831853/5
+        const dx=Math.cos(angle),dz=Math.sin(angle)
+        const px=x+size*dx,pz=z+width*dz
+        point(px,support(px,pz,j)-.095,pz,dx,.43+.36*random(),dz,0)
+      }
+      for(let k=0;k<5;k++)face(first,first+1+(k+1)%5,first+1+k)
     }
   }
   return {vertices:vertices.slice(0,used*stride),indices:indices.slice(0,n)}
