@@ -14,7 +14,7 @@ export function decodeIkoiwa(buffer){
   for(let i=0;i<n;i++,p+=18){
     const [x,y,z]=[0,2,4].map(k=>v.getInt16(p+k,true)*.001)
     const N=[6,8,10].map(k=>v.getInt16(p+k,true)),s=Math.hypot(...N),kind=v.getUint8(p+12)
-    if(Math.max(Math.abs(x),Math.abs(z))>4.46||Math.abs(y)>2.21||s<10000||![43,66].includes(kind))throw Error('Ikoiwa vertex')
+    if(Math.max(Math.abs(x),Math.abs(z))>4.46||Math.abs(y)>2.21||s<10000||![42,43,58,66].includes(kind))throw Error('Ikoiwa vertex')
     vertices.set([x,y,z,...N.map(d=>d/s),kind,v.getUint8(p+13)/255,
       v.getUint16(p+14,true)/65535,v.getUint16(p+16,true)/65535],i*STRIDE)
   }
@@ -31,14 +31,14 @@ export function placeIkoiwa(mesh,site,groundY){
   for(let i=0;i<vertices.length;i+=STRIDE){
     const [x,y,z,nx,ny,nz]=vertices.subarray(i,i+6)
     const zz=site.z+site.s*(s*x+c*z),xx=path(zz)+site.d+site.s*(c*x-s*z)
-    const g=groundY(xx,zz),foot=y0+(g-y0)*(1.-.48*Math.min(1.,Math.max(0.,y)*.76))
-    copy.set([xx,foot+y*site.s-.27,zz,nx*c-nz*s,ny,nx*s+nz*c],i)
+    const g=groundY(xx,zz),foot=y0+(g-y0)*(1.-.68*Math.min(1.,Math.max(0.,y)*.90))
+    copy.set([xx,foot+y*site.s-.128,zz,nx*c-nz*s,ny,nx*s+nz*c],i)
   }
   return {vertices:copy,indices}
 }
 export async function loadIkoiwa(){
   try{
-    const r=await fetch(new URL('./flora/ikoiwa.yki?v=20261218.3',import.meta.url))
+    const r=await fetch(new URL('./flora/ikoiwa.yki?v=20261219.1',import.meta.url))
     return r.ok?decodeIkoiwa(await r.arrayBuffer()):null
   }catch{return null}
 }

@@ -20,3 +20,33 @@ test('the broad entrance landmark is small, bedded on the far bank and away from
  assert.ok(channel<n*.03&&moss>640&&anchored>300&&above>750,JSON.stringify({channel,n,moss,anchored,above}))
  assert.ok(b.length<160000&&!ikoiwaNear(0))
 })
+
+test('each flatter rock sheet is individually rooted, with separate planted seams',()=>{
+ const {vertices:v,indices:f}=placeIkoiwa(mesh,ikoiwaSites[0],groundY)
+ const n=v.length/10,roots=Int32Array.from({length:n},(_,i)=>i)
+ function parent(i){
+  while(roots[i]!==i){roots[i]=roots[roots[i]];i=roots[i]}
+  return i
+ }
+ for(let i=0;i<f.length;i+=3){
+  const [a,b,c]=f.subarray(i,i+3)
+  roots[parent(c)]=roots[parent(a)]
+  roots[parent(b)]=roots[parent(a)]
+ }
+ const parts=new Map()
+ let leaves=0
+ for(let j=0;j<n;j++){
+  const i=j*10,[x,y,z,,,,k]=v.subarray(i,i+7),r=parent(j)
+  if(k===58)leaves++
+  if(k!==66)continue
+  const h=y-groundY(x,z)
+  if(!parts.has(r))parts.set(r,[h,0])
+  const C=parts.get(r)
+  C[0]=Math.min(C[0],h);C[1]++
+ }
+ assert.equal(parts.size,5)
+ for(const [lowest,number] of parts.values()){
+  assert(lowest<-.64&&number>300,{lowest,number})
+ }
+ assert(leaves>460&&leaves<1500)
+})

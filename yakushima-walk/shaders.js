@@ -684,6 +684,16 @@ void main(){
       if(kind==66){
         float oxide=.57*n(cut*vec2(.091,.14)+.049*coarse)+.43*stria;
         base=mix(base*.83,vec3(.452,.369,.373),smoothstep(.41,.70,oxide)*.51);
+        if(p.z<32.){
+          // The river bench is cool feldspar and charcoal. Weathered
+          // water routes follow the rough faces, not a single pink dome.
+          float shell=smoothstep(.32,.79,.54*mica+.46*stria);
+          float joint=smoothstep(.14,.71,1.-N.y)*smoothstep(.39,.73,oxide+.12*fracture);
+          vec3 slate=mix(vec3(.281,.276,.310),vec3(.554,.551,.557),shell);
+          base=mix(base,slate,.67-.22*moss);
+          base*=1.-.25*joint;
+          wetness=max(wetness,.46*joint);
+        }
         moss*=.22+.57*(1.-smoothstep(.37,.81,N.y));
         wetness=max(wetness,.16+.42*fracture);
       }
@@ -1407,6 +1417,7 @@ void main(){
     if(kind==10||kind==23||kind==66||(kind==0&&p.z>545.&&layer<.5)){
       float value=dot(tint,vec3(.29,.61,.10));
       tint=mix(tint*.73,vec3(value*.71+.132)*vec3(1.040,.980,.944),.88);
+      if(kind==66&&p.z<32.)tint=mix(tint*.80,vec3(.897,.903,.973)*(value*.70+.11),.72);
     }else if(layer<1.5){
       tint*=1.-wetness*.34;
       if(kind==35)tint=mix(tint,vec3(.343,.283,.202),.31);
