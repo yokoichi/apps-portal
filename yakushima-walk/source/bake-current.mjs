@@ -102,4 +102,3 @@ const result=Buffer.concat([bytes,deflateSync(atlas,{level:9})])
 const dest=process.argv[2]||'yakushima-walk/materials/river-current.ywf'
 writeFileSync(dest,result)
 console.log(dest,result.length,'compressed bytes;',groundAndWater.length,'triangle inputs')
-

@@ -11,7 +11,7 @@
 - [環境省の楠川歩道の調査](https://www.env.go.jp/content/900493093.pdf#page=12)に沿い、不揃いな敷石と土、排水の隙間を残す。太鼓岩直下の急坂では敷石に見せず、土と露出した根・岩にした。
 - [横田裕市の現地写真](https://www.boredpanda.com/forest-photography-shiratani-unsuikyo-yuichi-yokota/)で、湿った苔・岩の重なり、木肌、谷の濃淡を比較。写真はゲーム素材には使用していない。苔むす森の小さな流れは雨水をイメージした演出で、白谷川本流の渡渉とは別。
 - [Forest Deer](https://developers.tripo3d.com/en/showcase/forest-deer)で光と手前から奥への植生の重なり、[Sierra Water](https://patch.gg/rehan/sierra-water)で水深と流れの見せ方を確認。作例のコードや素材は取り込んでいない。太鼓岩の稜線は既存の標高データのまま、樹冠と風景の影、谷を通る水の反射の一部を更新した。詳細なデータ出典は [terrain/credits.txt](../terrain/credits.txt)。
- 
+
 ## 公開前に確認したこと
 
 - ブラウザで等倍の通し歩行と各速度、11地点のカメラ方向とタッチ操作、音量・撮影・静止画を確認。スマートフォンは画面設定での確認で、物理端末の実測ではない。
