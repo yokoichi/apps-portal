@@ -98,15 +98,17 @@ export function soundscape(onInterrupted,volume=100) {
     })()
     return seedJob
   }
-  function getRiver(){
-    return riverJob??=read('brook-start','1','high',13400).catch(error=>{
-      // A working short clip is better than putting another large
-      // request in front of the scene files on a stalled mobile link.
-      if(seedMain&&(error?.name==='TimeoutError'||error?.name==='AbortError'))return null
+  function getRiver(priority='high'){
+    return riverJob??=read('brook-start','1',priority,13400).catch(error=>{
+      // A working short clip is better than another large request on
+      // a stalled link, but the fallback is not a successful download.
+      // Keep it playing while allowing a long take on reconnect.
+      if(seedMain&&(error?.name==='TimeoutError'||error?.name==='AbortError'))throw error
       return read('river','','low',8900)
-    }).then(raw=>riverBuffer=raw?loopBuffer(raw):seedMain).catch(e=>{
+    }).then(raw=>riverBuffer=loopBuffer(raw)).catch(error=>{
       riverJob=null
-      throw e
+      if(seedMain)allowRetry('brook',error)
+      throw error
     })
   }
   function prepareCloseWater(key){
@@ -305,6 +307,7 @@ export function soundscape(onInterrupted,volume=100) {
       }
       failedClose.clear()
       const priorityWater=upcomingWater(z)??'ford'
+      retryAt.delete('brook')
       const essential=getRiver()
       // The two short CC0 takes are decoded only on a trusted click.
       // They make the river and falls audible even if a low-bandwidth
@@ -347,6 +350,7 @@ export function soundscape(onInterrupted,volume=100) {
     const redirect=t-jumpedAt<.68
     const field=soundField(z,yaw,offset)
     for(const [name,driveLayer] of Object.entries(wet))driveLayer(field[name],t,redirect)
+    if(z<104&&takeRetry('brook',t))getRiver('low').catch(()=>{})
     const nextWater=upcomingWater(z)
     if(nextWater){
       if(takeRetry('water/'+nextWater,t)){closeJobs.delete(nextWater);failedClose.delete(nextWater)}
