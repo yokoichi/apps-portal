@@ -126,6 +126,7 @@ export class Mesh {
     // the existing lower profile instead of lowering the walking surface.
     const bed=seat==='attached'||kind===FIXING||kind===CROWN?null:groundY(x,z)
     const buried=seat==='outcrop'?max(0,y-ry-bed+.065):0
+    const bankRock=seat==='rockbank'
     if(bed!==null&&seat!=='outcrop')y=min(y,bed+ry*.72-.026)
     const seed=this.R()*8,rough=kind===STEP?.14:.21
     const a0=this.R()*.72-.36
@@ -142,6 +143,18 @@ export class Mesh {
         const top=kind===STEP?Math.max(0,vertical-.56)*.6:0
         const p=[x+rx*t*dx,y+ry*(vertical-top+.13*cos(seed)*t*dx)-buried*max(0,-f)**1.45,
           z+rz*t*dz+rx*t*dx*a0]
+        if(bankRock){
+          // Angular weathered outcrop, not a nearly spherical pebble.
+          // Extend the lower shoulder into the exact heightfield at its
+          // own X/Z location, not merely the centre beneath the rock.
+          const facet=(.065*cos(3*a+.49*seed)+.11*sin(5*a-.66*seed))*t
+          p[0]+=facet*rx*dx
+          p[2]+=facet*rz*dz
+          p[1]+=.086*ry*t*sin(a*2+seed)
+          const g=groundY(p[0],p[2])
+          if(f<-.10)p[1]=min(p[1],g-.088)
+          else if(f<.20)p[1]=min(p[1],g+.08+.48*ry*smooth(-.11,.20,f))
+        }
         const n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
         this.point(p,n,kind,shade*(.70+.3*f),seed,f)
         if(rim&&f>.24&&f<.99&&sin(a*3.7+k/2+seed)>-.38)etched.push([p,n])
@@ -615,6 +628,18 @@ function waterways(m,base){
     [11.41,138.91,2.01,1.31,.97],[13.02,139.61,2.62,1.51,1.23],[15.4,140.31,2.31,1.37,1.15]]){
     bankLedge(m,d,z,rx,rz,h,3861+Math.round(d*268))
   }
+  // Upstream bank has longer, low exposed tiers. The foot of each
+  // terrace is welded to the real river cut and the moss follows its
+  // actual surface. Narrow gaps between tiers show the water.
+  for(const [d,z,rx,rz,h] of [[-4.8,130.25,1.22,.68,1.02],[-6.45,129.85,1.53,.74,1.37],
+    [-8.63,129.36,1.59,.81,1.18],[-10.55,129.4,1.81,.73,1.01]]){
+    bankLedge(m,d,z,rx,rz,h,7616-Math.round(d*724))
+  }
+  for(const [d,z,bend,run] of [[-6.54,129.19,.58,1.3],[-8.83,128.57,-.57,1.46]]){
+    const P=(a,b,y)=>{const zz=z+b,xx=path(zz)+d+a;return [xx,groundY(xx,zz)+y,zz]}
+    m.tube([P(-bend*.60,-.46,-.17),P(bend*.31,-.11,.23),P(bend,.36,.14),
+      P(bend*.68,run,-.15)],[.234,.164,.089,.024],ROOT,10,.85,.61,3.7+d*.19)
+  }
   // Exposed cushions interrupt the moving reflections into separate runs.
   const eddies=random(209451)
   for(const [d,v,a] of [[2.5,.04,.44],[3.78,-.39,.61],[5.1,.35,.68],[6.33,-.52,.53],[8.21,.29,.80],
@@ -777,7 +802,11 @@ function forest(m,base) {
         // boulder where its visible side hangs out over a deep cut.
         if(baseHeight-foot>max(.59,size*.81))pivot=min(pivot,foot+h*.48)
       }
-      const first=m.m,y=m.rock([point[0],pivot,z],size,h,reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim)
+      const fixed=size>.54&&D>2.2&&!wetBank(d,z,.48)&&
+        ((z>266&&z<315)||(z>426&&z<532))
+      // Only shape the large dry bank rocks off the walking corridor.
+      const first=m.m,y=m.rock([point[0],pivot,z],size,h,reach,ROCK,.76+.38*R(),
+        D<6&&size>.3?8:5,rim,fixed?'rockbank':'ground')
       if(i%8===0&&D<8&&!wetBank(d,z,.27)){
         const p=[point[0],y+h*.89,z],scale=.25+.38*R()
         const seat=m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
@@ -1141,7 +1170,7 @@ function sights(m,base) {
       const z=286+R()*13,d=-2.58-R()**1.5*5.36,point=[path(z)+d,surface(d,z),z]
       const k=.31+R()*.88
       if(i%2===0){
-        m.rock(shift(point,0,-.26*k,0),k,k*(.55+R()*.75),k*.92,ROCK,.86+R()*.32,11,.81)
+        m.rock(shift(point,0,-.26*k,0),k,k*(.55+R()*.75),k*.92,ROCK,.86+R()*.32,11,.81,'rockbank')
         mossMat(m,shift(point,0,-.02,0),k*.91,k*.7,1.13,i%4===0)
       }
       fern(m,point,.3+R()*.69)

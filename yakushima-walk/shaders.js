@@ -1,7 +1,7 @@
 // Sky, opaque surfaces and a cached directional depth map. Render in
 // scene-linear light, then compress highlights for ordinary sRGB screens.
 import {SCRAMBLE_START,SCRAMBLE_END} from './trail.js?v=7'
-import {summitAtmosphere} from './summit-atmosphere.js?v=1'
+import {summitAtmosphere} from './summit-atmosphere.js?v=3'
 import {waterOptics} from './optics.js?v=13'
 import {materialLight,contactLight} from './lighting.js?v=8'
 import {cloudVolume,cloudFormation} from './atmosphere.js?v=8'
@@ -273,6 +273,13 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   vec3 layer=mix(vec3(.42,.54,.655),vec3(1.57,1.46,1.139),pow(strike,.92));
   float cloud=cloudFormationAt(p+sun*max(0.,(225.-p.y)/sun.y));
   trees*=layer*(.692+.315*(1.-smoothstep(.17,.59,cloud)));
+  // Larger wet/dry stands blend across the photogrammetric relief
+  // without replacing real folds with regular procedural texture.
+  float sheltered=smoothstep(.18,.69,(1.-slope.y)*.47+hill*.38+forestPatch*.15);
+  float coolStand=sheltered*smoothstep(.38,.71,hill*.67+forestPatch*.33);
+  float warmStand=(1.-sheltered)*smoothstep(.37,.71,vegetation)*pow(strike,.68);
+  trees*=mix(vec3(1.),vec3(.78,.91,1.11),coolStand*.62);
+  trees*=mix(vec3(1.),vec3(1.17,1.09,.84),warmStand*.65);
   float aerial=1.-exp(-dist*.00098);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
   float hazeRay=.85+.18*smoothstep(-.28,.14,dir.y);
@@ -317,7 +324,7 @@ void main(){
     return;
   }
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
-  bool leaf=cutout||kind==19||kind==28||kind==49||kind==50;
+  bool leaf=cutout||kind==19||kind==28||kind==49||kind==50||kind==54;
   if(cutout&&leafMask(uv,kind)<.375)discard;
   if((kind>=18&&kind<=23)||kind==28){
     float grainFade=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
@@ -570,6 +577,15 @@ void main(){
       float detail=(1.-smoothstep(2.8,9.,dist))*leafInk;
       N=normalize(N-(t*dxLeaf+b*dyLeaf)*detail*1.30);
     }
+  } else if(kind==54){
+    if(dot(N,dir)>0.)N=-N;
+    float rib=1.-smoothstep(.014,.052,abs(uv.x-.5));
+    float vein=1.-smoothstep(.022,.19,abs(fract(uv.y*10. + abs(uv.x-.5)*2.4)-.5));
+    float age=clamp(.61*lightness+.23*tile.g+.16*fine.b,0.,1.);
+    vec3 shade=mix(vec3(.061,.174,.072),vec3(.345,.537,.164),smoothstep(.40,.85,age));
+    base=shade*(.87+.13*uv.y)+vec3(.041,.062,.013)*vein;
+    base=mix(base,vec3(.363,.477,.148),rib*.63);
+    gloss=.17;rough=.35+.20*breakup;wetness=.58;
   } else if(kind==51){
     float stalk=.39*coarse+.36*fine.r+.25*tile.b;
     base=mix(vec3(.059,.068,.036),vec3(.282,.244,.093),smoothstep(.27,.77,stalk));
@@ -764,7 +780,40 @@ void main(){
     base=mix(base,base*vec3(1.01,.81,.65),iron*.27);
     float darkBand=smoothstep(.58,.77,stratum)*smoothstep(.29,.60,coarse);
     base*=1.-.17*darkBand;
-    gloss+=.10*quartz*(1.-darkBand);
+    // The old slab is pale only on its high, dry faces. Dark pools
+    // collect in shallow depressions and continue into the worn split.
+    float eroded=n(p.xz*vec2(.15,.23)+vec2(1.74,-.068)+.061*tile.b);
+    float dryRim=smoothstep(.09,.76,.72*N.y+.28*coarse);
+    float puddle=smoothstep(.49,.77,.68*eroded+.32*coarse+.18*split)*dryRim;
+    float seam=smoothstep(.42,.79,n(vec2((p.x+p.z*.61)*.79,p.y*1.42-p.z*.20))
+      +.15*tile.b-.06)*smoothstep(.30,.63,eroded);
+    base=mix(base,base*vec3(.55,.65,.64),max(.34*puddle,.37*seam));
+    float lichen=smoothstep(.62,.86,.53*tile.g+.31*fine.b+.16*eroded)
+      *smoothstep(.30,.68,coarse)*(1.-smoothstep(.26,.58,puddle));
+    base=mix(base,vec3(.335,.389,.246),lichen*.52);
+    wetness=max(wetness,puddle*.72);
+    rough=mix(rough,.29,puddle*.65);
+    gloss+=.10*quartz*(1.-darkBand)+.12*puddle;
+  }
+  if(dist<36.&&p.z>120.&&p.z<151.&&
+    (kind==0||kind==1||kind==18||kind==26||kind==30||kind==43||kind==52)){
+    // The capillary band follows the crossing's river cut, rather than
+    // painting every rock beside the trail equally. Water geometry and
+    // transparency are unchanged.
+    float pathX=(4.*sin(p.z*.071)-1.65*sin(p.z*.139)+6.*sin(p.z*.034))*smoothstep(90.,123.,p.z);
+    float shoreX=p.x-pathX;
+    float centre=134.1+1.34*sin(.206*shoreX)+.133*shoreX+.3*sin(.73*shoreX);
+    float breadth=1.56+.38*sin(.26*shoreX+.41)+.10*cos(1.14*shoreX);
+    float freeboard=p.y-(6.25-.056*shoreX+.022*sin(.38*shoreX));
+    float flood=(1.-smoothstep(.50,2.20,abs(p.z-centre)-breadth))
+        *(1.-smoothstep(.21,1.06,freeboard+.21*(tile.r-.5)));
+    float rockSkin=kind==26||kind==30||kind==52||kind==1?1.:.63;
+    float edge=(1.-smoothstep(.052,.186,abs(freeboard-.16+.19*(coarse-.5))))*flood;
+    base=mix(base,base*vec3(.67,.815,.85),flood*.52*rockSkin);
+    base=mix(base,base*vec3(.66,.75,.56),edge*.41*rockSkin);
+    rough=mix(rough,.31,flood*.76*rockSkin);
+    gloss=max(gloss,.27*flood*rockSkin);
+    wetness=max(wetness,.83*flood*rockSkin);
   }
   float mossResponse=kind==18||kind==28||kind==43||kind==45?1.:moss;
   float dew=.0;
@@ -797,6 +846,16 @@ void main(){
   // Shaded wood has green-blue diffuse fill only; sunlight through the
   // broken upper canopy brings back the crisp chartreuse at leaf edges.
   fill*=mix(vec3(1.),vec3(.72,.90,.868)+vec3(.16,.12,.032)*beam,rockGrove*.83);
+  // Soft opposing sky windows interrupt the wall of uniform shadow.
+  // Blend in world coordinates so they are stable through a camera turn.
+  float pocketLight=0.;
+  if(grove>.03){
+    vec2 w0=(p.xz-vec2(-6.1,292.5))*vec2(.118,.09);
+    vec2 w1=(p.xz-vec2(4.1,281.9))*vec2(.146,.126);
+    float lowLight=(1.-smoothstep(16.,35.,dist))*.48+.52;
+    pocketLight=max(.86*exp(-dot(w0,w0)),exp(-dot(w1,w1)))*grove*lowLight;
+    fill+=pocketLight*vec3(.10,.26,.17)*(.42+.58*top);
+  }
   vec3 direct=mix(vec3(2.94,2.417,1.64),vec3(2.84,2.58,1.70),rockGrove*.64)*face*beam;
   vec2 nearWindow=(p.xz-vec2(1.12,296.4))*vec2(.245,.16);
   vec2 farWindow=(p.xz-vec2(-3.23,312.5))*vec2(.185,.115);
@@ -808,7 +867,7 @@ void main(){
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
-  if(leaf)r=kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
+  if(leaf)r=kind==54?rough:kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
   bool mature=kind==44||kind==47;
   float barkWet=smoothstep(.52,.77,coarse*.57+.43*tile.b);
   if(mature)r=max(r,.77-.22*barkWet);
@@ -847,9 +906,20 @@ void main(){
   if(kind==4||kind==24||kind==27)c=mix(c,base*base,(kind==24||kind==27)?.79:.67);
   if(kind==15)c+=vec3(.1,.17,.16)*(.23+.54*(1.-tile.r));
   vec3 col=tone(c);
+  if(dist<25.&&forestMood>.04&&(kind==18||kind==43||kind==49||kind==54)){
+    // Cool reflected light in the near shadows; preserve the contrast
+    // between leaf surfaces, deep hollows and rain-dark wood.
+    float pocket=1.-smoothstep(.13,.51,col.g);
+    float growth=.49+.51*smoothstep(.24,.73,breakup);
+    col+=vec3(.012,.047,.019)*growth*pocket*forestMood*(1.-smoothstep(8.,25.,dist));
+  }
   float humid=1.-smoothstep(1.75,12.2,p.y-eye.y);
   float fogScale=(.017+.0085*garden)*(.69+.42*humid)*(1.-.92*openness);
   fogScale*=mix(1.,.88,forestMood);
+  // Give the near trunks true contrast; light from gaps is visible only
+  // across the middle of the forest, not as a milky camera overlay.
+  fogScale*=1.+pocketLight*.37*smoothstep(7.,19.,dist);
+
   float mist=1.-exp(-pow(dist*fogScale,1.47));
   mist=mix(mist,1.,smoothstep(37.5,52.,dist)*(1.-openness));
   vec3 fog=mix(mix(vec3(.477,.564,.574),vec3(.427,.561,.581),humid),vec3(.70,.819,.905),openness);
