@@ -24,6 +24,7 @@ import {catchment} from './hiryu-ridge.js?v=20261219.1'
 import {END, SCRAMBLE_START, SCRAMBLE_END, scramble, path, floor, limit, clamp, mix, band, smooth} from './trail.js?v=7'
 import {paintAncientGrove} from './ancient-grove.js?v=20261219.1'
 import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
+import {isRoundHiryuWetStone,shapeHiryuCap} from './hiryu-stone-caps.js?v=20261219.1'
 import {buildHiryu} from './cascade-sculpt.js?v=20261219.1'
 import {packKuguriTimbers,protectsCedarFooting} from './kuguri-timber.js?v=20261219.1'
 import {plank,approachZ,boardwalkAt} from './board-grain.js?v=20261219.1'
@@ -615,6 +616,10 @@ export function shelterSprigs(m,base){
 function waterways(m,base){
   const here=z=>z>=base&&z<base+SPAN
   const R=m.R
+  const waterLip=(x,z)=>{
+    const f=stream(z),u=x-path(z)-f.x
+    return f.h+.04*sin(u*3.1+z*4.35)+.03*cos(z*3-u*6.0)
+  }
   if(here(37))buildHiryu(m,{path,floor,stream,groundY,random})
   if(here(32)){
     // Moss cushions on emerged rocks divide the current into shorter,
@@ -622,7 +627,7 @@ function waterways(m,base){
     const mossR=random(182793)
     for(const [z,d,size] of [[29.8,.75,1.04],[31.83,-.86,.83],[32.9,1.33,.62],[34.42,.34,.98],[36.4,-.56,1.18]]){
       const r=stream(z),x=path(z)+r.x+d,p=[x,r.h-size*.28,z]
-      const first=m.m
+      const first=m.m,firstVertex=m.n
       m.rock(p,size,size*.65,size*.87,ROCK,.70+.14*mossR(),11,1.25,'outcrop')
       const last=first+7*11*6
       for(let n=0;n<5;n++){
@@ -632,6 +637,7 @@ function waterways(m,base){
         f[1]=Number.isFinite(contact)?contact-size*w*.16:p[1]
         m.rock(f,size*w,size*w*.55,size*w*.9,MOSS,.70+.24*mossR(),8,.66,'attached')
       }
+      if(Math.abs(z-31.83)<.002)shapeHiryuCap(m,firstVertex,p,waterLip,false)
       wake(m,p,size,1379+Math.round(z*646),[.034,-.999],(u,k)=>{
         const s=stream(k),e=u-path(k)-s.x
         return s.h+.034*sin(e*3.1+k*4.35)+.03*cos(k*3-e*6)
@@ -645,7 +651,8 @@ function waterways(m,base){
       if(abs(d)<.92&&z>55&&z<89)continue
       const a=.14+R()*.51,p=[path(z)+d,r.h-a*.47,z]
       const height=a*(.82+R()*.3)
-      const y=m.rock(p,a,height,a*.81,WET_STONE,.85+R()*.36,8,.16,a>.40?'outcrop':'ground')
+      const first=m.n,y=m.rock(p,a,height,a*.81,WET_STONE,.85+R()*.36,8,.16,a>.40?'outcrop':'ground')
+      if(isRoundHiryuWetStone(p[0],z))shapeHiryuCap(m,first,p,waterLip,true)
       if(y+height>r.h+.016)wake(m,p,a,Math.round(z*3211+i),[.039,-.999],(x,z)=>{
         const f=stream(z),u=x-path(z)-f.x
         return f.h+.04*sin(u*3.1+z*4.35)+.03*cos(z*3-u*6.0)
