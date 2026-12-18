@@ -1,5 +1,6 @@
 // User-triggered field recording mix. No audio payloads at launch.
 import {smooth} from './trail.js?v=7'
+import {WATER_SEED} from './sound-seed.js?v=20261219.1'
 import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,upcomingWater,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
 import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
@@ -49,6 +50,7 @@ export function soundscape(onInterrupted,volume=100) {
   let nextBird=Infinity,nextLayer=0,birdCountry=false,lastPhrase=-1
   let riverBuffer,riverJob,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
   const closeBuffers=new Map(),closeJobs=new Map(),failedClose=new Set()
+  let seedJob,seedMain,seedFall
   let intent=0,started=false,fade,releaseRoute,activeTime=0,previousZ=null,jumpedAt=-Infinity
   const stepBanks=new Map(),recentSteps=new Set()
   async function read(name,revision='',priority='auto',timeout=7000){
@@ -57,18 +59,29 @@ export function soundscape(onInterrupted,volume=100) {
     if(!response.ok)throw Error('Field recording unavailable')
     return ctx.decodeAudioData(await response.arrayBuffer())
   }
-  function loopBuffer(raw,range){
+  function loopBuffer(raw,range,only){
     const r=raw.sampleRate
     const left=Math.round((range?.[0]??0)*r)+Math.round(.050*r)
     const right=Math.min(raw.length,Math.round((range?.[1]??raw.duration)*r))-Math.round(.062*r)
-    const channels=Math.min(2,raw.numberOfChannels)
-    const out=Array.from({length:channels},(_,k)=>stitchLoop(raw.getChannelData(k),left,right,Math.round(.72*r)))
+    const channels=only===undefined?Math.min(2,raw.numberOfChannels):1
+    const out=Array.from({length:channels},(_,k)=>stitchLoop(raw.getChannelData(only??k),left,right,Math.round(.72*r)))
     if(!out[0].length)throw Error('Incomplete water recording')
     // Downmix these nearly coincident source tracks before positioning.
     // Otherwise a stereo panner partially sums both channels when turning.
     const buffer=ctx.createBuffer(1,out[0].length,r),y=buffer.getChannelData(0)
     for(let i=0;i<y.length;i++)y[i]=channels===2?.5*(out[0][i]+out[1][i]):out[0][i]
     return buffer
+  }
+  function prepareSeed(){
+    if(!seedJob)seedJob=(async()=>{
+      const packed=Uint8Array.from(atob(WATER_SEED),v=>v.charCodeAt(0))
+      const raw=await ctx.decodeAudioData(packed.buffer)
+      if(raw.numberOfChannels!==2||raw.duration<5)throw Error('Short water fallback unavailable')
+      seedMain=loopBuffer(raw,undefined,0)
+      seedFall=loopBuffer(raw,undefined,1)
+      return true
+    })()
+    return seedJob
   }
   function getRiver(){
     return riverJob??=read('brook-start','1','high').catch(()=>read('river','','high')).then(raw=>riverBuffer=loopBuffer(raw)).catch(e=>{
@@ -154,7 +167,7 @@ export function soundscape(onInterrupted,volume=100) {
       drive(gain.gain,floor,t,fade)
     }
   }
-  const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,fieldLayer(()=>closeBuffers.get(k)||riverBuffer)]))
+  const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,fieldLayer(()=>closeBuffers.get(k)||(k==='fall'?seedFall:null)||riverBuffer||seedMain)]))
   const breeze=Object.fromEntries(['canopy','ridge'].map(k=>[k,fieldLayer(()=>windBuffers?.get(k))]))
   function birdCall(at,yaw,forest,z,position){
     const R=Math.random
@@ -270,10 +283,14 @@ export function soundscape(onInterrupted,volume=100) {
       failedClose.clear()
       const priorityWater=upcomingWater(z)??'ford'
       const essential=getRiver()
-      try{await essential}catch(error){
-        // A failed base recording can still start from the smaller
-        // positional collection. Don't race it against the successful
-        // base on a marginal connection and starve both responses.
+      // The two short CC0 takes are decoded only on a trusted click.
+      // They make the river and falls audible even if a low-bandwidth
+      // tab is still downloading all the landscape. Longer takes blend
+      // in on arrival without interrupting a playing loop.
+      try{
+        if(!riverBuffer&&!seedMain)await Promise.any([essential,prepareSeed()])
+        else essential.catch(()=>{})
+      }catch(error){
         if(token!==intent)return
         if(!await prepareCloseWater(priorityWater))throw error
         riverBuffer=closeBuffers.get(priorityWater)
