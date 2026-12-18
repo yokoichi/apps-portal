@@ -216,22 +216,39 @@ audioButton.addEventListener('click',async()=>{
     announce('自然音を再生できません','もう一度タップしてみてください。')
   }
 })
-$('#photo').addEventListener('click',()=>{
-  if(!renderer)return
+let photoPending=false
+$('#photo').addEventListener('click',async()=>{
+  if(!renderer||photoPending||slides)return
   halt()
-  renderer.quality(1);renderer.draw(view,clock)
-  renderer.quality(quality)
-  const fromTerrain=renderer.showsRealSummit(view.z)
-  canvas.toBlob(blob=>{
-    if(!blob){announce('撮影できませんでした');return}
+  const imageView={...view},frameClock=clock,locationName=STOPS[stage]?.name||'白谷雲水峡'
+  photoPending=true
+  const button=$('#photo')
+  button.setAttribute('aria-busy','true')
+  let timer
+  try{
+    if(renderer.preparePhoto)await Promise.race([
+      renderer.preparePhoto(imageView.z),
+      new Promise(resolve=>{timer=setTimeout(resolve,630)})
+    ])
+    if(slides)return
+    renderer.quality(1)
+    try{renderer.draw(imageView,frameClock)}finally{renderer.quality(quality)}
+    const fromTerrain=renderer.showsRealSummit(imageView.z)
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.95))
+    if(!blob||slides){if(!slides)announce('撮影できませんでした');return}
     if(photoUrl)URL.revokeObjectURL(photoUrl)
     $('#photoTerrainCredit').hidden=!fromTerrain
     photoUrl=URL.createObjectURL(fromTerrain?withTerrainAttribution(blob):blob)
     $('#snapshot').src=photoUrl
     $('#save').href=photoUrl
-    $('#save').download='屋久島-'+STOPS[stage].name+'-'+Date.now()+'.jpg'
+    $('#save').download='屋久島-'+locationName+'-'+Date.now()+'.jpg'
     openModal('#photoDialog')
-  },'image/jpeg',.95)
+  }catch{announce('撮影できませんでした','景色が表示されてから、もう一度お試しください。')}
+  finally{
+    clearTimeout(timer)
+    photoPending=false
+    button.removeAttribute('aria-busy')
+  }
 })
 
 function canWalk(){return started&&!slides&&!document.querySelector('dialog[open]')}

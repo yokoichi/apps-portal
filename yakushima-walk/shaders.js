@@ -454,7 +454,7 @@ void main(){
   faceNormal*=inversesqrt(max(dot(faceNormal,faceNormal),1e-12));
   if(dot(faceNormal,N)<0.)faceNormal=-faceNormal;
   bool stoneFace=kind==1||kind==8||kind==10||kind==23||kind==26||
-    kind==35||kind==36||kind==41||kind==52||kind==66;
+    kind==35||kind==36||kind==41||kind==52||kind==66||kind==72;
   float misaligned=stoneFace?(1.-smoothstep(.23,.86,dot(N,faceNormal))):0.;
   vec3 planar=mix(N,faceNormal,misaligned*.92);
   vec3 axes=planar*planar;
@@ -864,6 +864,19 @@ void main(){
     base=mix(vec3(.153,.064,.029),vec3(.613,.393,.170),smoothstep(.24,.72,autumn));
     base=mix(base,vec3(.24,.327,.112),.54*smoothstep(.57,.76,tile.r));
     gloss=.046;
+  } else if(kind==70||kind==71){
+    if(dot(N,dir)>0.)N=-N;
+    vec2 at=vec2(uv.x*3.7+p.z*.034,uv.y*.87+p.x*.14);
+    float orange=smoothstep(.21,.74,.58*n(at*.58)+.27*n(at*2.48)+.15*fine.b);
+    float grain=smoothstep(.51,.79,n(at*vec2(3.8,1.56)));
+    vec3 under=mix(vec3(.296,.128,.067),vec3(.666,.315,.139),orange);
+    vec3 peel=mix(vec3(.160,.088,.057),vec3(.474,.311,.225),fine.r);
+    base=mix(under,peel,kind==71?.77:grain*.31);
+    float mossLine=smoothstep(.67,.87,coarse+.096*tile.b)*(1.-smoothstep(.55,3.2,p.y-eye.y));
+    base=mix(base,vec3(.143,.242,.097),mossLine*.37);
+    gloss=kind==71?.086:.36;
+    wetness=kind==71?.23:.43;
+    rough=kind==71?.78:.47+.18*grain;
   } else if(kind==64){
     if(dot(N,dir)>0.)N=-N;
     // Amber-red cavities and old ruptures where the root arches over
@@ -886,6 +899,19 @@ void main(){
     base*=1.-.26*damp-.105*streak;
     base=mix(base,vec3(.257,.329,.195),smoothstep(.68,.90,tile.r+.16*damp)*.17);
     wetness=damp*.39;rough=.86;gloss=.037;
+  } else if(kind==72){
+    vec2 cut=vec2(p.x*.76+p.z*.49,p.z*.84-p.x*.41);
+    float grainBand=n(cut*vec2(1.61,.46)+p.y*.59);
+    float damp=smoothstep(.34,.79,.48*tile.r+.35*coarse+.17*grainBand);
+    float oxide=smoothstep(.41,.77,.57*grainBand+.43*n(cut*.91));
+    float edge=1.-smoothstep(.4,.98,N.y);
+    float mica=smoothstep(.54,.88,.63*fine.g+.37*tile.b);
+    base=mix(vec3(.242,.231,.203),vec3(.467,.455,.397),.39*breakup+.34*grainBand+.27*oxide);
+    base=mix(base,vec3(.553,.515,.458),mica*.18);
+    moss=smoothstep(.51,.78,.62*damp+.22*edge+.16*n(st*.34))*(.42+.58*edge);
+    base=mix(base,vec3(.204,.273,.126),.63*moss);
+    wetness=.20+.39*damp;rough=.65-.12*damp-.14*mica;gloss=.10+.14*mica;
+    layer=0.;scale=.71;scan=.49;
   } else if(kind==62){
     float facingGlass=abs(dot(dir,N));
     float patina=smoothstep(.47,.78,.50*tile.r+.31*fine.r+.19*coarse);
@@ -1181,7 +1207,7 @@ void main(){
   if(diffuseMix>.007&&dist<52.&&p.z>12.&&p.z<546.){
     // Fold dynamic direct light over the baked skylight access. The
     // bake can color the shade but never moves a cast shadow or a beam.
-    bool woodWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64;
+    bool woodWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71;
     float upper=leaf?.81:woodWall?.48+.43*smoothstep(.13,.62,uv.y):.16+.17*(1.-top);
     float influence=smoothstep(12.,23.,p.z)*(1.-smoothstep(528.,546.,p.z));
     influence*=(1.-openness)*(1.-smoothstep(38.,52.,dist));

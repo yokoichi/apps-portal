@@ -1,3 +1,5 @@
+import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=1'
+
 import {placeNamedTree,namedTreePlaque} from './named-trees.js?v=1'
 import {scrambleRibs} from './scramble-ribs.js?v=1'
 import {summitShoulder} from './taikoiwa-slab.js?v=1'
@@ -788,6 +790,7 @@ function forest(m,base) {
   const room=(d,z,r)=> {
     if(z>543||abs(d)<1.56+r*1.4)return false
     if(z>213&&z<235&&d>0&&d<10)return false
+    if(z>101.9&&z<105.4&&d<0&&d>-4.47&&r>.17)return false
     // Keep the front of the three reconstructed old-growth figures
     // visible without thinning the surrounding background forest.
     if(z>352&&z<361.4&&d<0&&d>-5.41&&r>.16)return false
@@ -920,6 +923,10 @@ function footway(m,base) {
         }
       }
     } else if(s%2===0&&z>17&&z<SCRAMBLE_START){
+      // Consume the old dressing's random sequence in this short region
+      // but don't keep its stone steps. Nearby forest and crossing stay put.
+      const discard=kusugawaSegment(z),n=m.n,f=m.m
+
       if(z>260&&z<329){
         const Q=random(824733+Math.round(z*132))
         const exposure=.53+.32*sin(z*.762)+.15*sin(z*1.81)
@@ -960,6 +967,7 @@ function footway(m,base) {
           }
         }
       }
+      if(discard){m.n=n;m.m=f}
     }
   }
 }
@@ -1371,6 +1379,8 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
   terrain(m,base)
   if(base<END){
     footway(m,base)
+    stoneWalk(m,base,SPAN,{path,floor,groundY,wetBank})
+
     roughClimb(m,base)
     scrambleRibs(m,base,SPAN,{path,floor,limit,groundY,random})
     forest(m,base)

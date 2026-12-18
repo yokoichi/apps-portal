@@ -1,3 +1,4 @@
+import {himesharaSites,himesharaNear,loadHimeshara,placeHimeshara} from './himeshara.js?v=1'
 import {loadNamedTrees,namedTreesNear,namedTreesChunk} from './named-trees.js?v=1'
 import {ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa} from './ikoiwa.js?v=1'
 import {meshBounds,visibleBounds} from './mesh-bounds.js?v=1'
@@ -687,7 +688,8 @@ export function createRenderer(canvas) {
   const evergreen=plantLayer(evergreenSites,evergreenNear,loadEvergreen,placeEvergreen,8)
   const arches=plantLayer(mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough,14)
   const firstGranite=plantLayer(ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa,14)
-  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite]
+  const copperTree=plantLayer(himesharaSites,himesharaNear,loadHimeshara,placeHimeshara,13)
+  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree]
   let rootedTrees=null,treeTask=null
   function landmarkTreesReady(){
     if(!treeTask)treeTask=loadYakusugi().then(p=>{
@@ -1001,6 +1003,27 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,ikoiwaReady:firstGranite.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  function preparePhoto(z){
+    // Optional visual assets are normally ready before the walker
+    // reaches them. A direct route jump can still make the first
+    // photograph race their network fetch, so give them one bounded
+    // opportunity. The original playable fallback may still be saved.
+    const tasks=[]
+    if(z>21)tasks.push(detailsReady())
+    if(diffuseNear(z))tasks.push(diffuseReady())
+    if(z>525)tasks.push(summitReady(),valleyReady())
+    if(heroNear(z))tasks.push(heroReady())
+    if(floraNear(z))tasks.push(floraReady())
+    if(mossBakeNear(z))tasks.push(mossReady())
+    if(yakusugiNear(z))tasks.push(landmarkTreesReady())
+    if(namedTreesNear(z))tasks.push(namedTreesReady())
+    if(deadwoodNear(z))tasks.push(deadwoodReady())
+    for(const [near,part] of [[understoryNear,understory],[midstoryNear,midstory],
+      [livingNear,living],[rockNear,stone],[evergreenNear,evergreen],
+      [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree]])
+      if(near(z))tasks.push(part.ready())
+    return Promise.allSettled(tasks)
+  }
+  return {draw,ready,preparePhoto,antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,ikoiwaReady:firstGranite.ready,himesharaReady:copperTree.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
