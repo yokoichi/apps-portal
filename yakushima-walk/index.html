@@ -36,6 +36,10 @@
     <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
   </svg>
   <main>
+    <picture id="entrancePoster" aria-hidden="true">
+      <source media="(orientation: portrait)" srcset="./views/entry-portrait.webp?v=1" type="image/webp">
+      <img alt="" decoding="async" fetchpriority="low" src="./views/entry-landscape.webp?v=1">
+    </picture>
     <canvas id="scene" tabindex="-1" aria-label="白谷雲水峡の3D風景。ドラッグで見回せます。"></canvas>
     <img id="still" alt="" hidden>
     <div class="shade"></div>
