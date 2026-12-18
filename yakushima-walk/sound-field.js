@@ -12,8 +12,8 @@ function localSource(z,offset,yaw,sx,sz,span=.66){
   const dx=sx-path(z)-offset,dz=sz-z,side=dx*cos(yaw)-dz*sin(yaw)
   return span*side/hypot(dx,dz,2.65)
 }
-function channel(z,yaw,offset,start,x,gain,rawBrightness,floor=980){
-  const pan=localSource(z,offset,yaw,path(start)+x,start)
+function channel(z,yaw,offset,start,x,gain,rawBrightness,floor=980,span=.54){
+  const pan=localSource(z,offset,yaw,path(start)+x,start,span)
   return {gain,pan,hz:mix(floor,rawBrightness,clamp(sqrt(gain/.59),0,1))}
 }
 export function soundField(z,yaw,offset=0){
@@ -33,7 +33,7 @@ export function soundField(z,yaw,offset=0){
     brook:channel(z,absolute,offset,z+2.4,creekX,BASE.brook*brookReach*nearBank*sheltered,3760,980),
     fall:channel(z,absolute,offset,37.4,-7.1,BASE.fall*fallReach*(1-.084*offset),2550,720),
     ford:channel(z,absolute,offset,134.1,-1.15,BASE.ford*fordReach*(1-.055*offset),4920,1250),
-    seep:channel(z,absolute,offset,271.35,4.20,BASE.seep*seepReach*seepNear,5550,1650),
+    seep:channel(z,absolute,offset,271.35,4.20,BASE.seep*seepReach*seepNear,5550,1650,.66),
     forest,exposed,wind:mix(.019,.059,exposed)
   }
 }

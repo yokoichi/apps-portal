@@ -76,3 +76,14 @@ test('footfalls are short, vary by surface and end at zero without clipping',asy
   assert(new Set(signatures.map(x=>x.toFixed(3))).size===3)
  }
 })
+
+test('recorded foot contacts have AAC guards and no overlap',async()=>{
+ const {recordedStepSpans}=await import('../yakushima-walk/footsteps.js')
+ for(const rate of [32000,44100,48000]){
+  const per=recordedStepSpans(rate,Math.floor(rate*6.9))
+  assert.equal(per.length,18)
+  assert.equal(per.filter(k=>k.surface==='wood').length,6)
+  for(let i=1;i<per.length;i++)assert.ok((per[i].from-per[i-1].to)/rate>.088)
+  assert.equal(recordedStepSpans(rate,0).length,0)
+ }
+})

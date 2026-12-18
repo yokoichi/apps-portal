@@ -38,3 +38,16 @@ export function buildFootstepSamples(rate,surface,variant=0){
 }
 const {sin}=Math
 export const footVariants=VARIANTS
+
+
+// Packing contract for the optional recorded one-shots. Their buffer
+// slices start on a silent guard and end before the next contact.
+const surfaces=['wood','soil','stone']
+export function recordedStepSpans(rate,frames){
+  if(rate<8000||rate>192000||!Number.isFinite(frames))return []
+  const clip=Math.round(.275*rate)
+  return surfaces.flatMap((surface,s)=>Array.from({length:6},(_,i)=>{
+    const from=Math.round((.160+(s*6+i)*.365)*rate)
+    return {surface,index:i,from,to:from+clip}
+  })).filter(v=>v.to<=frames)
+}

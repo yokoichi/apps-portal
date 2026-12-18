@@ -3,7 +3,8 @@
 Input: PCM WAV of pepasystem's CC0 "Small Brook Flowing Around Rocks"
 (https://freesound.org/people/pepasystem/sounds/819768/), legitimately sourced
 for this project. Use 32 kHz stereo PCM; output is 32 kHz mono master.
-No new recorded ambience, no imported game assets.
+Optional second recording: CC0 Nox_Sound small waterfall, close.
+No imported game assets.
 """
 import argparse
 import wave
@@ -13,6 +14,7 @@ import numpy as np
 p=argparse.ArgumentParser()
 p.add_argument('source',type=Path)
 p.add_argument('output',type=Path)
+p.add_argument('--waterfall',type=Path)
 a=p.parse_args()
 R=32000
 with wave.open(str(a.source)) as q:
@@ -49,6 +51,25 @@ def level(v,target):
 long=18.46
 fall=level(band(excerpt(34.85,long),110,2490,1.75),.030)
 fall+=level(band(excerpt(62.8,long),135,1510,2.7),.013)
+if a.waterfall:
+    with wave.open(str(a.waterfall)) as wav:
+        rate=wav.getframerate()
+        assert wav.getsampwidth()==2
+        count=wav.getnchannels()
+        n=wav.getnframes()
+        if n:
+            arr=np.frombuffer(wav.readframes(n),'<i2')
+        else:
+            buf=a.waterfall.read_bytes()
+            i=buf.index(b'data')+8
+            arr=np.frombuffer(buf[i:len(buf)-((len(buf)-i)%(2*count))],'<i2')
+        original=arr.reshape(-1,count).mean(1)/32768
+    # Use the steady middle of the CC0 close waterfall. Drop rumble and
+    # top-end hiss, then add a trace of the unpitched brook splash.
+    cut=original[round(4.3*rate):round((4.3+long)*rate)+4]
+    t=np.arange(round(long*R))*rate/R
+    clean=np.interp(t,np.arange(len(cut)),cut)
+    fall=level(band(clean,102,3150,.19),.031)+level(band(excerpt(45.11,long),310,4900),.010)
 fall=level(fall,.035)
 # The crossing is less distant: preserve faster high-mid ripples.
 ford=band(excerpt(6.24,18.55),225,6320,.16)

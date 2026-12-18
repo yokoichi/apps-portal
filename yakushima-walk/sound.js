@@ -1,7 +1,7 @@
 // User-triggered field recording mix. No audio payloads at launch.
 import {smooth} from './trail.js?v=7'
 import {soundField,stitchLoop,footSurface,boundStep,WATER_SECTIONS} from './sound-field.js?v=20261219.1'
-import {buildFootstepSamples,footVariants} from './footsteps.js?v=20261219.1'
+import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
 // Unbroken phrases from the two credited CC0 recordings. Never repitched
 // and never retriggered across their own tail.
@@ -47,7 +47,7 @@ export function soundscape(onInterrupted,volume=100) {
   birdTone.type='highshelf';birdTone.frequency.value=3290;birdTone.gain.value=-2.4
   birdsGain.gain.value=.93;birdsGain.connect(birdTone);birdTone.connect(limiter)
   let nextBird=Infinity,nextLayer=0,foot=0,birdCountry=false,lastPhrase=-1
-  let threshold=.82,riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird
+  let threshold=.82,riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps
   let intent=0,started=false,fade,releaseRoute,activeTime=0
   const stepBanks=new Map(),recentSteps=new Set()
   async function read(name,revision=''){
@@ -76,11 +76,28 @@ export function soundscape(onInterrupted,volume=100) {
     })
   }
   function prepareCloseWater(){
-    if(!creekJob)creekJob=read('creek-perspectives','1').then(raw=>{
+    if(!creekJob)creekJob=read('creek-perspectives','2').then(raw=>{
       const next=new Map()
       for(const [k,range] of Object.entries(WATER_SECTIONS))next.set(k,loopBuffer(raw,range))
       closeBuffers=next
     }).catch(()=>{creekJob=null})
+  }
+  function prepareSteps(){
+    if(!stepJob)stepJob=read('steps-field','1').then(raw=>{
+      const spans=recordedStepSpans(raw.sampleRate,raw.length)
+      if(spans.length!==18)throw Error('Incomplete recorded footsteps')
+      const next=new Map()
+      const source=raw.getChannelData(0)
+      for(const {surface,from,to} of spans){
+        const b=ctx.createBuffer(1,to-from,raw.sampleRate),y=b.getChannelData(0)
+        y.set(source.subarray(from,to))
+        // Retain true silence immediately at the boundaries after AAC.
+        for(let i=0;i<64;i++){y[i]*=i/64;y[y.length-1-i]*=i/64}
+        if(!next.has(surface))next.set(surface,[])
+        next.get(surface).push(b)
+      }
+      realSteps=next
+    }).catch(()=>{stepJob=null})
   }
   function prepareBirds(){
     if(!birdJob)birdJob=read('birds-phrases').then(buffer=>{
@@ -168,16 +185,26 @@ export function soundscape(onInterrupted,volume=100) {
     }
     call.node.stop(immediately?now:now+.094)
   }
+  const lastStep=new Map()
   const stepGain=ctx.createGain()
   stepGain.gain.value=.32;stepGain.connect(limiter)
   function step(t,z){
-    const s=footSurface(z),i=Math.floor(Math.random()*footVariants[s]),key=s+i
-    if(!stepBanks.has(key)){
-      const samples=buildFootstepSamples(ctx.sampleRate,s,i),bank=ctx.createBuffer(1,samples.length,ctx.sampleRate)
-      bank.getChannelData(0).set(samples);stepBanks.set(key,bank)
+    const s=footSurface(z),recorded=realSteps?.get(s),total=recorded?.length??footVariants[s]
+    const previous=lastStep.get(s)
+    const i=(previous===undefined?Math.floor(Math.random()*total):
+      (previous+1+Math.floor(Math.random()*(total-1)))%total)
+    lastStep.set(s,i)
+    let buffer=recorded?.[i]
+    if(!buffer){
+      const key=s+i
+      if(!stepBanks.has(key)){
+        const samples=buildFootstepSamples(ctx.sampleRate,s,i),bank=ctx.createBuffer(1,samples.length,ctx.sampleRate)
+        bank.getChannelData(0).set(samples);stepBanks.set(key,bank)
+      }
+      buffer=stepBanks.get(key)
     }
     const node=ctx.createBufferSource()
-    node.buffer=stepBanks.get(key)
+    node.buffer=buffer
     node.connect(stepGain);recentSteps.add(node)
     node.onended=()=>{node.disconnect();recentSteps.delete(node)}
     node.start(t+.008)
@@ -219,7 +246,7 @@ export function soundscape(onInterrupted,volume=100) {
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output not running')
       clearTimeout(timer)
-      prepareBirds();prepareCloseWater()
+      prepareBirds();prepareCloseWater();prepareSteps()
       await getRiver()
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output interrupted')

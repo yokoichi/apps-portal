@@ -14,9 +14,21 @@ https://creativecommons.org/publicdomain/zero/1.0/
 
 鳥のさえずりは上記の録音から一続きのフレーズを6つ選び、元の音程と間を残したまま、周囲の雑音と前後の音量だけを整えています。
 
-水滴の一部、風、足音はこの作品のために合成しています。
+風と予備の足音はこの作品のために合成しています。
 
 ブラウザで再生するときは圧縮音源の端を外し、短く重ねて切り返しを滑らかにします。
-飛流おとし・本流の渡渉・苔むす森の小流れには、同じ CC0 の沢の録音から
-それぞれ別の長い抜粋を作りました。位置と聞こえる方向は3Dの景色に合わせた演出です。
-登山道と橋では、地面に合わせて合成した足音が控えめに鳴ります。
+本流の渡渉と苔むす森の小流れは、沢の録音から別の長い抜粋を作りました。
+飛流おとしは実録の小さな滝に、上記の沢の細かい流れを重ねています。
+水の位置や聞こえる方向は3Dの景色に合わせた演出です。
+
+追加録音素材（すべてクリエイティブ・コモンズ CC0 1.0）
+• 滝: Nox_Sound, “Ambiance_Waterfall_Small_Close_Loop_01_Stereo”
+  https://freesound.org/people/Nox_Sound/sounds/637082/
+• 木橋の足音: OBXJohn, “Footsteps over Wooden Bridge (WAV)”
+  https://freesound.org/people/OBXJohn/sounds/253090/
+• 濡れた葉の足音: biffa, “Walking on Wet Leaves”
+  https://freesound.org/people/biffa/sounds/657868/
+• 小石の足音: conleec, “FOLEY_Footsteps_Wet_Gravel_001.wav”
+  https://freesound.org/people/conleec/sounds/149245/
+
+素材が読み込めないときは、合成した短い足音で代替します。
