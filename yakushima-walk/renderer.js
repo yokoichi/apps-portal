@@ -1,3 +1,4 @@
+import {loadWetFern,placeWetFern,wetFernNear,wetFernSites} from './wet-fern.js?v=20261219.2'
 import {cameraRise,focalFor} from './field-lens.js?v=20261219.2'
 import {fullSampleSurface} from './display-budget.js?v=20261219.1'
 import {buildRouteTile,preloadNext} from './route-mesh.js?v=20261219.1'
@@ -789,7 +790,8 @@ export function createRenderer(canvas) {
   const firstGranite=plantLayer(ikoiwaSites,ikoiwaNear,loadIkoiwa,placeIkoiwa,14)
   const copperTree=plantLayer(himesharaSites,himesharaNear,loadHimeshara,placeHimeshara,13)
   const shelves=plantLayer(canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank,11)
-  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves]
+  const wetFerns=plantLayer(wetFernSites,wetFernNear,loadWetFern,placeWetFern,9)
+  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves,wetFerns]
   let rootedTrees=null,treeTask=null
   function landmarkTreesReady(){
     if(!treeTask)treeTask=loadYakusugi().then(p=>{
@@ -1233,7 +1235,7 @@ export function createRenderer(canvas) {
     if(deadwoodNear(z))tasks.push(deadwoodReady())
     for(const [near,part] of [[understoryNear,understory],[midstoryNear,midstory],
       [livingNear,living],[rockNear,stone],[evergreenNear,evergreen],
-      [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree],[canopyBankNear,shelves]])
+      [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree],[canopyBankNear,shelves],[wetFernNear,wetFerns]])
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
