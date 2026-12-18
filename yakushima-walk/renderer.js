@@ -926,7 +926,13 @@ export function createRenderer(canvas) {
     }
     for(const i of tiles)if(!detail.has(i)){
       const shapes=addDuff(closeDetail(i,low,floraPack),i,low)
-      detail.set(i,shapes.indices.length?upload(shapes):null)
+      if(shapes.indices.length){
+        const mesh=upload(shapes)
+        // Exact swept triangle bounds allow the close floor packets to
+        // stay dense without painting rows entirely behind the player.
+        mesh.bounds=meshBounds(shapes.vertices,STRIDE,.64)
+        detail.set(i,mesh)
+      }else detail.set(i,null)
     }
   }
   function use({p,u},time,still=false) {
@@ -1147,7 +1153,7 @@ export function createRenderer(canvas) {
       const dz=DETAIL_SPAN*(i+.5)-z
       if(dz*ca < -8-Math.abs(sa)*11)continue
       const near=detail.get(i)
-      if(near)paint(near)
+      if(near&&visibleBounds(near.bounds,eye,F,R,U,focal*h/w,focal))paint(near)
     }
     for(const layer of plantLayers)for(const parts of layer.tiles.values())for(const mesh of parts)
       if(visibleBounds(mesh.bounds,eye,F,R,U,focal*h/w,focal))paint(mesh)
