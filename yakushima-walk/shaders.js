@@ -1,3 +1,6 @@
+import {beamPathGLSL} from './beam-paths.js?v=1'
+import {ridgeLightGLSL} from './ridge-light.js?v=1'
+import {silhouetteGLSL} from './silhouette.js?v=1'
 import {valleyLandGLSL} from './valley-land.js?v=1'
 import {sceneLight} from './scene-light.js?v=1'
 // Sky, opaque surfaces and a cached directional depth map. Render in
@@ -129,7 +132,7 @@ uniform float shadowStep, garden;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas;
-uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail;
+uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss;
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}
 
 float visibleSun(vec3 p,vec3 normal){
@@ -242,6 +245,7 @@ vec3 mountains(vec3 p,vec3 N,vec3 dir,float dist){
 uniform sampler2D valleyLand;
 uniform float valleyMix;
 ${valleyLandGLSL}
+${ridgeLightGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
 vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
@@ -313,11 +317,19 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
       trees=mix(trees,vec3(.398,.384,.308)*layer,scan*realMineral*.61);
     }
   }
-  float aerial=1.-exp(-dist*.00098);
+  // Broken cloud cover directs the eye: short warm slopes, shaded
+  // sides in cooler diffuse air, and a low far silhouette beyond both.
+  float window=ridgeWindow(p,dist);
+  float lateral=smoothstep(.10,.72,strike);
+  float ridgeBreak=window*(.31+.69*lateral)*(.59+.41*hill);
+  trees*=mix(vec3(.88,.94,1.04),vec3(1.39,1.25,1.04),ridgeBreak);
+  float canopySpark=textureFade*ridgeBreak*(smoothstep(.36,.76,crown)*.18);
+  trees+=vec3(.053,.062,.025)*canopySpark;
+  float aerial=1.-exp(-dist*.00106);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
   float hazeRay=.85+.18*smoothstep(-.28,.14,dir.y);
   float ridgeFog=clamp(aerial*hazeRay + below*.083,0.,.92);
-  vec3 blue=mix(vec3(.515,.664,.696),vec3(.440,.578,.702),smoothstep(-.27,.24,dir.y));
+  vec3 blue=mix(vec3(.513,.664,.715),vec3(.452,.584,.717),smoothstep(-.27,.24,dir.y));
   if(kind==46&&lightness>0.&&abs(uv.y)<18.){
     float spine=abs(uv.y+.61*sin(.16*p.x+.23*p.z));
     float wet=lightness*(1.-smoothstep(1.70,8.65,spine));
@@ -912,17 +924,36 @@ void main(){
     if(tangent==0){uv=p.zy;dx=dpdx.zy;dy=dpdy.zy;}
     else if(tangent==1){uv=p.xz;dx=dpdx.xz;dy=dpdy.xz;}
     else{uv=p.xy;dx=dpdx.xy;dy=dpdy.xy;}
-    vec4 micro=textureGrad(mossMicro,uv*.83,dx*.83,dy*.83);
+    float scale=mix(.83,1.41,bakedMoss);
+    vec4 micro=textureGrad(mossMicro,uv*scale,dx*scale,dy*scale);
     float rim=(1.-smoothstep(8.,20.,dist))*smoothstep(.075,.91,mossResponse);
-    float tint=smoothstep(.14,.79,micro.b);
-    vec3 tip=mix(vec3(.58,.708,.54),vec3(1.26,1.19,.92),tint);
-    tip=mix(tip,mix(vec3(.61,.755,.69),vec3(1.15,1.20,1.04),tint),rockGrove);
-    base*=mix(vec3(1.),tip,.84*rim);
-    vec2 flex=(micro.rg-.5)*1.12*rim;
+    float tint=smoothstep(.15,.75,micro.b);
+    vec3 tip=mix(vec3(.59,.715,.55),vec3(1.33,1.21,.956),tint);
+    tip=mix(tip,mix(vec3(.60,.75,.68),vec3(1.17,1.22,1.05),tint),rockGrove);
+    vec2 flex=(micro.rg-.5)*1.15*rim;
     vec3 slope=tangent==0?vec3(0.,flex.y,flex.x):
       tangent==1?vec3(flex.x,0.,flex.y):vec3(flex.x,flex.y,0.);
+    if(bakedMoss>.04&&dist<12.&&max(blend.x,max(blend.y,blend.z))<.94){
+      // Blend the neighboring projection only at a close fold; changing
+      // from top to side never leaves a rectangular seam in the moss.
+      vec3 w=blend*blend;
+      int secondary=tangent==0?(w.y>w.z?1:2):tangent==1?(w.x>w.z?0:2):(w.x>w.y?0:1);
+      vec2 uvB=secondary==0?p.zy:secondary==1?p.xz:p.xy;
+      vec2 dxB=secondary==0?dpdx.zy:secondary==1?dpdx.xz:dpdx.xy;
+      vec2 dyB=secondary==0?dpdy.zy:secondary==1?dpdy.xz:dpdy.xy;
+      vec4 second=textureGrad(mossMicro,uvB*scale+vec2(.19,.37),dxB*scale,dyB*scale);
+      vec2 b=(second.rg-.5)*1.15*rim;
+      vec3 normalB=secondary==0?vec3(0.,b.y,b.x):secondary==1?vec3(b.x,0.,b.y):vec3(b.x,b.y,0.);
+      float wB=(secondary==0?w.x:secondary==1?w.y:w.z)/max(.01,w.x+w.y+w.z);
+      slope=mix(slope,normalB,wB*bakedMoss);
+      micro=mix(micro,second,wB*bakedMoss*.77);
+    }
+    float fineGreen=smoothstep(.32,.66,micro.b);
+    vec3 leafDark=vec3(.64,.79,.64),leafVeil=vec3(1.27,1.18,.91);
+    tip=mix(tip,mix(leafDark,leafVeil,fineGreen),bakedMoss*.69);
+    base*=mix(vec3(1.),tip,.90*rim);
     N=normalize(N+(slope-N*dot(slope,N)));
-    dew=micro.a*rim;
+    dew=mix(micro.a,max(0.,micro.a-.168)*1.36,bakedMoss)*rim;
   }
   float beam=visibleSun(p,N);
   const vec3 skylightDirection=normalize(vec3(-.37,.71,-.58));
@@ -1058,11 +1089,18 @@ uniform highp sampler2D zBuffer;
 uniform sampler2DShadow shade;
 uniform vec2 texel;
 uniform float garden, lowCost;
-${camera}${light}${contactLight}${sceneLight}
+${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}
 void main(){
   vec2 p=.5+.5*xy;
-  vec3 c=texture(colorBuffer,p).rgb;
+  vec3 centre=texture(colorBuffer,p).rgb;
   float z=cameraDepth(p);
+  vec3 l=texture(colorBuffer,p-vec2(texel.x,0.)).rgb;
+  vec3 r=texture(colorBuffer,p+vec2(texel.x,0.)).rgb;
+  vec3 d=texture(colorBuffer,p-vec2(0.,texel.y)).rgb;
+  vec3 u=texture(colorBuffer,p+vec2(0.,texel.y)).rgb;
+  vec3 close=(l+r+d+u)*.25;
+  float resolvedEdge;
+  vec3 c=settleSilhouette(p,centre,l,r,d,u,z,lowCost,resolvedEdge);
   float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   if(z<24.){
     float near=contactOcclusion(p,z,lowCost)*(1.-smoothstep(11.,24.,z));
@@ -1071,14 +1109,17 @@ void main(){
   vec3 ray=normalize(forward+xy.x*rightDir/lens.x+xy.y*upDir/lens.y);
   if(openness<.999){
     float d=min(z,17.);
-    float scatter=0.;
+    float scatter=0.,shaftSlice=0.;
     int probes=lowCost>.5?4:7;
     for(int k=0;k<7;k++){
       if(k>=probes)break;
       float along=(float(k)+jitter)/float(probes);
-      vec3 at=lightSpace(eye+ray*d*along)*.5+.5;
+      vec3 worldPoint=eye+ray*d*along;
+      vec3 at=lightSpace(worldPoint)*.5+.5;
       float cover=1.-smoothstep(.419,.496,max(abs(at.x-.5),abs(at.y-.5)));
-      scatter+=texture(shade,at)*cover*(.80+.20*along);
+      float sunlit=texture(shade,at)*cover;
+      scatter+=sunlit*(.80+.20*along);
+      shaftSlice+=beamAt(worldPoint)*(.43+.57*sunlit)*(.50+.50*along);
     }
     float where=max(0.,dot(ray,sun));
     float volume=(1.-exp(-d*.071))*(.058+.42*pow(where,4.1));
@@ -1088,14 +1129,16 @@ void main(){
     float veil=opening*(1.-exp(-d*.058))*(1.-openness)
       *smoothstep(-.20,.32,ray.y);
     c+=vec3(.010,.024,.026)*veil;
+    float anisotropy=.34+.66*pow(max(0.,dot(ray,sun)),2.18);
+    float columns=1.-exp(-(d/float(probes))*shaftSlice*.12);
+    c+=mix(vec3(.484,.545,.407),vec3(.733,.659,.407),anisotropy)
+      *columns*(1.-openness)*.51;
     c+=vec3(.007,.012,.009)*garden*smoothstep(5.,32.,z);
     float air=riverAir*smoothstep(8.,32.,z)*(1.-smoothstep(.025,.235,ray.y));
     c+=vec3(.019,.029,.023)*air;
   }
-  vec3 close=(texture(colorBuffer,p+vec2(texel.x,0.)).rgb+texture(colorBuffer,p-vec2(texel.x,0.)).rgb
-        +texture(colorBuffer,p+vec2(0.,texel.y)).rgb+texture(colorBuffer,p-vec2(0.,texel.y)).rgb)*.25;
-  vec3 edges=texture(colorBuffer,p).rgb-close;
-  c+=clamp(edges,vec3(-.055),vec3(.055))*(lowCost>.5?.12:.23);
+  vec3 edges=centre-close;
+  c+=clamp(edges,vec3(-.049),vec3(.049))*(lowCost>.5?.095:.185)*(1.-resolvedEdge*1.51);
   float glow=max(0.,max(close.r,max(close.g,close.b))-.81);
   c+=glow*glow*vec3(.170,.121,.064);
   // Soft rolloff protects sky and wet-rock highlights; the black
@@ -1104,5 +1147,5 @@ void main(){
   vec3 shoulder=max(vec3(0.),c-.69);
   c-=.19*shoulder*shoulder;
   c*=1.-.091*dot(xy,xy);
-  pixel=vec4(c+(jitter-.5)/174.,1.);
+  pixel=vec4(c+(jitter-.5)/238.,1.);
 }`

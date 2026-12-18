@@ -58,3 +58,15 @@ test('supplemental crowns cast compact shadows from the real foliage geometry',(
     }
   }
 })
+test('nearby hills round the suspension bridge read as forest, keeping the suspended path clear',()=>{
+ let count=0
+ for(const tile of [2,3])for(const side of [-1,1]){
+  const mesh=canopyTile(tile,side,chunk(tile).stems)
+  if(!mesh)continue
+  for(const q of mesh.trees.filter(q=>q.z>=55&&q.z<=89)){
+   assert.ok(Math.abs(q.x-path(q.z))>=9.0)
+   count++
+  }
+ }
+ assert.ok(count>=18)
+})

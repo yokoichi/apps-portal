@@ -14,7 +14,10 @@ const interpolate=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 // and summit outside the new pass; these are intentional breathing spaces.
 export function forestAllowed(d,z){
   const s=abs(d)
-  if(z<93||z>=540||s<2.95||s>19||wetBank(d,z,2.3))return false
+  const ravine=z>=50&&z<92
+  if(z<24||z>=540||s<2.95||s>(ravine?25.0:19.)||wetBank(d,z,2.3))return false
+  if(ravine&&s<9.14)return false
+  if(z<49&&s<4.16)return false
   if(z>116&&z<145)return false
   if(z>147&&z<169&&s<8.7)return false
   if(z>201&&z<232&&(d>0||s<7.5))return false
@@ -103,14 +106,15 @@ function hangingSpray(m,p,bend,a,r,h,light,leafy){
 export function canopyTile(i,side,stems=[]){
   const z0=i*SPAN,trees=[]
   const casters=new Mesh(i*17+side,2500)
-  if(z0+SPAN<=93||z0>=540)return null
+  if(z0+SPAN<=24||z0>=540)return null
   const m=new Mesh((i*128917)^(side>0?95071:53861),4200),R=random((i*721189)^(side>0?87501:35183))
   for(let layer=0;layer<3;layer++){
     const count=[10,10,12][layer]
     for(let j=0;j<count;j++){
       const z=z0+SPAN*(j+.14+.7*R())/count
       const lean=sin(z*.28+side*1.6)*.58
-      const d=side*([3.08,6.65,11.75][layer]+[2.68,3.96,6.5][layer]*R()+lean)
+      const slope=(z>=50&&z<92)?[5.98,4.08,4.34][layer]:0
+      const d=side*([3.08,6.65,11.75][layer]+[2.68,3.96,6.5][layer]*R()+lean+slope)
       const r=[.13,.21,.2][layer]+R()*[.14,.25,.25][layer]
       const h=[4.15,6.8,8.3][layer]+[2.55,4.7,5.9][layer]*R(),x=path(z)+d
       if(!forestAllowed(d,z)||abs(d)-r*1.6<=limit(z)+1.7)continue

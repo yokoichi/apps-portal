@@ -1,14 +1,16 @@
+import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=1'
+import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=1'
 import {hiryuBanks,mergeBanks} from './hiryu-banks.js?v=1'
 import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=1'
 import {addDuff} from './forest-duff.js?v=1'
 import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=2'
-import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=1'
-import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=3'
+import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=2'
+import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=4'
 import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=2'
-import {canopyTile,canopyVisible} from './forest-sides.js?v=7'
+import {canopyTile,canopyVisible} from './forest-sides.js?v=8'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
 import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=19'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=24'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=28'
 import {loadMaterials,surfaceDetailNear} from './materials.js?v=7'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
@@ -178,7 +180,7 @@ export function createRenderer(canvas) {
   const terrain=program(gl,vertex(),fragment)
   const depth=program(gl,vertex(true),depthFragment)
   const finish=program(gl,skyVertex,finishFragment)
-  let optics=null
+  let optics=null,spray=null,drops=null,coatTier=null,sprayTried=false
   try{optics=program(gl,vertex(),waterFragment)}catch{/* Keep the original transparent-water pass. */}
   const phone=matchMedia('(pointer: coarse)').matches||innerWidth<700
   const edge=phone?1024:2048
@@ -220,7 +222,7 @@ export function createRenderer(canvas) {
   texture(0)
   gl.texImage2D(T,0,gl.RGBA,512,512,0,gl.RGBA,gl.UNSIGNED_BYTE,texels(512))
   gl.generateMipmap(T)
-  texture(11)
+  let mossMap=texture(11),mossJob=null,mossAt=Infinity
   const mossSize=128
   gl.texImage2D(T,0,gl.RGBA,mossSize,mossSize,0,gl.RGBA,gl.UNSIGNED_BYTE,mossMicroTile(mossSize))
   gl.generateMipmap(T)
@@ -597,7 +599,7 @@ export function createRenderer(canvas) {
     }
     // Build the supplemental strips only once per stop/section, not on a
     // camera turn. Sharing the legacy render radius preserves the clear far view.
-    if(z>47)for(const [i,mesh] of cache)if(!forest.has(i)){
+    for(const [i,mesh] of cache)if(!forest.has(i)){
       const stems=mesh.stems
       const sides=[]
       for(const side of [-1,1]){
@@ -677,6 +679,33 @@ export function createRenderer(canvas) {
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
   }
+  function mossReady(){
+    if(!mossJob)mossJob=new Promise(resolve=>{
+      const img=new Image()
+      img.onerror=()=>resolve(false)
+      img.onload=()=>{
+        if(img.naturalWidth!==MOSS_RES||img.naturalHeight!==MOSS_RES||gl.isContextLost())return resolve(false)
+        const last=mossMap
+        const mode=gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL)
+        const next=texture(11)
+        try{
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE)
+          gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
+          gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+          gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.REPEAT)
+          gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.REPEAT)
+          gl.generateMipmap(T)
+          if(gl.getError()!==gl.NO_ERROR)throw Error('Moss texture decode')
+          mossMap=next;gl.deleteTexture(last);mossAt=performance.now()
+          resolve(true)
+        }catch{gl.deleteTexture(next);gl.bindTexture(T,last);resolve(false)}
+        finally{gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,mode)}
+      }
+      img.src=new URL('./materials/moss-stems.png?v=1',import.meta.url)
+    })
+    return mossJob
+  }
   function detailsReady(){
     if(!detailJob)detailJob=loaded.details().then(ok=>{
       if(ok)surfaceDetailed=performance.now()
@@ -687,6 +716,7 @@ export function createRenderer(canvas) {
   function draw(view,time) {
     const {z,offset,step,yaw,pitch}=view
     if(surfaceDetailNear(z))detailsReady()
+    if(mossBakeNear(z))mossReady()
     if(valleyLandNear(z))valleyReady()
     const low=phone||scale<.735
     prepare(z,low)
@@ -725,6 +755,7 @@ export function createRenderer(canvas) {
     gl.uniform2f(terrain.u.detailFade,low?7:11,low?10:20)
     gl.uniform1f(terrain.u.materialMix,smooth(0,410,performance.now()-developed))
     gl.uniform1f(terrain.u.fineTier,low?0:1)
+    gl.uniform1f(terrain.u.bakedMoss,smooth(0,630,performance.now()-mossAt))
     gl.uniform1f(terrain.u.surfaceDetail,smooth(0,510,performance.now()-surfaceDetailed))
     gl.uniform1f(terrain.u.probeMix,smooth(0,410,performance.now()-lit))
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
@@ -780,6 +811,21 @@ export function createRenderer(canvas) {
       gl.depthMask(true)
       gl.disable(gl.BLEND)
     }else if(z>182&&backdrop)releaseBackdrop()
+    if(nearCascadeSpray(z)){
+      if(!sprayTried){
+        sprayTried=true
+        try{spray=program(gl,sprayVertex,sprayFragment)}catch{/* Optional water particles. */}
+      }
+      if(spray){
+        if(!drops||coatTier!==low){
+          if(drops)dispose(drops)
+          drops=upload(cascadeSpray(!low));coatTier=low
+        }
+        viewUniforms(spray);gl.uniform3fv(spray.u.eye,eye)
+        gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+        gl.depthMask(false);paint(drops);gl.depthMask(true);gl.disable(gl.BLEND)
+      }
+    }else if(drops){dispose(drops);drops=null}
     gl.bindFramebuffer(gl.FRAMEBUFFER,null)
     gl.bindVertexArray(null)
     gl.disable(gl.DEPTH_TEST)
@@ -791,6 +837,6 @@ export function createRenderer(canvas) {
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
   }
-  return {draw,ready,detailsReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
+  return {draw,ready,detailsReady,mossReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,summitReady,valleyReady,floraReady,showsRealSummit:z=>z>523&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

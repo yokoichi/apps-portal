@@ -1,6 +1,15 @@
 import {path} from './trail.js?v=7'
 const STRIDE=10
 const layout=[
+  [16.9,2.82,1,.79,.95], [18.1,3.65,0,1.89,1.01],
+  [23.2,2.49,2,1.30,1.02], [25.4,3.6,1,2.21,1.07],
+  [31.4,2.3,0,-.52,1.01], [34.7,4.15,2,2.51,1.25],
+  [39.2,2.57,1,-.72,1.23], [46.1,3.13,0,2.4,1.0],
+  [54.2,5.52,1,.95,.95],
+  [89.5,-2.39,2,-1.2,1.13], [92.1,-3.06,1,.54,.91],
+  [97.8,-2.56,0,.58,.99], [101.7,-3.76,1,-.73,1.16],
+  [107.3,-2.99,2,2.41,1.23],
+
   [124.1, -3.02,2, 1.2,.97], [126.8, 3.88,0,-.3,.91],
   [132.3,4.96,1, 2.2,1.19], [136.8,-3.47,1, 2.2,1.12], [142.9, 3.28,2, .3,1.22], [145.2,-3.02,0,.8,1.04],
   [271.3, 3.44,2,1.1,1.08], [275.9,-3.16,0,2.3,1.05],
@@ -13,7 +22,7 @@ const layout=[
   [485.7,2.97,0,-1.8,1.09], [514.3,-2.91,1,2.01,1.04]
 ]
 export const understorySites=Object.freeze(layout.map(([z,d,kind,a,s])=>Object.freeze({z,d,kind,a,s})))
-export const understoryNear=z=>understorySites.some(site=>Math.abs(z-site.z)<23)
+export const understoryNear=z=>z>=4&&understorySites.some(site=>Math.abs(z-site.z)<23)
 export function unpackUnderstory(bytes) {
   const v=new DataView(bytes)
   if(v.byteLength<36||v.byteLength>190000||v.getUint32(0)!==0x594b5531||

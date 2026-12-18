@@ -28,3 +28,6 @@ Greg Zaal, Mossy Forest HDRI — https://polyhaven.com/a/mossy_forest （CC0）
 
 【老杉の立体素材】
 曲がった幹、地面につながる根、個別の枝葉と樹皮上の苔をBlender 4.5 LTSで制作。この作品のための造形です。
+
+【苔の微細な葉】
+Blenderで作った芝状・星形の苔を上から焼き込み、葉の向き・濃淡・葉先の水滴の分布に使っています。現地の苔の写真そのものではありません。
