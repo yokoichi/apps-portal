@@ -48,7 +48,7 @@ export function soundscape(onInterrupted,volume=100) {
   birdsGain.gain.value=.93;birdsGain.connect(birdTone);birdTone.connect(limiter)
   let nextBird=Infinity,nextLayer=0,birdCountry=false,lastPhrase=-1
   let riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
-  let intent=0,started=false,fade,releaseRoute,activeTime=0
+  let intent=0,started=false,fade,releaseRoute,activeTime=0,previousZ=null,jumpedAt=-Infinity
   const stepBanks=new Map(),recentSteps=new Set()
   async function read(name,revision='',priority='auto'){
     const file=new URL('./sound/'+name+'.m4a'+(revision?'?v='+revision:''),import.meta.url)
@@ -137,7 +137,7 @@ export function soundscape(onInterrupted,volume=100) {
       active={node,input,buffer}
       retire(prev,at)
     }
-    return (mix,t)=>{
+    return (mix,t,redirect=false)=>{
       if(mix.gain>.0015){
         quiet=t
         // Use the original recording as a soft provisional layer on a
@@ -145,10 +145,11 @@ export function soundscape(onInterrupted,volume=100) {
         const buffer=resolve()
         if(buffer&&active?.buffer!==buffer)open(buffer,t)
       }else if(active&&t-quiet>3.45){retire(active,t);active=null}
-      drive(filter.frequency,mix.hz,t,.37,26)
-      if(pan)drive(pan.pan,mix.pan,t,.34,.012)
+      drive(filter.frequency,mix.hz,t,redirect?.22:.37,26)
+      if(pan)drive(pan.pan,mix.pan,t,redirect?.18:.34,.012)
       const floor=mix.gain<.0015?0:mix.gain
-      drive(gain.gain,floor,t,.49)
+      const fade=redirect?floor<.002?.18:.29:.49
+      drive(gain.gain,floor,t,fade)
     }
   }
   const wet=Object.fromEntries(['brook','fall','ford','seep'].map(k=>[k,fieldLayer(()=>closeBuffers?.get(k)||riverBuffer)]))
@@ -274,7 +275,7 @@ export function soundscape(onInterrupted,volume=100) {
       }
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output interrupted')
-      nextLayer=0;nextBird=Infinity;birdCountry=false;activeTime=ctx.currentTime
+      nextLayer=0;nextBird=Infinity;birdCountry=false;activeTime=ctx.currentTime;previousZ=z;jumpedAt=-Infinity
       update(z,yaw,offset)
       const now=ctx.currentTime
       master.gain.cancelScheduledValues(now);master.gain.setTargetAtTime(.84,now,.14)
@@ -292,10 +293,16 @@ export function soundscape(onInterrupted,volume=100) {
     if(contact)step(t,z)
     if(t<nextLayer)return
     nextLayer=t+.11
+    // Walking never covers this distance between sound updates. A
+    // waypoint jump should lose the old bank fairly quickly, but an
+    // ordinary turn or steps around a bend still get the longer fade.
+    if(previousZ!==null&&Math.abs(z-previousZ)>11.0)jumpedAt=t
+    previousZ=z
+    const redirect=t-jumpedAt<.68
     const field=soundField(z,yaw,offset)
-    for(const [name,driveLayer] of Object.entries(wet))driveLayer(field[name],t)
+    for(const [name,driveLayer] of Object.entries(wet))driveLayer(field[name],t,redirect)
     if(z>103&&!windJob)prepareWind()
-    for(const [name,driveLayer] of Object.entries(breeze))driveLayer(field[name],t)
+    for(const [name,driveLayer] of Object.entries(breeze))driveLayer(field[name],t,redirect)
     const textured=smooth(0,2.1,t-windArrived)*Math.max(field.forest,field.exposed)
     const phase=t-activeTime,breath=.62+.23*Math.sin(phase*.51)+.105*Math.sin(phase*1.26+.4)+.045*Math.sin(phase*.127+1.5)
     air(field.wind*breath*(1-.61*textured),t)
