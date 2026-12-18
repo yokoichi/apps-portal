@@ -51,13 +51,27 @@ export function soundscape(onInterrupted,volume=100) {
   let riverBuffer,riverJob,birdBank,birdJob,activeBird,stepJob,realSteps
   const windJobs=new Map(),windBuffers=new Map(),windArrived=new Map()
   const closeBuffers=new Map(),closeJobs=new Map(),failedClose=new Set()
+  const retryAt=new Map(),retries=new Set()
+  function allowRetry(key,error) {
+    // One opportunistic retry on a transient connection, not a new
+    // request every audio tick or an endless retry for a missing asset.
+    const status=error?.status
+    if(!retries.has(key)&&(error instanceof TypeError||error?.name==='TimeoutError'||
+      error?.name==='AbortError'||status===429||status>=500))retryAt.set(key,ctx.currentTime+5.8)
+  }
+  function takeRetry(key,t) {
+    const after=retryAt.get(key)
+    if(after===undefined||t<after)return false
+    retryAt.delete(key);retries.add(key)
+    return true
+  }
   let seedJob,seedMain,seedFall
   let intent=0,started=false,fade,releaseRoute,activeTime=0,previousZ=null,jumpedAt=-Infinity
   const stepBanks=new Map(),recentSteps=new Set()
   async function read(name,revision='',priority='auto',timeout=7000){
     const file=new URL('./sound/'+name+'.m4a'+(revision?'?v='+revision:''),import.meta.url)
     const response=await fetch(file,{credentials:'omit',priority,signal:AbortSignal.timeout?.(timeout)})
-    if(!response.ok)throw Error('Field recording unavailable')
+    if(!response.ok)throw Object.assign(Error('Field recording unavailable'),{status:response.status})
     return ctx.decodeAudioData(await response.arrayBuffer())
   }
   function loopBuffer(raw,range,only){
@@ -101,14 +115,17 @@ export function soundscape(onInterrupted,volume=100) {
       closeJobs.set(key,read(WATER_SECTIONS[key],'1','auto',9800).then(raw=>{
         closeBuffers.set(key,loopBuffer(raw))
         return true
-      }).catch(()=>{failedClose.add(key);return false}))
+      }).catch(error=>{
+        failedClose.add(key);allowRetry('water/'+key,error)
+        return false
+      }))
     }
     return closeJobs.get(key)
   }
   function prepareWind(key){
     if(!windJobs.has(key))windJobs.set(key,read(WIND_SECTIONS[key],'1','low',12000).then(raw=>{
       windBuffers.set(key,loopBuffer(raw));windArrived.set(key,ctx.currentTime)
-    }).catch(()=>false))
+    }).catch(error=>{allowRetry('wind/'+key,error);return false}))
   }
   function prepareSteps(){
     if(!stepJob)stepJob=read('steps-field','2','low',11200).then(raw=>{
@@ -131,7 +148,7 @@ export function soundscape(onInterrupted,volume=100) {
     if(!birdJob)birdJob=read('birds-phrases','','low',11000).then(buffer=>{
       if(buffer.duration<CALL_END-.004)throw Error('Incomplete bird recording')
       birdBank=buffer
-    }).catch(()=>false)
+    }).catch(error=>{allowRetry('birds',error);return false})
   }
   function fieldLayer(resolve){
     const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
@@ -283,7 +300,9 @@ export function soundscape(onInterrupted,volume=100) {
       if(token!==intent)return
       if(ctx.state!=='running')throw Error('Audio output not running')
       clearTimeout(timer)
-      for(const key of failedClose)closeJobs.delete(key)
+      for(const key of failedClose){
+        closeJobs.delete(key);retryAt.delete('water/'+key)
+      }
       failedClose.clear()
       const priorityWater=upcomingWater(z)??'ford'
       const essential=getRiver()
@@ -329,9 +348,18 @@ export function soundscape(onInterrupted,volume=100) {
     const field=soundField(z,yaw,offset)
     for(const [name,driveLayer] of Object.entries(wet))driveLayer(field[name],t,redirect)
     const nextWater=upcomingWater(z)
-    if(nextWater&&!closeJobs.has(nextWater))prepareCloseWater(nextWater)
-    for(const key of upcomingWind(z))if(!windJobs.has(key))prepareWind(key)
-    if(z>108&&z<520&&!birdJob)prepareBirds()
+    if(nextWater){
+      if(takeRetry('water/'+nextWater,t)){closeJobs.delete(nextWater);failedClose.delete(nextWater)}
+      if(!closeJobs.has(nextWater))prepareCloseWater(nextWater)
+    }
+    for(const key of upcomingWind(z)){
+      if(takeRetry('wind/'+key,t))windJobs.delete(key)
+      if(!windJobs.has(key))prepareWind(key)
+    }
+    if(z>108&&z<520){
+      if(takeRetry('birds',t))birdJob=null
+      if(!birdJob)prepareBirds()
+    }
     for(const [name,driveLayer] of Object.entries(breeze))driveLayer(field[name],t,redirect)
     const ridgeIn=smooth(0,2.1,t-(windArrived.get('ridge')??Infinity))
     const canopyIn=smooth(0,2.1,t-(windArrived.get('canopy')??Infinity))
