@@ -314,25 +314,33 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     mat2 turn=mat2(.83,.55,-.55,.83);
     vec2 at=turn*(p.xz*.046)+warp;
     vec4 upper=texture(canopyMap,at);
-    if(dist<502.){
-      // One offset window breaks the height and species repetition. Use
-      // it mostly inside coherent stands, not like salt and pepper.
+    vec2 topGrad=transpose(turn)*(upper.gb-.5);
+    if(dist<522.){
+      // The two stands only overlap over a well feathered boundary. Carry
+      // their normals through the same rotated and scaled texture frames.
       float group=smoothstep(.27,.73,.68*forestPatch+.32*hill);
-      vec2 branch=mat2(.53,-.849,.849,.53)*(p.xz*mix(.027,.075,group))+vec2(.48,.31)+warp.yx;
+      mat2 twist=mat2(.53,-.849,.849,.53);
+      float scale=mix(.034,.071,group);
+      vec2 branch=twist*(p.xz*scale)+vec2(.48,.31)+warp.yx;
       vec4 lower=texture(canopyMap,branch);
-      float mixLeaves=(1.-smoothstep(360.,506.,dist))*(.23+.45*group);
+      float mixLeaves=(1.-smoothstep(345.,522.,dist))*(.22+.46*group);
       upper=mix(upper,lower,mixLeaves);
+      topGrad=mix(topGrad,transpose(twist)*(lower.gb-.5)*(scale/.046),mixLeaves);
     }
     vec4 crowns=upper;
-    if(w.y<.88){
-      vec4 a=texture(canopyMap,mat2(.59,.81,-.81,.59)*(p.zy*.046)+warp.yx+vec2(.37,.12));
-      vec4 b=texture(canopyMap,mat2(.72,-.69,.69,.72)*(p.xy*.045)-warp+vec2(.18,.67));
+    vec3 spread=vec3(topGrad.x,0.,topGrad.y)*w.y;
+    if(w.y<.96){
+      mat2 across=mat2(.59,.81,-.81,.59);
+      mat2 along=mat2(.72,-.69,.69,.72);
+      vec4 a=texture(canopyMap,across*(p.zy*.043)+warp.yx+vec2(.37,.12));
+      vec4 b=texture(canopyMap,along*(p.xy*.047)-warp+vec2(.18,.67));
       crowns=upper*w.y+a*w.x+b*w.z;
+      vec2 dx=transpose(across)*(a.gb-.5),dz=transpose(along)*(b.gb-.5);
+      spread+=vec3(0.,dx.y,dx.x)*w.x+vec3(dz.x,dz.y,0.)*w.z;
     }
-    vec2 grad=transpose(turn)*(upper.gb-.5);
-    vec3 surface=normalize(N+vec3(-grad.x,.02,-grad.y)*textureFade*.85);
-    N=normalize(mix(N,surface,textureFade*(1.-aboveTree)*smoothstep(.29,.73,N.y)));
-    crown=mix(crown, crowns.a*.80+crowns.r*.20,textureFade);
+    spread-=dot(spread,N)*N;
+    N=normalize(N-spread*textureFade*(1.-aboveTree)*1.05);
+    crown=mix(crown,crowns.a*.76+crowns.r*.24,textureFade);
     micro=mix(micro,crowns.r,textureFade*.94);
   }
   float canopy=vegetation*.60+.18+(crown-.49)*textureFade*.72;
@@ -597,7 +605,7 @@ void main(){
         wetness=max(wetness,.16+.42*fracture);
       }
       gloss=.11+.16*mica;
-      wetness=fracture*.19;
+      wetness=max(wetness,fracture*.19);
       if(trail){
         vec3 grit=mix(vec3(.114,.102,.078),vec3(.467,.409,.302),breakup);
         vec3 leafSoil=mix(grit,vec3(.179,.244,.102),coarse*.32*smoothstep(.91,3.2,abs(uv.x)));
@@ -1180,6 +1188,26 @@ void main(){
     seamShade=mix(1.,mat.cavity,alive);
     rough=mix(rough,mat.rough,alive);
   }
+  if((kind==10||kind==23||kind==66)&&p.z>547.){
+    // Water tracks start at real seams over the lip; lichen only takes
+    // hold on quiet mineral patches, not along a painted terrain band.
+    vec2 lip=p.xz-vec2(0.,552.);
+    float rise=n(lip*vec2(.18,.27)+vec2(.56,.11));
+    float staining=n(lip*.14+vec2(.14,.58));
+    float track=(1.-smoothstep(.025,.133,abs(fract(p.x*.38+p.z*.22+.43*rise)-.52)))
+       *smoothstep(.36,.73,.64*rise+.36*coarse);
+    float clot=smoothstep(.47,.82,.45*tile.g+.35*fine.r+.20*staining)
+       *(1.-smoothstep(.04,.54,track))*smoothstep(.25,.57,1.-abs(N.y-.68));
+    float shellWet=track*smoothstep(.09,.58,1.-N.y);
+    float ore=smoothstep(.39,.73,.54*staining+.46*breakup);
+    vec3 stain=mix(vec3(.452,.403,.323),vec3(.529,.529,.51),ore);
+    vec3 mineral=mix(vec3(.537,.557,.415),vec3(.661,.672,.552),fine.r);
+    base=mix(base,stain,.42*ore+.17*shellWet);
+    base=mix(base,mineral,.59*clot);
+    base*=1.-.23*shellWet;
+    wetness=max(wetness,.67*shellWet);
+    rough=mix(rough,.38,.58*shellWet);
+  }
   if(kind==10&&p.z>549.){
     float trace=abs((p.z-552.)-(p.x*.391-.86+.16*sin(p.x*1.57+.11*p.z)));
     float split=(1.-smoothstep(.032,.104,trace))*smoothstep(-4.62,-3.87,p.x)*(1.-smoothstep(1.94,2.59,p.x));
@@ -1336,6 +1364,16 @@ void main(){
   float falling=smoothstep(22.,31.,p.y)*(1.-smoothstep(35.,43.,p.y));
   vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
   if(kind==61)fill+=vec3(.17,.162,.115)*(.63+.37*top);
+  // Side-facing old wood gets a neutral reflected tone rather than
+  // borrowing the saturated green coat of ground moss or young needles.
+  bool timberWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71;
+  if(timberWall&&dist<29.){
+    float graphite=(1.-moss)*smoothstep(.32,.76,.65*coarse+.35*tile.r);
+    float ash=.15+.22*smoothstep(.27,.79,breakup);
+    float side=1.-smoothstep(.10,.71,max(N.y,0.));
+    vec3 reflectedWood=mix(vec3(.31,.26,.19),vec3(.47,.42,.32),ash);
+    base=mix(base,reflectedWood,graphite*side*(.18+.25*rockGrove)*(1.-smoothstep(17.,29.,dist)));
+  }
   vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*lightness*lightness;
   bool porous=kind==18||kind==28||kind==43||kind==45||kind==69;
   float coat=wetness*(1.-moss*.89);
@@ -1407,17 +1445,26 @@ void main(){
     col+=vec3(.012,.047,.019)*growth*pocket*forestMood*(1.-smoothstep(8.,25.,dist));
   }
   float humid=1.-smoothstep(1.75,12.2,p.y-eye.y);
-  float fogScale=(.017+.0085*garden)*(.69+.42*humid)*(1.-.92*openness);
+  // Moisture sits under the crowns and in open pockets of the ravine.
+  // The camera never carries a uniform veil over nearby hard surfaces.
+  float ravineAir=riverAir*(1.-openness);
+  float lowBank=(1.-smoothstep(2.7,10.2,p.y-eye.y));
+  float lee=lowBank*smoothstep(-5.4,5.1,abs(p.x-eye.x)-4.8);
+  float fogScale=(.0168+.0085*garden)*(.68+.43*humid)*(1.-.92*openness);
+  fogScale*=1.-ravineAir*(.24-.075*lee);
   fogScale*=mix(1.,.88,forestMood);
   // Give the near trunks true contrast; light from gaps is visible only
   // across the middle of the forest, not as a milky camera overlay.
   fogScale*=1.+pocketLight*.37*smoothstep(7.,19.,dist);
 
-  float mist=1.-exp(-pow(dist*fogScale,1.47));
+  float mist=1.-exp(-pow(max(0.,dist-1.75*ravineAir)*fogScale,1.47));
+  if(kind==7||kind==59||kind==60)mist*=1.-.41*(1.-smoothstep(2.,17.,dist))*ravineAir;
   mist=mix(mist,1.,smoothstep(37.5,52.,dist)*(1.-openness));
   vec3 fog=mix(mix(vec3(.477,.564,.574),vec3(.427,.561,.581),humid),vec3(.70,.819,.905),openness);
   vec3 groveAir=mix(vec3(.313,.438,.368),vec3(.414,.526,.426),1.-humid);
-  fog=mix(fog,groveAir,max(forestMood*.86,riverAir*.29)*(1.-openness));
+  fog=mix(fog,groveAir,max(forestMood*.81,riverAir*.19)*(1.-openness));
+  vec3 ravineTint=mix(vec3(.411,.498,.528),vec3(.537,.56,.531),lee);
+  fog=mix(fog,ravineTint,ravineAir*.39);
   fog+=pow(facing,6.)*mix(vec3(.38,.335,.173),vec3(.46,.425,.232),forestMood);
   col=mix(col,fog,mist);
   col+=vec3(.46,.365,.22)*pow(facing,18.)*(.046+.157*mist);

@@ -237,7 +237,13 @@ void main(){
   vec3 c=mix(transmitted,reflected,fresnel*(cascade?.67:.90-.12*quiet));
   float banding=.43*n(flow)+.34*n(crossflow*vec2(2.3,.81))+.23*n(s*.61);
   float bit=smoothstep(.563,.733,banding);
-  float seam=smoothstep(.009,.039,thickness)*(1.-smoothstep(.059,.18,thickness));
+  // Surface thickness still protects silhouettes, but thin aeration uses
+  // mostly the world-space riverbed field. It will not draw a bright halo
+  // that changes size when the camera turns around a rock.
+  float bankDepth=mix(thickness,field.b,.72*solved*(cascade?0.:1.));
+  float seam=smoothstep(.009,.039,bankDepth)*(1.-smoothstep(.071,.207,bankDepth));
+  float movingBank=smoothstep(.064,.30,speed)*(.58+.42*smoothstep(.11,.62,aeration));
+  float attached=1.-smoothstep(.066,.132,thickness);
   float sweep=.68*n(flow*vec2(1.61,.85))+.32*n(crossflow*vec2(2.47,1.17));
   float scatteredFroth=smoothstep(.603,.742,sweep)*smoothstep(.036,.143,thickness)
     *(1.-smoothstep(.33,.73,thickness));
@@ -247,15 +253,18 @@ void main(){
   float drop=smoothstep(.071,.48,1.-normal0.y);
   float spark=smoothstep(.38,.81,.63*n(flow*vec2(2.6,1.41))+.37*n(crossflow*vec2(3.1,.93)));
   float turbulent=mix(.31,.91,drop)*(.59+.41*spark);
-  float plainFoam=bit*(cascade?turbulent:.019)+seam*smoothstep(.48,.69,banding)*.59+
-    scatteredFroth*(cascade?.21+.23*drop:.20);
+  float streak=smoothstep(.565,.756,.58*banding+.42*sweep);
+  float plainFoam=bit*(cascade?turbulent:.021)
+    +seam*streak*(cascade?.53:.37)+scatteredFroth*(cascade?.21+.23*drop:.18);
   float clear=smoothstep(cascade?.004:.012,cascade?.031:.046,thickness);
   // Slope aerates a film even when its refraction depth is below a finger.
   // Smooth shelves get only small broken flecks; steep drops retain their
   // narrow white legs without painting opaque colour all over the granite.
   float falling=cascade?drop*(.088+.74*shortFoam)*(.68+.32*clear):0.;
   float seeded=smoothstep(.17,.69,aeration)*shortFoam*clear*(cascade?.79:.64);
-  float flecks=seam*smoothstep(.50,.71,surge)*.44+shortFoam*(cascade?.065:.026);
+  float flecks=seam*smoothstep(.541,.733,.60*surge+.4*sweep)
+    *(cascade?.42:.26+.13*movingBank)*(1.-.49*attached)
+    +shortFoam*(cascade?.065:.018+.028*movingBank);
   float inherit=cascade?.33*drop:0.;
   float foam=mix(plainFoam,falling+seeded+flecks,solved*(1.-inherit));
   if(seep)foam=foam*.49+seepMovement(uv,clear);
@@ -263,7 +272,9 @@ void main(){
     float shape=.63*shortFoam+.37*sweep;
     float broken=smoothstep(.48,.83,shape)*smoothstep(.23,.76,surge);
     float wakes=shoreWeight(thickness,speed,edgeCurl,aeration)*broken;
-    foam+=wakes*(.35+.25*bit);
+    // Break the most energetic seams into little strands, rather than
+    // outlining all the shallow stones in continuous white.
+    foam+=wakes*(.29+.29*bit)*(.79+.21*smoothstep(.32,.68,rippled));
   }
   if(cascade){
     // Aeration begins where the sheet accelerates in the granite slot.

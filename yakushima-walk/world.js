@@ -7,6 +7,7 @@ import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261218.3'
 import {placeNamedTree,namedTreePlaque} from './named-trees.js?v=20261218.3'
 import {scrambleRibs} from './scramble-ribs.js?v=20261218.3'
 import {summitShoulder} from './taikoiwa-slab.js?v=20261218.3'
+import {summitHeath} from './summit-heath.js?v=1'
 import {rootedSaddle} from './tsuji-ridge.js?v=20261218.3'
 import {placeYakusugi} from './yakusugi-history.js?v=20261218.3'
 import {hutGeometry} from './shiratani-hut.js?v=20261218.3'
@@ -1373,7 +1374,8 @@ function sights(m,base,yakusugi,named) {
     const before=m.m
     graniteShelf(m,h)
     const last=m.m
-    summitShoulder(m,{floor,groundY,END,shelfTop:bedSamples(m,before,last,k=>k===GRANITE,END-5,END+5)})
+    const shelfTop=bedSamples(m,before,last,k=>k===GRANITE,END-5,END+5)
+    summitShoulder(m,{floor,groundY,END,shelfTop})
     // A weathered, continuous granite lip, with a few partly buried flakes
     // at its shoulders rather than a regular ring of detached pinnacles.
     for(const [x,d,rx,rz] of [[-4.8,-.61,1.32,1.38],[-3.46,1.06,.85,.72],
@@ -1383,8 +1385,11 @@ function sights(m,base,yakusugi,named) {
     for(let s of [-1,1])for(let i=0;i<60;i++){
       const z=END-11+14*R(),d=s*(2.7+R()*2.5)
       if(z>END-2.9&&abs(d)<4.8)continue
-      fern(m,[path(z)+d,surface(d,z),z],.59+R()*.51,BUSH)
+      const size=.59+R()*.51
+      if(i%4===0)fern(m,[path(z)+d,groundY(path(z)+d,z),z],size*.64,BUSH)
+      else for(let q=0;q<22;q++)R() // keep random geometry beyond this patch
     }
+    summitHeath(m,{path,groundY,shelfTop,END,random})
     // The near forested shoulder falls diagonally away along the left.
     // Crown volume, dead snags and a fine boundary against pale granite.
     for(let i=0;i<81;i++){
