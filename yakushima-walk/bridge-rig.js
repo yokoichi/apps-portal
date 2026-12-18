@@ -2,6 +2,7 @@
 // profile, navigable strip and riverbed are generated independently.
 const WOOD=3,CABLE=7,FIXING=22,ZINC=59,CONCRETE=60
 const xRail=.675,railEnd=89
+const mainWire=.0365,handWire=.022
 const rise=z=>1.24+2.4*((z-72)/15)**2
 const up=([x,y,z],by)=>[x,y+by,z]
 const line=(a,b,t)=>a.map((n,i)=>n+(b[i]-n)*t)
@@ -53,8 +54,8 @@ function tower(m,p,side,{path,groundY},phase){
   // A taut stay is not a perfectly straight pole. Its socket and cable
   // are coaxial; the terminal ring sits entirely inside the fixing.
   const stay=t=>up(line(saddle,socket,t),-.12*t*(1-t))
-  m.tube([0,.24,.53,.78,1].map(stay),[.054,.054,.053,.052,.051],CABLE,8,.93,0,phase)
-  m.tube([.903,.923,.985,1.016].map(stay),[.065,.076,.078,.066],FIXING,8,.92,0,0)
+  m.tube([0,.24,.53,.78,1].map(stay),[.039,.038,.039,.038,.037],CABLE,10,.93,0,phase)
+  m.tube([.903,.923,.985,1.016].map(stay),[.041,.052,.054,.044],FIXING,10,.92,0,0)
   for(const dx of [-.117,.117])for(const dz of [-.128,.128])
     m.box([xx+dx,top+.044,bank+dz],.042,.041,.041,FIXING,1.04)
 }
@@ -75,23 +76,32 @@ export function bridgeStation(m,z,env){
     for(const h of [1,.49,-.11]){
       const seed=phase()
       if(z>=railEnd)continue
-      const end=rail(z+1),r=h<0?.121:.032
-      m.tube([up(p,h),up(end,h)],[r,r],h<0?WOOD:CABLE,7,.98,0,seed)
+      const end=rail(z+1)
+      if(h<0)m.tube([up(p,h),up(end,h)],[.121,.121],WOOD,7,.98,0,seed)
+      else {
+        const t=.5+.09*Math.sin(z*.69+side*.38+h)
+        const fall=.015+.014*(.5+.5*Math.sin(z*.52+side))
+        // Light catenary between the fitted attachment points. A fixed
+        // seam clock means individual strands line up across each clip.
+        m.tube([up(p,h),up(line(p,end,t),h-fall),up(end,h)],
+          [handWire,handWire,handWire],CABLE,10,.98,0,side*.275+h*.62)
+      }
     }
     if(z===55||z===railEnd){
-      for(const h of [1,.49])m.box(up(p,h),.106,.103,.132,FIXING,.93)
+      for(const h of [1,.49])m.box(up(p,h),.087,.084,.114,FIXING,.93)
     }
     if(z>=57&&z<87){
       const crown=cableAt(z)
       const span=[crown,cableAt(z+.5),cableAt(z+1)]
-      m.tube(span,[.055,.055,.055],CABLE,8,.99,0,phase())
-      m.tube([foot,crown],[.014,.013],CABLE,5,.91,0,phase())
+      phase()
+      m.tube(span,[mainWire,mainWire,mainWire],CABLE,12,.99,0,side*.446)
+      m.tube([foot,crown],[.011,.010],CABLE,6,.91,0,phase())
       if(z>57){
         // A short tapered ferrule hugs the main wire; its small lug
         // catches the hanger from below without a bulky cube.
         m.tube([-.062,-.041,.041,.062].map(d=>cableAt(z+d)),
-          [.054,.065,.065,.054],FIXING,8,.87,0,0)
-        m.box(up(crown,-.067),.062,.059,.07,FIXING,.88)
+          [mainWire,.048,.048,mainWire],FIXING,10,.87,0,0)
+        m.box(up(crown,-.048),.048,.045,.059,FIXING,.88)
       }
     }
     if(z===57||z===87)tower(m,p,side,env,phase())

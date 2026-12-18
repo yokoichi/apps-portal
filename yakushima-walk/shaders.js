@@ -1098,23 +1098,29 @@ void main(){
     base=mix(vec3(.14,.151,.155),vec3(.355,.271,.179),smoothstep(.34,.74,tile.r));
     gloss=.34;
   } else if(kind==7) {
-    // Plaited galvanized steel (the entry rails are the wood material).
-    // Follow the actual tube tangent so each meter cannot restart a
-    // visibly thick copper-looking helix.
-    vec3 tan=dpdy*du.x-dpdx*dv.x;
-    tan*=sign(du.x*dv.y-dv.x*du.y)*inversesqrt(max(1e-12,dot(tan,tan)));
-    float longitudinal=dot(tan,p);
-    float lash=uv.x*7.+longitudinal*29.46;
-    float crest=.5+.5*cos(6.283185*lash);
-    float seam=(1.-smoothstep(.078,.23,abs(fract(lash)-.07)));
-    float filt=1.-smoothstep(.145,.59,fwidth(lash));
-    float pitting=smoothstep(.36,.75,.61*fine.r+.39*tile.r);
-    float oxide=smoothstep(.62,.87,.39*fine.g+.49*tile.r+.12*coarse);
-    vec3 galvanized=mix(vec3(.111,.134,.147),vec3(.361,.395,.401),pitting*.82+.08);
-    galvanized=mix(galvanized,vec3(.284,.214,.153),oxide*.39);
-    base=galvanized*(.81+.18*crest*filt-.105*seam*filt+.23*fine.b);
-    rough=.37+.26*pitting-.08*crest*filt;wetness=.23+.28*pitting;
-    gloss=.31+.106*crest*filt;
+    // Rounded rope strands, not a broad bright tube. The circumferential
+    // coordinate is seamed on the mesh; world distance keeps each twisted
+    // run coherent when the camera crosses a length joint or looks back.
+    vec3 tangent=dpdy*du.x-dpdx*dv.x;
+    float hand=sign(du.x*dv.y-dv.x*du.y);
+    tangent*=hand*inversesqrt(max(1e-12,dot(tangent,tangent)));
+    vec3 around=normalize(cross(tangent,N)+vec3(0.,1e-5,0.));
+    float along=abs(tangent.y)>.88?p.y*.98:p.z;
+    float strand=uv.x*6.+along*11.36;
+    float fibre=uv.x*18.-along*38.14;
+    float roll=.5+.5*cos(6.283185*strand);
+    float trench=1.-smoothstep(.085,.262,abs(fract(strand+.50)-.5));
+    float anti=1.-smoothstep(.102,.73,fwidth(strand));
+    float hair=cos(6.283185*fibre)*(1.-smoothstep(.086,.56,fwidth(fibre)));
+    float zinc=smoothstep(.28,.82,.57*fine.r+.43*tile.r);
+    float damp=smoothstep(.35,.73,n(vec2(p.z*.297,p.y*.54)+vec2(.3,.913)));
+    float oxide=smoothstep(.65,.86,.40*fine.g+.44*tile.r+.16*coarse);
+    vec3 steel=mix(vec3(.105,.136,.142),vec3(.298,.382,.391),zinc*.84+.081);
+    steel=mix(steel,vec3(.269,.218,.161),oxide*.44*(.64+.36*damp));
+    base=steel*(.87+.31*roll*anti-.36*trench*anti+.11*fine.b+.057*hair);
+    N=normalize(N+around*sin(strand*6.283185)*anti*.30);
+    rough=.40+.19*zinc-.12*roll*anti;wetness=.31+.26*damp*(1.-oxide);
+    gloss=.254+.161*roll*anti;
   } else if(kind==11)base=vec3(.275,.19,.156)*(.75+.48*tile.r);
   else if(kind==15){base=vec3(.102,.194,.217);gloss=.4;}
   else {
@@ -1166,7 +1172,13 @@ void main(){
       float patina=smoothstep(.45,.75,n(vec2(p.x*1.9,p.z*.54+id*.021)));
       mat.tint*=mix(vec3(1.),vec3(.73,.79,.74),.70*patina+.28*(1.-seam));
       mat.tint*=1.-crack*.45*grainAmp;
-      wetness=max(wetness,patina*.48);
+      float edge=(1.-smoothstep(.065,.235,abs(crosscut-.042)))+
+        smoothstep(.83,.985,crosscut);
+      float lowGrain=smoothstep(.42,.76,.45*patina+.55*n(vec2(p.x*.941+id*.151,p.z*.842)));
+      float rain=clamp(edge*.39+lowGrain*.61,0.,1.);
+      mat.tint*=mix(vec3(1.022,.971,.884),vec3(.552,.611,.606),rain*.68);
+      mat.rough=mix(mat.rough,.38,rain*.38);
+      wetness=max(wetness,rain*.66);
     }else if(kind==14||kind==31||kind==37||kind==42||kind==44){
       // Along-axis UVs are transported by the rings of limbs and logs.
       // Derivatives keep the photographed relief in that same tangent frame.
@@ -1455,7 +1467,7 @@ void main(){
   if(porous)r=.82+.13*fine.r;
   vec3 f0=mix(vec3(.033,.036,.032),vec3(.022,.025,.025),coat);
   if(kind==59)f0=mix(vec3(.17,.21,.19),vec3(.41,.45,.42),smoothstep(.27,.73,.52*tile.r+.48*fine.r));
-  if(kind==7)f0=mix(vec3(.114,.141,.145),vec3(.223,.263,.266),fine.b);
+  if(kind==7)f0=mix(vec3(.128,.164,.173),vec3(.304,.341,.348),fine.b);
   if(leaf)f0=kind==50?vec3(.024,.028,.022)+vec3(.007)*bladeWet:vec3(.025,.031,.018);
   float facingView=clamp(dot(N,-dir),0.,1.);
   vec3 reflected=reflect(dir,N);
