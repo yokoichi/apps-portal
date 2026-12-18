@@ -8,10 +8,36 @@ const placements=[
  [3.94,-10.77,1.57,1.24],[7.09,-10.54,1.38,.34],[9.63,-11.41,1.44,.63],
  [12.98,-12.19,1.22,.31],[17.1,-11.97,.89,-.33]
 ]
+const bankFerns=[
+ // The opposite bank holds a low line of ferns along damp rock seams.
+ [-7.42,-10.68,1.23,.72],[-4.26,-10.52,1.43,.58],[-2.15,-9.77,.93,.14],
+ [1.82,-9.63,1.41,.99],[3.11,-9.88,.83,.35],[5.02,-10.67,1.31,.77],
+ [6.86,-11.02,.74,.45],[8.15,-9.63,1.40,.12],[8.85,-10.51,.82,1.14],
+ [11.38,-10.68,1.24,.80],[14.51,-9.96,.97,.65]
+]
 const normal=(x,y,z)=>{const m=hypot(x,y,z)||1;return [x/m,y/m,z/m]}
 export function arrivalGarden(m,base,span,{groundY,wetBank,random}){
- if(base!==0)return
- const R=random(92853)
+ if(base!==0&&base!==-span)return
+ const R=random(92853+(base<0?491:0))
+ const Q=random(60361)
+ for(const [z0,d0,scale,turn] of bankFerns){
+  for(let j=0;j<3;j++){
+   const z=z0+(Q()-.5)*.76,d=d0+(Q()-.5)*.58,x=path(z)+d
+   if(z<base||z>=base+span||wetBank(d,z,.72))continue
+   const y=groundY(x,z)
+   const normalY=1/hypot(1,(groundY(x+.19,z)-groundY(x-.19,z))/.38,
+                           (groundY(x,z+.19)-groundY(x,z-.19))/.38)
+   // Fronds start in fissures and at the lip; the two nearest cards
+   // bend with the incline instead of hanging down through the stone.
+   for(let i=0;i<=5;i++){
+    const a=turn+i*1.047+(Q()-.5)*.49,len=scale*(.32+.39*Q())
+    const dx=cos(a)*len,dz=sin(a)*len
+    if(wetBank(x+dx-path(z+dz),z+dz,.39))continue
+    const rise=Math.min(.78,Math.max(.08,groundY(x+dx,z+dz)-y+.23*scale))
+    m.spray([x,y-.012,z],a,len,len*(.36+.23*Q()),rise,5,.67+.23*Q(),(.20+.15*normalY)*len)
+   }
+  }
+ }
  for(const [z,d,scale,angle] of placements){
   if(z<base||z>=base+span||wetBank(d,z,.79))continue
   const x=path(z)+d

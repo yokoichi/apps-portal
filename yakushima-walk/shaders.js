@@ -491,7 +491,7 @@ void main(){
   float facing=max(.0,dot(dir,sun));
   float gloss=.0;
   vec3 base;
-  float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=leafCoverage;
+  float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=leafCoverage,graniteSeam=1.;
   float bladeRib=0.,bladeWet=0.,bladeAge=0.,leafDew=0.,seamShade=1.,leafTransmission=.52;
   float channel=kind==0?clamp(uv.y,0.,1.):kind==30?1.:0.;
   float strength=kind==0?.036:.071;
@@ -648,7 +648,12 @@ void main(){
           float split=(1.-smoothstep(.023,.142,abs(fract(pulse)-.315)))*(.32+.68*coarse);
           vec3 g=mix(vec3(.102,.148,.149),vec3(.421,.416,.353),.58*tile.r+.42*fine.g);
           base=mix(base,g*(1.-.26*split),cliff);
-          layer=cliff>.42?0.:1.;scale=.82;scan=.76;
+          float cliffRock=cliff+.15*(coarse-.5)+.13*(tile.b-.5);
+          layer=cliffRock>.42?0.:1.;scale=.82;scan=.76;
+          // Neither scanned material should draw a hard contour where
+          // it ends. Unify the transition with the world-space glaze.
+          graniteSeam=1.-(1.-smoothstep(.018,.244,abs(cliffRock-.42)))
+            *smoothstep(.08,.34,cliff)*.88;
           wetness=max(wetness,.38*cliff+.21*cliff*split);
         }
         if(forestTread>.002){
@@ -1081,7 +1086,7 @@ void main(){
     vec3 weights=axes;
     // Bark photo grain follows the dominant axis. Raised moss reduces the
     // photographed substrate rather than ink-painting the same moss everywhere.
-    float alive=materialMix*(1.-smoothstep(27.,50.,dist))*(1.-.68*moss);
+    float alive=materialMix*(1.-smoothstep(27.,50.,dist))*(1.-.68*moss)*graniteSeam;
     if(fineTier<.5&&max(weights.x,max(weights.y,weights.z))>.83)
       weights=step(vec3(.78),weights);
     Surface mat;

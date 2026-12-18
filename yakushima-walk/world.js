@@ -145,7 +145,7 @@ export class Mesh {
     // the existing lower profile instead of lowering the walking surface.
     const bed=seat==='attached'||kind===FIXING||kind===CROWN?null:groundY(x,z)
     const buried=seat==='outcrop'?max(0,y-ry-bed+.065):0
-    const bankFace=seat==='bankface',bankRock=seat==='rockbank'||bankFace
+    const bankFace=seat==='bankface',welded=seat==='arrival-face',bankRock=seat==='rockbank'||bankFace||welded
     // A centre-only footing can hold the upslope corner but leave the
     // complete downhill silhouette detached. Use the rendered facets
     // where a dry, broad boulder straddles a steep triangle edge.
@@ -184,6 +184,13 @@ export class Mesh {
           // rock touching only its hidden corner appears to hang there.
           // Weld its visible face into the bank and cap the exposed crown.
           if(bankFace&&f>=-.10)p[1]=min(p[1],g+.39+.25*ry*smooth(.01,.81,f))
+          // The entrance bedrock should read as continuous, with shallow
+          // spalls instead of dark five-sided stones stuck to the face.
+          if(welded) {
+            const crest=smooth(-.012,.71,f)
+            const width=(.77+.23*cos(3*a+.52*seed))*crest
+            p[1]=min(p[1],g-.136+(.278+.23*ry)*width)
+          }
         }
         if(gradeSeat){
           const g=groundY(p[0],p[2])
@@ -860,10 +867,13 @@ function forest(m,base) {
       const exposedBank=dry&&z>25&&z<48&&d<-7.0
       // Only shape the large dry bank rocks off the walking corridor.
       const joined=z>=51.7&&z<=56.1&&d< -8.1&&d> -11.1&&size>.67
-      const footing=joined?min(pivot,groundY(point[0]+.43,z+.31)-h*.28):pivot
-      const first=m.m,y=m.rock([point[0],footing,z],joined?size*.84:size,joined?h*.48:h,
-        joined?reach*1.26:reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim,
-        exposedBank||joined?'bankface':fixed?'rockbank':'ground')
+      const arrival=d< -8.05&&d>-12.65&&size>.40&&z>-9.5&&z<17.2
+        &&!wetBank(d,z,.52)
+      const footing=arrival?min(pivot,groundY(point[0],z)-h*.42):
+        joined?min(pivot,groundY(point[0]+.43,z+.31)-h*.28):pivot
+      const first=m.m,y=m.rock([point[0],footing,z],arrival?size*1.13:joined?size*.84:size,arrival?h*.77:joined?h*.48:h,
+        arrival?reach*1.32:joined?reach*1.26:reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim,
+        arrival?'arrival-face':exposedBank||joined?'bankface':fixed?'rockbank':'ground')
       if(i%8===0&&D<8&&!wetBank(d,z,.27)){
         const p=[point[0],y+h*.89,z],scale=.25+.38*R()
         const seat=m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
