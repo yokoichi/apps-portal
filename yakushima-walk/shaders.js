@@ -1,3 +1,4 @@
+import {fieldGradeGLSL} from './field-grade.js?v=1'
 import {beamPathGLSL} from './beam-paths.js?v=1'
 import {ridgeLightGLSL} from './ridge-light.js?v=1'
 import {silhouetteGLSL} from './silhouette.js?v=1'
@@ -1089,7 +1090,7 @@ uniform highp sampler2D zBuffer;
 uniform sampler2DShadow shade;
 uniform vec2 texel;
 uniform float garden, lowCost;
-${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}
+${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}${fieldGradeGLSL}
 void main(){
   vec2 p=.5+.5*xy;
   vec3 centre=texture(colorBuffer,p).rgb;
@@ -1146,6 +1147,8 @@ void main(){
   c=max(vec3(0.),(c-.224)*(1.081+.033*forestMood)+.224);
   vec3 shoulder=max(vec3(0.),c-.69);
   c-=.19*shoulder*shoulder;
+  float photographic=clamp(.16+.51*forestMood+.257*riverAir+.18*garden,0.,.81)*(1.-openness);
+  c=fieldGrade(c,photographic);
   c*=1.-.091*dot(xy,xy);
   pixel=vec4(c+(jitter-.5)/238.,1.);
 }`
