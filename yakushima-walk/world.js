@@ -23,6 +23,7 @@ import {paintAncientGrove} from './ancient-grove.js?v=2'
 import {reservesFlora,packBeddedFlora,bedding} from './flora-fit.js?v=1'
 import {buildHiryu} from './cascade-sculpt.js?v=20261218.3'
 import {plank,approachZ,boardwalkAt} from './board-grain.js?v=20261219.1'
+import {packEntryEnd,packEntryRailCoupling} from './entry-rail.js?v=20261218.3'
 import {bridgeStation,approachRail} from './bridge-rig.js?v=20261218.3'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27||kind===75
@@ -996,7 +997,9 @@ function footway(m,base) {
         else for(let sign of [-1,1]){
           const p=[centre+sign*(width/2-.055),height,z]
           const q=[path(z+1)+sign*(width/2-.055),floor(z+1),z+1]
+          if(z===-5||z===16)packEntryEnd(m,z===-5?-5:17,sign,{path,floor,groundY})
           if(s%8===0){
+            packEntryRailCoupling(m,p,sign)
             const foot=[p[0],min(p[1]-.29,groundY(p[0],z)-.16),z]
             m.tube([foot,shift(p,0,1.07,0)],[.072,.072],LOG,7)
           }
