@@ -38,7 +38,7 @@ export function placeIkoiwa(mesh,site,groundY){
 }
 export async function loadIkoiwa(){
   try{
-    const r=await fetch(new URL('./flora/ikoiwa.yki?v=20261219.1',import.meta.url))
+    const r=await fetch(new URL('./flora/ikoiwa.yki?v=20261219.2',import.meta.url))
     return r.ok?decodeIkoiwa(await r.arrayBuffer()):null
   }catch{return null}
 }

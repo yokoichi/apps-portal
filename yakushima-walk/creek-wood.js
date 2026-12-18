@@ -54,7 +54,7 @@ export function placeCreekWood({vertices,indices},site,ground){
 }
 export async function loadCreekWood(){
   try{
-    const r=await fetch(new URL('./flora/creek-wood.ykd?v=20261219.1',import.meta.url))
+    const r=await fetch(new URL('./flora/creek-wood.ykd?v=20261219.2',import.meta.url))
     return r.ok?decodeCreekWood(await r.arrayBuffer()):null
   }catch{return null}
 }

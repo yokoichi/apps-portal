@@ -4,7 +4,7 @@ import {band,clamp,heading,mix,path,smooth} from './trail.js?v=7'
 import {seepBed} from './moss-seep.js?v=20261219.1'
 import {boardwalkAt} from './board-grain.js?v=20261219.1'
 import {stoneTreadAt} from './kusugawa-stonework.js?v=20261219.1'
-import {onKuguriTimber} from './kuguri-timber.js?v=1'
+import {onKuguriTimber} from './kuguri-timber.js?v=20261219.2'
 const BASE={brook:.54,fall:.63,ford:.73,seep:.24}
 export const WATER_SECTIONS=Object.freeze({fall:'water-fall',ford:'water-ford',seep:'water-moss'})
 export function upcomingWater(z){

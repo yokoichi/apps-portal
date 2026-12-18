@@ -47,7 +47,7 @@ export function placeWindTree({vertices:src,indices},site,groundY){
 }
 export async function loadWindTree(){
  try{
-   const r=await fetch(new URL('./flora/wind-tree.ykd?v=1',import.meta.url))
+   const r=await fetch(new URL('./flora/wind-tree.ykd?v=20261219.2',import.meta.url))
    return r.ok?decodeWindTree(await r.arrayBuffer()):null
  }catch{return null}
 }

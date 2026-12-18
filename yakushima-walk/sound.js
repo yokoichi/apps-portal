@@ -1,7 +1,7 @@
 // User-triggered field recording mix. No audio payloads at launch.
 import {smooth} from './trail.js?v=7'
 import {WATER_SEED} from './sound-seed.js?v=20261219.1'
-import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,upcomingWater,upcomingWind,birdAnchor,birdBalance} from './sound-field.js?v=20261219.1'
+import {soundField,stitchLoop,footSurface,WATER_SECTIONS,WIND_SECTIONS,upcomingWater,upcomingWind,birdAnchor,birdBalance} from './sound-field.js?v=20261219.2'
 import {buildFootstepSamples,footVariants,recordedStepSpans} from './footsteps.js?v=20261219.1'
 
 // The local CC BY bank and CC0 fallback share protected slot boundaries.
