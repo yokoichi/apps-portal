@@ -17,3 +17,12 @@ export function fullSampleSurface(w,h,low,scale){
   // is only an option at unthrottled resolution or for a saved still.
   return !low&&scale>=.995&&w*h<=1700000
 }
+
+// Reserve the budget for one actual still, not a permanent supersampled
+// canvas. It is independent of CSS DPR, so a desktop at 1× gets a sharp JPEG.
+export function photoSurface(w,h,phone,maxTexture){
+  const side=Math.min(phone?1880:2320,maxTexture)
+  const area=phone?1660000:2990000
+  const density=Math.min(side/Math.max(w,h),Math.sqrt(area/(w*h)))
+  return {width:Math.max(1,Math.floor(w*density)),height:Math.max(1,Math.floor(h*density))}
+}

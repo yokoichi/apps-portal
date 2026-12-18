@@ -1,7 +1,7 @@
 import {windTreeSites,windTreeNear,loadWindTree,placeWindTree} from './wind-tree.js?v=1'
 import {loadWetFern,placeWetFern,wetFernNear,wetFernSites} from './wet-fern.js?v=20261219.2'
 import {cameraRise,focalFor} from './field-lens.js?v=20261219.2'
-import {fullSampleSurface} from './display-budget.js?v=20261219.1'
+import {fullSampleSurface,photoSurface} from './display-budget.js?v=20261219.1'
 import {buildRouteTile,preloadNext} from './route-mesh.js?v=20261219.1'
 import {airRoomAt,packAir,airVertex,airFragment} from './forest-air.js?v=20261218.3'
 import {canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank} from './canopy-bank.js?v=20261219.1'
@@ -263,6 +263,7 @@ export function createRenderer(canvas) {
   const phone=matchMedia('(pointer: coarse)').matches||innerWidth<700
   const edge=phone?1024:2048
   const maxArea=phone?960000:1980000
+  const textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE)
   let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null
   const loaded=loadMaterials(gl,phone)
   const surfaces=loaded.surfaces.then(ok=>{
@@ -359,7 +360,6 @@ export function createRenderer(canvas) {
   function frame(w,h){
     gl.bindFramebuffer(gl.FRAMEBUFFER,scene)
     if(prevW===w&&prevH===h)return
-    prevW=w;prevH=h
     for(let n=0;n<2;n++){
       const id=n?distances:colors
       gl.activeTexture(gl.TEXTURE4+n);gl.bindTexture(T,id)
@@ -371,7 +371,8 @@ export function createRenderer(canvas) {
       gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
       gl.framebufferTexture2D(gl.FRAMEBUFFER,n?gl.DEPTH_ATTACHMENT:gl.COLOR_ATTACHMENT0,T,id,0)
     }
-    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Scene buffer')
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){prevW=prevH=0;throw Error('Scene buffer')}
+    prevW=w;prevH=h
   }
 
   // Resolve the opaque multisampled surface once before copying
@@ -1082,7 +1083,8 @@ export function createRenderer(canvas) {
     prepare(z,low)
     const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight)
     const d=Math.min(devicePixelRatio,Math.sqrt(maxArea/(w*h)))*scale
-    const width=Math.max(1,Math.round(w*d)),height=Math.max(1,Math.round(h*d))
+    const {width,height}=view.capture?photoSurface(w,h,phone,textureLimit):
+      {width:Math.max(1,Math.round(w*d)),height:Math.max(1,Math.round(h*d))}
     if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
     gl.enable(gl.DEPTH_TEST)
     shadows(z,time)

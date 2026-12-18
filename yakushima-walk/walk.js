@@ -261,7 +261,13 @@ $('#photo').addEventListener('click',async()=>{
     }
     if(slides)return
     renderer.quality(1)
-    try{renderer.draw(imageView,frameClock)}finally{renderer.quality(quality)}
+    try{
+      try{renderer.draw({...imageView,capture:true},frameClock)}
+      catch{renderer.draw(imageView,frameClock)}
+    }finally{
+      renderer.quality(quality)
+      prevDraw=-1
+    }
     const fromTerrain=renderer.showsRealSummit(imageView.z)
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.95))
     if(!blob||slides){if(!slides)announce('撮影できませんでした');return}

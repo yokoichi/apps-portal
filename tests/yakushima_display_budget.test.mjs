@@ -23,3 +23,14 @@ test('wait on two clean windows before recovery without MSAA changing mid-tier',
  assert.equal(fullSampleSurface(1778,1114,false,1),false)
  assert.equal(fullSampleSurface(659,1419,true,1),false)
 })
+
+test('still photographs keep aspect and gain pixels without raising the walking budget',async()=>{
+ const {photoSurface}=await import('../yakushima-walk/display-budget.js')
+ const desk=photoSurface(1160,740,false,8192)
+ const phone=photoSurface(390,844,true,8192)
+ assert(desk.width>=1900&&desk.width<=2380&&desk.width*desk.height<=3180000)
+ assert(phone.height>=1750&&phone.height<=1920&&phone.width*phone.height<=1700000)
+ assert(Math.abs(desk.width/desk.height-1160/740)<.002)
+ assert(Math.abs(phone.width/phone.height-390/844)<.002)
+ assert(photoSurface(1920,1080,true,768).width<=768)
+})
