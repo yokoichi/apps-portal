@@ -1,3 +1,4 @@
+import {partitionRelief,visibleRelief} from './relief-clip.js?v=1'
 import {readyRidge,fallbackRidge,ridgePrep} from './ridge-reveal.js?v=1'
 import {windTreeSites,windTreeNear,loadWindTree,placeWindTree} from './wind-tree.js?v=1'
 import {loadWetFern,placeWetFern,wetFernNear,wetFernSites} from './wet-fern.js?v=20261219.2'
@@ -474,7 +475,7 @@ export function createRenderer(canvas) {
     }finally{gl.bindFramebuffer(gl.FRAMEBUFFER,scene)}
   }
 
-  function upload({vertices,indices}) {
+  function upload({vertices,indices,sections}) {
     const {ordered,opaque}=packLayers(vertices,indices)
     const vao=gl.createVertexArray(),v=gl.createBuffer(),e=gl.createBuffer()
     gl.bindVertexArray(vao)
@@ -487,7 +488,7 @@ export function createRenderer(canvas) {
       gl.vertexAttribPointer(i,i===2?4:3,gl.FLOAT,false,STRIDE*4,i*12)
     }
     const water=indices.length-opaque
-    return {vao,v,e,opaque,water,waterBounds:water?indexedBounds(vertices,ordered,opaque,STRIDE,.24):null}
+    return {vao,v,e,opaque,water,sections,waterBounds:water?indexedBounds(vertices,ordered,opaque,STRIDE,.24):null}
   }
   function paint(mesh,water=false) {
     const length=water?mesh.water:mesh.opaque
@@ -908,7 +909,7 @@ export function createRenderer(canvas) {
       if(horizonWorker){horizonWorker.terminate();horizonWorker=null}
       const detail=summitData
       dispose(mountains)
-      mountains=upload(detail||horizonData||landscape())
+      mountains=upload(detail?partitionRelief(detail):(horizonData||landscape()))
       summitIsTerrain=!!detail
       horizonData=null;summitData=null
     }
@@ -1161,7 +1162,17 @@ export function createRenderer(canvas) {
     for(const [site,mesh] of deadwood)if((site.z-z)*ca>-6-Math.abs(sa)*5)paint(mesh)
     for(const [i,o] of flora)if(o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12)paint(o.mesh)
     if(mountains&&(summitIsTerrain?readyRidge(z):fallbackRidge(z))){
-      paint(mountains)
+      if(mountains.sections){
+        gl.bindVertexArray(mountains.vao)
+        let start=0,count=0
+        for(const range of mountains.sections){
+          if(!visibleRelief(range,eye,F,R,U,focal*h/w,focal))continue
+          if(count&&range.first===start+count){count+=range.count;continue}
+          if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*start)
+          start=range.first;count=range.count
+        }
+        if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*start)
+      }else paint(mountains)
       if(summitTrees)paint(summitTrees)
     }
     // Late sky means the volume shader shades only background pixels.
