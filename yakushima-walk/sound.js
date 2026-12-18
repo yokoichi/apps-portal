@@ -50,9 +50,9 @@ export function soundscape(onInterrupted,volume=100) {
   let riverBuffer,riverJob,creekJob,closeBuffers=null,birdBank,birdJob,activeBird,stepJob,realSteps,windJob,windBuffers,windArrived=Infinity
   let intent=0,started=false,fade,releaseRoute,activeTime=0,previousZ=null,jumpedAt=-Infinity
   const stepBanks=new Map(),recentSteps=new Set()
-  async function read(name,revision='',priority='auto'){
+  async function read(name,revision='',priority='auto',timeout=7000){
     const file=new URL('./sound/'+name+'.m4a'+(revision?'?v='+revision:''),import.meta.url)
-    const response=await fetch(file,{credentials:'omit',priority,signal:AbortSignal.timeout?.(7000)})
+    const response=await fetch(file,{credentials:'omit',priority,signal:AbortSignal.timeout?.(timeout)})
     if(!response.ok)throw Error('Field recording unavailable')
     return ctx.decodeAudioData(await response.arrayBuffer())
   }
@@ -76,7 +76,7 @@ export function soundscape(onInterrupted,volume=100) {
     })
   }
   function prepareCloseWater(){
-    if(!creekJob)creekJob=read('creek-perspectives','2').then(raw=>{
+    if(!creekJob)creekJob=read('creek-perspectives','2','auto',15500).then(raw=>{
       const next=new Map()
       for(const [k,range] of Object.entries(WATER_SECTIONS))next.set(k,loopBuffer(raw,range))
       closeBuffers=next
@@ -85,7 +85,7 @@ export function soundscape(onInterrupted,volume=100) {
     return creekJob
   }
   function prepareWind(){
-    if(!windJob)windJob=read('forest-wind','1','low').then(raw=>{
+    if(!windJob)windJob=read('forest-wind','1','low',14500).then(raw=>{
       const next=new Map()
       for(const [kind,range] of Object.entries(WIND_SECTIONS))next.set(kind,loopBuffer(raw,range))
       windBuffers=next;windArrived=ctx.currentTime
@@ -109,10 +109,10 @@ export function soundscape(onInterrupted,volume=100) {
     }).catch(()=>{stepJob=null})
   }
   function prepareBirds(){
-    if(!birdJob)birdJob=read('birds-phrases').then(buffer=>{
+    if(!birdJob)birdJob=read('birds-phrases','','low',11000).then(buffer=>{
       if(buffer.duration<CALL_END-.004)throw Error('Incomplete bird recording')
       birdBank=buffer
-    }).catch(()=>{birdJob=null})
+    }).catch(()=>false)
   }
   function fieldLayer(resolve){
     const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
@@ -280,9 +280,10 @@ export function soundscape(onInterrupted,volume=100) {
       const now=ctx.currentTime
       master.gain.cancelScheduledValues(now);master.gain.setTargetAtTime(.84,now,.14)
       started=true
-      // Audio is already rolling by the time enhancement files compete
-      // for bandwidth. The user need not wait for them to start walking.
-      prepareCloseWater();prepareSteps();prepareBirds()
+      // Put the nearby river first in the enhancement queue. Recorded
+      // steps can catch up, since the quiet footsteps already work;
+      // bird and wind recordings are requested on approach to the trees.
+      prepareCloseWater().then(()=>{if(token===intent)prepareSteps()})
     }finally{clearTimeout(timer)}
   }
   ctx.addEventListener('statechange',()=>{
@@ -302,6 +303,7 @@ export function soundscape(onInterrupted,volume=100) {
     const field=soundField(z,yaw,offset)
     for(const [name,driveLayer] of Object.entries(wet))driveLayer(field[name],t,redirect)
     if(z>103&&!windJob)prepareWind()
+    if(z>108&&z<520&&!birdJob)prepareBirds()
     for(const [name,driveLayer] of Object.entries(breeze))driveLayer(field[name],t,redirect)
     const textured=smooth(0,2.1,t-windArrived)*Math.max(field.forest,field.exposed)
     const phase=t-activeTime,breath=.62+.23*Math.sin(phase*.51)+.105*Math.sin(phase*1.26+.4)+.045*Math.sin(phase*.127+1.5)
