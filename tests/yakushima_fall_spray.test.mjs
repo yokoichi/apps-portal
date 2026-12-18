@@ -15,3 +15,33 @@ test('spray uses only the short waterfall reach and remains sub-centimetre to ce
   }
  }
 })
+
+import {chunk, STRIDE} from '../yakushima-walk/world.js'
+test('every drop originates on one of the waterfall impact sheets',()=>{
+ const {vertices,indices}=chunk(1),sheets=[]
+ for(let i=0;i<indices.length;i+=3){
+  const a=indices[i]*STRIDE,b=indices[i+1]*STRIDE,c=indices[i+2]*STRIDE
+  if([a,b,c].some(k=>vertices[k+6]!==24))continue
+  const x=vertices[a],y=vertices[a+1],z=vertices[a+2]
+  const dx=vertices[b]-x,dz=vertices[b+2]-z,ex=vertices[c]-x,ez=vertices[c+2]-z
+  const det=dx*ez-dz*ex
+  if(Math.abs(det)<1e-8)continue
+  sheets.push([x,y,z,ez/det,ex/det,dz/det,dx/det,vertices[b+1]-y,vertices[c+1]-y])
+ }
+ const origins=cascadeSpray(true).vertices
+ let unseated=0
+ for(let i=0;i<origins.length;i+=40){
+  const [px,py,pz]=origins.subarray(i,i+3)
+  let best=Infinity
+  for(const [x,y,z,ez,ex,dz,dx,dy,ey] of sheets){
+   const p=px-x,q=pz-z
+   const a=p*ez-q*ex,b=q*dx-p*dz
+   if(a>=-.001&&b>=-.001&&a+b<=1.002){
+    const gap=py-y-a*dy-b*ey
+    if(gap>-.012&&gap<best)best=gap
+   }
+  }
+  if(best>.086)unseated++
+ }
+ assert.equal(unseated,0)
+})

@@ -5,16 +5,21 @@ export const SOURCES=Object.freeze([
   [-3.186,1.101,38.418],[-3.742,1.640,39.114],[-4.756,2.574,39.787],
   [-7.242,5.121,42.370],[-8.601,6.444,43.950]
 ].map(Object.freeze))
+// Tangents sampled on the exact five impact triangles, so a fan begins
+// on the sloping water film rather than a centimetres-wide horizontal slab.
+const SLOPE=[[-.520,.099],[-.884,.367],[-.910,-.145],[-.623,.584],[-.140,.219]]
 export const nearCascadeSpray=z=>z>20&&z<69
 export function cascadeSpray(high){
   const rng=random(994861),vertices=[],indices=[],count=high?46:24
   for(let k=0;k<SOURCES.length;k++){
     const [x,y,z]=SOURCES[k]
     for(let i=0;i<count;i++){
-      const dir=(rng()-.5)*.61,along=.24+.50*rng()
-      const p=[x+(rng()-.5)*.38,y+.023+rng()*.058,z+(rng()-.5)*.29]
-      const velocity=[.74*along+dir,.61+rng()*(k<3?1.01:.71),-.67*along+dir*.64]
-      const size=.0087+rng()**1.8*.0183,phase=rng(),base=vertices.length/10
+      const dir=(rng()-.5)*.44,along=.28+.51*rng()
+      const dx=(rng()-.5)*.087,dy=.014+rng()*.019,dz=(rng()-.5)*.095
+      const [ax,az]=SLOPE[k]
+      const p=[x+dx,y+ax*dx+az*dz+dy,z+dz]
+      const velocity=[.78*along+dir,.55+rng()*(k<3?1.01:.74),-.64*along+dir*.80]
+      const size=.0085+rng()**1.95*.0166,phase=rng(),base=vertices.length/10
       for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]])
         vertices.push(...p,...velocity,size,phase,u,v)
       indices.push(base,base+1,base+2,base,base+2,base+3)
@@ -32,19 +37,29 @@ uniform vec2 lens;
 uniform float time;
 out vec2 local;
 out float alpha;
+out float mist;
 void main(){
-  float t=fract(.96*time+properties.y);
-  float span=.37+.23*properties.y,u=t*span;
-  vec3 p=source+startVelocity*u+vec3(.0,-3.36*u*u,.0);
+  float randomLife=fract(properties.y*79.245);
+  float t=fract((.84+.31*randomLife)*time+properties.y);
+  mist=1.-smoothstep(.009,.020,properties.x);
+  float span=.32+.26*randomLife+.10*mist,u=t*span;
+  float gravity=mix(4.15,2.14,mist);
+  vec3 p=source+startVelocity*u+vec3(.094*mist,-gravity,.115*mist)*u*u;
   local=properties.zw;
   vec3 delta=p-eye;
   float range=length(delta),z=dot(delta,forward);
-  float lifespan=smoothstep(.02,.13,t)*(1.-smoothstep(.59,.91,t));
+  float lifespan=smoothstep(.012,.112,t)*(1.-smoothstep(.52,.96,t));
   float farFade=1.-smoothstep(9.0,17.5,range);
-  alpha=lifespan*farFade*(.22+.26*properties.y);
-  float size=properties.x*(1.07+.32*t);
-  float vert=1.0+.60*abs(startVelocity.y-6.72*u);
-  p+=rightDir*local.x*size+upDir*local.y*size*vert;
+  alpha=lifespan*farFade*(.19+.25*properties.y)*(1.-.32*mist);
+  float size=properties.x*(1.02+(.26+.72*mist)*t);
+  vec3 velocity=startVelocity+vec3(.188*mist,-2.*gravity,.230*mist)*u;
+  vec2 tangent=vec2(dot(velocity,rightDir),dot(velocity,upDir));
+  float speed=length(tangent);
+  vec2 along=tangent/(speed+.0001);
+  along=speed>.025?along:vec2(0.,1.);
+  vec2 across=vec2(along.y,-along.x);
+  vec2 smear=size*(local.x*across+local.y*along*(1.+.51*speed*(1.-.64*mist)));
+  p+=rightDir*smear.x+upDir*smear.y;
   delta=p-eye;z=dot(delta,forward);
   gl_Position=vec4(dot(delta,rightDir)*lens.x,dot(delta,upDir)*lens.y,z*1.000042-.11999,z);
 }`
@@ -52,11 +67,12 @@ export const sprayFragment=`#version 300 es
 precision highp float;
 in vec2 local;
 in float alpha;
+in float mist;
 out vec4 pixel;
 void main(){
   float r=dot(local,local);
-  float a=(1.-smoothstep(.24,1.,r))*alpha;
-  if(a<.011)discard;
-  vec3 ice=mix(vec3(.537,.656,.655),vec3(.81,.876,.84),1.-r);
+  float a=(1.-smoothstep(mix(.16,.01,mist),1.,r))*alpha;
+  if(a<.009)discard;
+  vec3 ice=mix(vec3(.50,.60,.61),vec3(.78,.85,.83),(1.-r)*(1.-.71*mist));
   pixel=vec4(ice,a);
 }`
