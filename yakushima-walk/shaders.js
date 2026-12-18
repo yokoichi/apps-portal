@@ -5,6 +5,7 @@ import {riverMistGLSL} from './river-mist.js?v=20261218.3'
 import {diffuseGLSL} from './diffuse-field.js?v=20261218.3'
 import {leafMotionGLSL} from './leaf-motion.js?v=20261218.3'
 import {grovePenumbraGLSL} from './grove-penumbra.js'
+import {entryWetRockGLSL} from './entry-wet-rock.js'
 import {fieldGradeGLSL} from './field-grade.js?v=20261218.3'
 import {beamPathGLSL,beamIntegrationGLSL} from './beam-paths.js?v=20261218.3'
 import {ridgeLightGLSL} from './ridge-light.js?v=20261218.3'
@@ -154,6 +155,7 @@ uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDet
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}
 
 ${grovePenumbraGLSL}
+${entryWetRockGLSL}
 float visibleSun(vec3 p,vec3 normal,float soft){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
   float weight=1.-smoothstep(.402,.495,max(abs(q.x-.5),abs(q.y-.5)));
@@ -765,6 +767,23 @@ void main(){
         cover+=.22*ledge+.16*seep+.21*smoothstep(.15,.78,N.y)-.263;
       }
       moss=smoothstep(.55,.677,cover)*(1.-wear);
+      if((kind==0||kind==36||kind==73)&&p.z>20.&&p.z<47.){
+        // On tall slabs, coherent growth follows damp cracks instead of
+        // covering the whole face with equally bright moss speckles.
+        float escarpment=kind==0?smoothstep(7.28,9.30,-uv.x):1.;
+        float slope=(1.-smoothstep(.38,.86,N.y))*escarpment*
+          smoothstep(20.,25.,p.z)*(1.-smoothstep(43.,47.,p.z));
+        if(slope>.02){
+          vec2 exposed=vec2(.641*p.x+.445*p.z,p.y*.53+.18*p.z);
+          float slot=n(exposed*vec2(.51,.245)+vec2(.056,.591));
+          float weather=n(exposed*vec2(1.940,.66)+vec2(.351,slot*.17));
+          float sponge=smoothstep(.39,.78,.54*slot+.34*weather+.12*tile.b);
+          float seep=smoothstep(.42,.74,.78*slot+.22*coarse);
+          float green=(.20+.55*sponge)*seep;
+          moss=mix(moss,green,slope*.64);
+          base=mix(base,base*vec3(.74,.81,.77),slope*seep*.32);
+        }
+      }
       if(kind==41)moss=max(moss*.35,smoothstep(.225,.759,uv.y+(fine.r-.50)*.26)*.95);
       float byCreek=(1.-smoothstep(89.,111.,p.z))+.7*(smoothstep(123.,130.,p.z)*(1.-smoothstep(138.,146.,p.z)));
       wetness=max(wetness,clamp((.16+.84*byCreek)*smoothstep(.31,.64,tile.b+.17*(1.-original.y)),0.,1.)*(1.-moss));
@@ -1397,6 +1416,22 @@ void main(){
     base=mix(base,vec3(.29,.33,.233),lichen*.49+shell*pits*.16);
     base*=1.-pits*.18*(.26+.74*shell);
     gloss+=.10*quartz*(1.-darkBand)+.12*puddle+.079*shell;
+  }
+  if((kind==0||kind==1||kind==26||kind==36||kind==41||kind==52||kind==73||kind==76)&&p.z<46.&&dist<31.){
+    // Deepening the actual wet seam brings the near boulders forward.
+    // Rain reads as a dark mineral skin, not as a glossy painted stripe.
+    float stain,run;
+    float bed=entryRockWetness(p,.65*tile.r+.35*fine.g,N,stain,run);
+    float front=(1.-smoothstep(16.,31.,dist))*(kind==0?.76:1.);
+    float wet=clamp(bed+run*.37,0.,1.)*front;
+    vec3 stone=mix(vec3(.235,.279,.254),vec3(.445,.427,.355),.49*coarse+.51*tile.g);
+    float profile=(1.-.48*moss);
+    base=mix(base,base*vec3(.59,.72,.75),wet*.64*profile);
+    base=mix(base,stone*(.79+.21*fine.r),stain*.35*front*profile);
+    base*=1.-run*front*.146;
+    wetness=max(wetness,wet*(.64+.19*run));
+    rough=mix(rough,.40,wet*.55);
+    gloss=max(gloss,wet*(.18+.10*stain)*profile);
   }
   if((kind==0||kind==31)&&p.z>409.&&p.z<425.&&dist<18.){
     // Compact soil around the rest clearing lets the older root ribs
