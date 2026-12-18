@@ -5,6 +5,7 @@ import {riverMistGLSL} from './river-mist.js?v=20261218.3'
 import {diffuseGLSL} from './diffuse-field.js?v=20261218.3'
 import {leafMotionGLSL} from './leaf-motion.js?v=20261218.3'
 import {grovePenumbraGLSL} from './grove-penumbra.js?v=20261219.1'
+import {entryDeckRainGLSL} from './entry-deck-rain.js?v=20261219.1'
 import {entryWetRockGLSL} from './entry-wet-rock.js?v=20261219.1'
 import {scrambleWashGLSL} from './scramble-wash.js?v=1'
 import {fieldGradeGLSL} from './field-grade.js?v=20261218.3'
@@ -156,6 +157,7 @@ uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDet
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}
 
 ${grovePenumbraGLSL}
+${entryDeckRainGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 float visibleSun(vec3 p,vec3 normal,float soft){
@@ -1609,6 +1611,14 @@ void main(){
     wetness*=1.-groveShade*plantLike*.29*matt;
     rough=mix(rough,.79,groveShade*plantLike*matt*.43);
   }
+  vec3 deckRain=kind==29?entryDeckRain(p,uv,original.y,dist):vec3(0.);
+  if(deckRain.x>.006||deckRain.y>.006){
+    // Capillary darkening remains in the wood; only shallow pools
+    // reflect the broken canopy. Both effects stay on each board.
+    base*=mix(vec3(1.),vec3(.661,.723,.705),.42*deckRain.x+.22*deckRain.y);
+    wetness=max(wetness,deckRain.x*.77+deckRain.y*.12);
+    rough=mix(rough,.29,.59*deckRain.y);
+  }
   float mossResponse=kind==18||kind==28||kind==43||kind==45?1.:moss;
   float dew=.0;
   if(mossResponse>.075&&dist<20.&&kind!=9){
@@ -1767,6 +1777,17 @@ void main(){
     c+=dew*glisten*beam*vec3(.19,.251,.221);
   }
   c+=exposed*schlick(f0,facingView)*incoming*(.48+.52*canopy)*(1.-r*.56)*.90;
+  if(deckRain.y>.004||deckRain.z>.01){
+    float glance=pow(1.-facingView,2.55);
+    float lacquer=.27+.73*glance;
+    // Directions come from the same existing probe. Display does not
+    // depend on a new texture or widen screen-space post effects.
+    vec3 skyLacquer=mix(vec3(.112,.170,.174),incoming,.58);
+    float patina=.18+.28*deckRain.z;
+    float puddleMask=deckRain.y*lacquer*(.77+.46*beam);
+    c=mix(c,c*.72+skyLacquer*(.44+.36*canopy),min(.62,puddleMask*1.29));
+    c+=patina*deckRain.y*vec3(.202,.182,.119)*pow(max(0.,dot(reflected,sun)),46.)*beam;
+  }
   if(leaf){
     float back=max(0.,dot(-N,sun)),through=pow(facing,2.1);
     if(kind==50){
