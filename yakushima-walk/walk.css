@@ -326,11 +326,11 @@ footer { margin-top:20px; font-size:13px; }
 }
 
 
-#audio[aria-busy="true"] svg {
+#audio[aria-busy="true"] svg, #photo[aria-busy="true"] svg {
   animation: audio-turn 1.08s linear infinite;
   transform-origin: 50% 50%;
 }
 @keyframes audio-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) {
-  #audio[aria-busy="true"] svg { animation:none; }
+  #audio[aria-busy="true"] svg, #photo[aria-busy="true"] svg { animation:none; }
 }

@@ -228,12 +228,14 @@ $('#photo').addEventListener('click',async()=>{
   photoPending=true
   const button=$('#photo')
   button.setAttribute('aria-busy','true')
+  button.title='風景を準備中'
+  button.querySelector('use').setAttribute('href','#ic-audio-loading')
   let timer
   try{
     if(renderer.preparePhoto){
       // Let the actual terrain and trees arrive on a direct jump to the
       // summit, without holding ordinary trail photos or the walk itself.
-      const budget=imageView.z>525?2180:630
+      const budget=imageView.z>525?2180:imageView.z>233&&imageView.z<389?1530:630
       await Promise.race([
         renderer.preparePhoto(imageView.z),
         new Promise(resolve=>{timer=setTimeout(resolve,budget)})
@@ -257,6 +259,8 @@ $('#photo').addEventListener('click',async()=>{
     clearTimeout(timer)
     photoPending=false
     button.removeAttribute('aria-busy')
+    button.title='風景を撮る'
+    button.querySelector('use').setAttribute('href','#ic-photo')
   }
 })
 
