@@ -1,3 +1,4 @@
+import {rillDropGLSL} from './rill-drops.js?v=1'
 import {seepOpticsGLSL} from './moss-seep.js?v=20261219.1'
 import {rippleFieldGLSL} from './ripple-field.js?v=20261218.3'
 import {bedLightGLSL} from './bed-light.js?v=20261218.3'
@@ -14,6 +15,7 @@ ${currentGLSL}
 ${bedLightGLSL}
 ${rippleFieldGLSL}
 ${seepOpticsGLSL}
+${rillDropGLSL}
 float sceneDepth(vec2 p){return .059995/max(.000021,1.000021-texture(beforeDepth,p).r);}
 vec3 eyeRay(vec2 p){
   vec2 ndc=p*2.-1.;
@@ -183,6 +185,11 @@ void main(){
     float drift=n((world.xz-direction*.44*time)*vec2(1.27,1.67)+.29*surge);
     slope+=rib*.137*strength*(.37+.63*drift);
   }
+  vec3 droplets=vec3(0.);
+  if(seep&&distanceToWater<13.&&world.z>266.8&&world.z<278.4){
+    droplets=rainAfterStorm(world.xz)*(1.-smoothstep(8.,13.,distanceToWater));
+    slope+=droplets.xy*(.15+.07*rillStill);
+  }
   vec3 N=normalize(normal0+vec3(slope.x,0.,slope.y)*(seep?mix(.78,.46,rillStill):cascade?(sideFall?.56:.98):1.06));
   vec3 P=screen(world);vec2 original=clamp(P.xy,vec2(.001),vec2(.999));
   float zBed=sceneDepth(original);
@@ -325,6 +332,8 @@ void main(){
     float lightRibbon=smoothstep(.52,.78,n(vec2(uv.x*1.93+.30*sin(time*.22),uv.y*.76)));
     c=mix(c,mix(creek,reflected,.05+(.45+.19*lightRibbon)*fresnel+gloss),.64+.16*rillStill);
     c+=reflected*(.011+.052*ripple)*lightRibbon*(1.-tea*.46)*pow(fresnel,.72);
+    c+=mix(vec3(.19,.25,.205),reflected,.60)*droplets.z
+      *(.048+.095*fresnel)*smoothstep(.026,.14,thickness);
   }
   vec3 colour=mix(encoded(c),vec3(.474,.609,.647),haze*.54);
   float edge=1.-smoothstep(.81,1.045,abs(uv.x));

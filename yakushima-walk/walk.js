@@ -456,7 +456,7 @@ function frame(now) {
       settled=revised.settled;samples=slowFrames=lateFrames=0
     }
   }
-  const interval=moving?0:reduced?1000:view.z<132?58:121
+  const interval=moving?0:reduced?1000:renderer?.activeRill?.()?42:view.z<132?58:121
   if(prevDraw<0||now-prevDraw>=interval){
     try { renderer.draw(view,clock);prevDraw=now }
     catch(error){console.warn(error);showSlides();return}
