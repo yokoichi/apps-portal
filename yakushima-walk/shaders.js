@@ -1,3 +1,4 @@
+import {sceneLight} from './scene-light.js?v=1'
 // Sky, opaque surfaces and a cached directional depth map. Render in
 // scene-linear light, then compress highlights for ordinary sRGB screens.
 import {SCRAMBLE_START,SCRAMBLE_END} from './trail.js?v=7'
@@ -145,6 +146,7 @@ float visibleSun(vec3 p,vec3 normal){
   }
   return mix(.35,v,weight);
 }
+${sceneLight}
 vec3 tone(vec3 c){
   c=max(c,vec3(0.));
   return sqrt(c*(1.+.23*c)/(1.+c));
@@ -875,7 +877,10 @@ void main(){
     dew=micro.a*rim;
   }
   float beam=visibleSun(p,N);
-  float face=leaf?.11+.89*abs(dot(N,sun)):max(0.,dot(N,sun));
+  const vec3 skylightDirection=normalize(vec3(-.37,.71,-.58));
+  float treeGap=dist<58.?lightPools(p.xz+vec2(.41,.35)*min(6.,dist*.12)):0.;
+  float skyBounce=max(0.,dot(N,skylightDirection));
+  float face=leaf?.095+.905*abs(dot(N,sun)):max(0.,dot(N,sun));
   float top=.5+.5*N.y,canopy=(.59+.41*beam)*(1.-openness)+openness;
   vec3 sky=mix(vec3(.234,.299,.353),vec3(.72,.825,.927),top);
   if(probeMix>.01)sky=mix(sky,forestFill(N),probeMix*(1.-openness)*.71);
@@ -894,7 +899,12 @@ void main(){
     pocketLight=max(.86*exp(-dot(w0,w0)),exp(-dot(w1,w1)))*grove*lowLight;
     fill+=pocketLight*vec3(.10,.26,.17)*(.42+.58*top);
   }
-  vec3 direct=mix(vec3(2.94,2.417,1.64),vec3(2.84,2.58,1.70),rockGrove*.64)*face*beam;
+  // Keep the bright patches associated with actual mesh shadows. Cool
+  // diffuse sky fills the back of each object, not its specular layer.
+  fill*=1.-.17*(1.-beam)*(1.-openness)*(.26+.74*(1.-top));
+  fill+=vec3(.18,.39,.42)*treeGap*(.20+.80*skyBounce)*(1.-openness);
+  vec3 direct=mix(vec3(2.94,2.417,1.64),vec3(3.05,2.64,1.70),rockGrove*.64)*face*beam;
+  direct*=1.+treeGap*(.40+.15*(leaf?1.:0.))*(1.-openness);
   vec2 nearWindow=(p.xz-vec2(1.12,296.4))*vec2(.245,.16);
   vec2 farWindow=(p.xz-vec2(-3.23,312.5))*vec2(.185,.115);
   float windows=max(exp(-dot(nearWindow,nearWindow)),.76*exp(-dot(farWindow,farWindow)));
@@ -923,6 +933,8 @@ void main(){
   float exposed=clamp((.17+.83*gloss)*(1.-moss*.71)+coat*.61+(leaf?.21:0.),.02,1.);
   if(mature)exposed*=.26+.22*barkWet;
   if(kind==50)exposed*=.54+.43*bladeWet;
+  if(leaf)exposed*=1.+treeGap*max(0.,skyBounce)*.23;
+  if(kind==26||kind==41||kind==36)exposed*=1.+treeGap*coat*.48;
   c+=exposed*beam*min(vec3(1.29),spec*vec3(2.91,2.37,1.69));
   if(dew>.01){
     float glisten=pow(max(0.,dot(reflected,sun)),42.);
@@ -940,6 +952,13 @@ void main(){
   if(channel>.05){
     float ripple=n(p.xz*vec2(.37,.82)+vec2(.026*time,-.19*time));
     c+=vec3(.024,.042,.036)*smoothstep(.58,.74,ripple)*(.25+.75*beam)*channel;
+  }
+  // A slight cold response in the darkest exposed mineral light; warm
+  // directional highlights remain legible against the shaded ravine.
+  float shadowTone=1.-smoothstep(.18,.70,beam);
+  if((kind==1||kind==41||kind==36||kind==26)&&dist<26.){
+    float mineralPatch=smoothstep(.35,.75,.54*coarse+.46*tile.g);
+    c*=mix(vec3(1.),vec3(.76,.91,1.05),shadowTone*mineralPatch*.21);
   }
   if(kind==4||kind==24||kind==27)c=mix(c,base*base,(kind==24||kind==27)?.79:.67);
   if(kind==15)c+=vec3(.1,.17,.16)*(.23+.54*(1.-tile.r));
@@ -991,7 +1010,7 @@ uniform highp sampler2D zBuffer;
 uniform sampler2DShadow shade;
 uniform vec2 texel;
 uniform float garden, lowCost;
-${camera}${light}${contactLight}
+${camera}${light}${contactLight}${sceneLight}
 void main(){
   vec2 p=.5+.5*xy;
   vec3 c=texture(colorBuffer,p).rgb;
@@ -1015,8 +1034,12 @@ void main(){
     }
     float where=max(0.,dot(ray,sun));
     float volume=(1.-exp(-d*.071))*(.058+.42*pow(where,4.1));
-    vec3 shaft=mix(vec3(1.,.874,.65),vec3(1.,.94,.658),forestMood);
-    c+=shaft*scatter/float(probes)*volume*(1.-openness)*(1.+forestMood*.44);
+    vec3 shaft=mix(vec3(1.,.862,.622),vec3(1.,.923,.70),forestMood);
+    float opening=lightPools((eye+ray*min(11.,d*.69)).xz);
+    c+=shaft*scatter/float(probes)*volume*(1.-openness)*(1.+forestMood*.28+opening*.82);
+    float veil=opening*(1.-exp(-d*.058))*(1.-openness)
+      *smoothstep(-.20,.32,ray.y);
+    c+=vec3(.010,.024,.026)*veil;
     c+=vec3(.007,.012,.009)*garden*smoothstep(5.,32.,z);
     float air=riverAir*smoothstep(8.,32.,z)*(1.-smoothstep(.025,.235,ray.y));
     c+=vec3(.019,.029,.023)*air;
@@ -1027,7 +1050,11 @@ void main(){
   c+=clamp(edges,vec3(-.055),vec3(.055))*(lowCost>.5?.12:.23);
   float glow=max(0.,max(close.r,max(close.g,close.b))-.81);
   c+=glow*glow*vec3(.170,.121,.064);
-  c=(c-.224)*1.067+.224;
-  c*=1.-.115*dot(xy,xy);
+  // Soft rolloff protects sky and wet-rock highlights; the black
+  // point stays low rather than adding a green haze across the picture.
+  c=max(vec3(0.),(c-.224)*(1.081+.033*forestMood)+.224);
+  vec3 shoulder=max(vec3(0.),c-.69);
+  c-=.19*shoulder*shoulder;
+  c*=1.-.091*dot(xy,xy);
   pixel=vec4(c+(jitter-.5)/174.,1.);
 }`

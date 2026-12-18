@@ -4,7 +4,7 @@ import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js
 import {canopyTile,canopyVisible} from './forest-sides.js?v=5'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
 import {random,chunk,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=18'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=18'
+import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment} from './shaders.js?v=19'
 import {loadMaterials} from './materials.js?v=6'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
