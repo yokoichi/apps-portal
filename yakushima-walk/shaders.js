@@ -7,6 +7,7 @@ import {leafMotionGLSL} from './leaf-motion.js?v=20261218.3'
 import {fieldGradeGLSL} from './field-grade.js?v=20261218.3'
 import {beamPathGLSL,beamIntegrationGLSL} from './beam-paths.js?v=20261218.3'
 import {ridgeLightGLSL} from './ridge-light.js?v=20261218.3'
+import {summitAirGLSL} from './summit-air.js'
 import {silhouetteGLSL} from './silhouette.js?v=20261218.3'
 import {valleyLandGLSL} from './valley-land.js?v=20261218.3'
 import {sceneLight} from './scene-light.js?v=20261218.3'
@@ -295,6 +296,7 @@ uniform sampler2D valleyLand;
 uniform float valleyMix;
 ${valleyLandGLSL}
 ${ridgeLightGLSL}
+${summitAirGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
 vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
@@ -344,7 +346,12 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     micro=mix(micro,crowns.r,textureFade*.94);
   }
   float canopy=vegetation*.60+.18+(crown-.49)*textureFade*.72;
-  vec3 forest=mix(vec3(.039,.125,.088),vec3(.283,.418,.177),canopy);
+  vec3 forest=mix(vec3(.043,.129,.092),vec3(.292,.418,.177),canopy);
+  float reach=smoothstep(.22,.67,.46*forestPatch+.36*hill+.18*micro);
+  float vernal=.34*smoothstep(.35,.68,reach)*(1.-aboveTree)*slope.y;
+  forest=mix(forest,forest*vec3(1.26,1.03,.70),vernal);
+  float canopyEdges=smoothstep(.55,.81,crown)*smoothstep(.39,.62,micro)*textureFade;
+  forest*=.96+.19*canopyEdges;
   vec3 trees=mix(forest,vec3(.058,.154,.129),.25*(1.-vegetation));
   float scrub=clamp(.29*contour+.74*aboveTree*vegetation,0.,.89);
   trees=mix(trees,vec3(.345,.413,.250)*(.8+.36*forestPatch),scrub*.69);
@@ -361,7 +368,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   float strike=max(0.,dot(N,normalize(vec3(.73,.36,.57))));
   vec3 layer=mix(vec3(.42,.54,.655),vec3(1.57,1.46,1.139),pow(strike,.92));
   float cloud=cloudFormationAt(p+sun*max(0.,(142.-p.y)/sun.y));
-    float cloudShade=smoothstep(-.014,.58,cloud);
+  float cloudShade=smoothstep(-.014,.58,cloud);
   vec3 cloudLight=mix(vec3(1.029,1.01,.968),vec3(.59,.78,.92),cloudShade*.83);
   trees*=layer*cloudLight;
   // Larger wet/dry stands blend across the photogrammetric relief
@@ -404,17 +411,29 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   float window=ridgeWindow(p,dist);
   float lateral=smoothstep(.10,.72,strike);
   float ridgeBreak=window*(.31+.69*lateral)*(.59+.41*hill);
-  trees*=mix(vec3(.88,.94,1.04),vec3(1.39,1.25,1.04),ridgeBreak*reliefLight);
-  trees*=mix(vec3(.72,.86,.99),vec3(1.),reliefLight)*(.73+.27*reliefLight);
+  trees*=mix(vec3(.90,.95,1.028),vec3(1.46,1.29,1.037),ridgeBreak*reliefLight);
+  trees*=mix(vec3(.78,.88,.994),vec3(1.),reliefLight)*(.78+.22*reliefLight);
   float canopySpark=textureFade*ridgeBreak*(smoothstep(.36,.76,crown)*.18);
-    trees+=vec3(.052,.062,.025)*canopySpark;
+  trees+=vec3(.059,.067,.025)*canopySpark;
+  // Small sun gaps move across whole stands, while canopy texture follows
+  // the actual relief in three axes. This keeps opposite slopes distinct
+  // instead of spreading the same dark green paint down both banks.
+  vec2 slopeTile=p.xz*vec2(.0152,.0137)+vec2(.051*p.y,-.039*p.y);
+  float standPatch=.70*n(slopeTile)+.30*n(slopeTile*.54+vec2(.17,.56));
+  float midSlope=smoothstep(68.,180.,dist)*(1.-smoothstep(487.,1110.,dist));
+  float openPocket=smoothstep(.32,.72,standPatch+.17*strike-.13*cloudShade);
+  float sunStand=midSlope*(1.-aboveTree)*openPocket*(.29+.71*lateral)
+       *(.56+.44*reliefLight);
+  vec3 leafTint=mix(vec3(.855,.966,1.091),vec3(1.308,1.199,.929),openPocket);
+  trees*=mix(vec3(1.),leafTint,midSlope*(1.-aboveTree)*.66);
+  trees+=vec3(.059,.057,.024)*sunStand*(.42+.58*canopy);
   float greenContrast=smoothstep(.17,.69,vegetation)*textureFade*(1.-aboveTree);
   trees=mix(trees,trees*vec3(.88+micro*.28,.96+micro*.17,1.035-.138*micro),greenContrast*.81);
   float aerial=1.-exp(-dist*.00106);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
   float hazeRay=.85+.18*smoothstep(-.28,.14,dir.y);
   float ridgeFog=clamp(aerial*hazeRay + below*.083,0.,.92);
-  vec3 blue=mix(vec3(.450,.628,.686),vec3(.405,.553,.704),smoothstep(-.27,.24,dir.y));
+
   if(kind==46&&lightness>0.&&abs(uv.y)<18.){
     float spine=abs(uv.y+.61*sin(.16*p.x+.23*p.z));
     float wet=lightness*(1.-smoothstep(1.70,8.65,spine));
@@ -430,7 +449,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     trees=mix(trees,shallows,openAnbo*(.68+.14*(1.-ridgeFog)));
   }
   if(altitude<.0025)trees=mix(vec3(.081,.196,.251),trees,smoothstep(.0002,.0025,altitude));
-  return ridgeClouds(overGorge(mix(trees,blue,ridgeFog),dir,dist),dir,dist);
+  return ridgeClouds(overGorge(airThroughSummit(trees,p,dir,dist,cloudShade),dir,dist),dir,dist);
 }
 
 void main(){
