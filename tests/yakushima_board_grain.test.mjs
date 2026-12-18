@@ -31,3 +31,27 @@ test('bridge approach stones are integrated into the soil, not knee-high obstacl
  assert.ok(near>5)
  assert.equal(approachZ(74),false)
 })
+
+test('plank side faces share a continuous radial grain coordinate independently of the tread',()=>{
+ const m=new Mesh(5192,224),z=68.25,x=path(z),y=floor(z)
+ plank(m,{x,y,z,w:1.49,d:.223,shade:.79,bend:.008,span:true})
+ const {vertices:v}=m.pack(),left=[],right=[]
+ for(let j=0;j<v.length;j+=STRIDE){
+   const [a,b,c,nx,ny,nz,kind,k,u,w]=v.subarray(j,j+STRIDE)
+   assert(u>=0&&u<=1&&w>=0&&w<=1)
+   if(kind===80){
+     assert(Math.abs(Math.abs(nx)-1)<1e-8&&ny===0&&nz===0)
+     assert(Math.abs(Math.abs(a-x)-.745)<1e-5)
+     ;(nx<0?left:right).push([u,w])
+   }else if(kind===29&&ny>.978){
+     assert(Math.abs(u-(.5+(a-x)/1.49))<1e-5)
+   }
+ }
+ for(const pair of [left,right]){
+   assert.equal(pair.length,24)
+   assert(Math.max(...pair.map(p=>p[0]))>.97)
+   assert(Math.min(...pair.map(p=>p[0]))<.03)
+   assert(Math.max(...pair.map(p=>p[1]))>.99)
+   assert(Math.min(...pair.map(p=>p[1]))<.02)
+ }
+})

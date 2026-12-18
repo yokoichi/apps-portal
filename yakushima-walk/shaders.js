@@ -987,6 +987,22 @@ void main(){
     wet=mix(wet,vec3(.90,.934,.921),(cascade?.97:.85)*foam);
     wet+=.75*vec3(.69,.84,1.)*pow(max(0.,dot(reflect(dir,N),sun)),35.);
     base=wet;gloss=.24;
+  } else if(kind==80){
+    // Real side faces use end-grain coordinates from each cambered plank.
+    // Curved growth rings are visible at the edge, not painted across
+    // the tread or restarted on individual triangles of the same cap.
+    float board=floor(p.z*4.+.51);
+    float seed=fract(sin(board*8.482+.95)*3874.521);
+    vec2 ring=vec2((uv.x-.42+(seed-.5)*.65)*1.43,uv.y+.31+.59*seed);
+    float run=length(ring*vec2(1.27,.76))*11.+.76*tile.r+.31*coarse;
+    float calm=1.-smoothstep(.21,.66,fwidth(run));
+    float knot=smoothstep(.63,.854,fract(run))*(1.-smoothstep(.875,.98,fract(run)));
+    float weather=smoothstep(.51,.81,.64*coarse+.36*fine.r);
+    vec3 pale=mix(vec3(.261,.183,.114),vec3(.57,.459,.325),.32+.66*tile.b);
+    vec3 bark=mix(vec3(.126,.086,.059),vec3(.314,.258,.189),.67*weather+.15);
+    base=mix(pale,bark,.13+.41*weather+.45*knot*calm);
+    base*=.75+.24*smoothstep(.02,.79,uv.y);
+    rough=.65+.22*weather;wetness=.34+.36*(1.-calm*knot);gloss=.095+.045*fine.g;
   } else if(kind==77){
     if(dot(N,dir)>0.)N=-N;
     // Stony soil caught between exposed roots is matte, unlike the wet bark.
@@ -1225,7 +1241,7 @@ void main(){
       mat.tint*=.81+.24*season;
       // Cedar grain is visible at walking distance, but filters away
       // toward the other bank. Fine cracks follow rather than cross it.
-      float id=floor(p.z*4.+.51),crosscut=fract(p.z*4.+.51);
+      float id=floor(p.z*4.+.51),crosscut=uv.y;
       float grainAmp=1.-smoothstep(.017,.076,length(fwidth(p.xz)));
       float knots=n(vec2(p.x*.78+id*.13,id*.113+2.));
       float seam=smoothstep(.22,.78,crosscut)*smoothstep(.19,.61,1.-crosscut);
@@ -1241,6 +1257,17 @@ void main(){
       mat.tint*=mix(vec3(1.022,.971,.884),vec3(.552,.611,.606),rain*.68);
       mat.rough=mix(mat.rough,.38,rain*.38);
       wetness=max(wetness,rain*.66);
+      if(original.y>.71&&dist<12.){
+        float endSide=abs(uv.x-.5);
+        float pooled=smoothstep(.48,.735,.69*patina+.31*fibre)*(1.-smoothstep(.10,.28,abs(uv.y-.48)));
+        float nailSite=(1.-smoothstep(.011,.047,abs(endSide-.42)))*(1.-smoothstep(.13,.29,abs(uv.y-.513)));
+        float toneDown=(1.-smoothstep(5.,12.,dist))*pooled;
+        mat.tint=mix(mat.tint,mat.tint*vec3(.671,.757,.743),toneDown*.42);
+        float nail=1.-step(.1,mod(board+8.,3.));
+        mat.tint=mix(mat.tint,mat.tint*vec3(.614,.504,.394),nailSite*nail*.414);
+        wetness=max(wetness,toneDown*.81);
+        gloss+=.116*toneDown;
+      }
     }else if(kind==14||kind==31||kind==37||kind==42||kind==44){
       // Along-axis UVs are transported by the rings of limbs and logs.
       // Derivatives keep the photographed relief in that same tangent frame.

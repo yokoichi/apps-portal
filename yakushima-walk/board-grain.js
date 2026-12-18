@@ -1,7 +1,13 @@
 // Rough-cut cedar at the Shiratani entrance and Satsuki span. The
 // footway's crown, width and station coordinates remain independent.
-const BOARD=29,IRON=22
-const {sin,cos}=Math
+const BOARD=29,IRON=22,ENDGRAIN=80
+const {sin,cos,min,max,hypot}=Math
+const range=x=>min(1,max(0,x))
+const subtract=(a,b)=>a.map((v,i)=>v-b[i])
+const normal=(a,b)=>{
+  const n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],s=hypot(...n)||1
+  return n.map(v=>v/s)
+}
 export const boardwalkAt=z=>(z>=-5&&z<17)||(z>=55&&z<=89)
 export function plank(m,{x,y,z,w,d,shade,bend,span}){
   const b=.013,s=.008,run=[-.5,-.33,.01,.295,.5]
@@ -18,17 +24,21 @@ export function plank(m,{x,y,z,w,d,shade,bend,span}){
   })
   for(let i=1;i<rings.length;i++)for(let j=0;j<8;j++){
     const k=(j+1)%8,a=rings[i-1],b=rings[i]
-    m.rect(a[k],a[j],b[j],b[k],BOARD,shade*[.62,.68,.79,.92,1,.87,.73,.65][j])
+    const A=a[k],B=a[j],C=b[j],D=b[k],n=normal(subtract(B,A),subtract(D,A))
+    const ink=shade*[.62,.68,.79,.92,1,.87,.73,.65][j]
+    const v=[A,B,C,D].map(p=>m.point(p,n,BOARD,ink,range(.5+(p[0]-x)/w),range(.5+(p[2]-z)/d)))
+    m.cell(...v)
   }
   for(const i of [0,rings.length-1]){
     const ring=rings[i],cap=i===0?ring:[...ring].reverse()
     const middle=[cap[0][0],(cap[0][1]+cap[4][1])*.5,z]
+    const h=high(run[i]),n=[i===0?-1:1,0,0]
+    const lo=min(...cap.map(p=>p[2])),hi=max(...cap.map(p=>p[2]))
+    const mark=p=>m.point(p,n,ENDGRAIN,shade*.81,
+      range((p[2]-lo)/(hi-lo)),range((p[1]-h+.11)/.11))
     for(let k=0;k<cap.length;k++){
       const a=cap[k],b=cap[(k+1)%cap.length]
-      const one=m.point(middle,[i===0?-1:1,0,0],BOARD,shade*.76)
-      const two=m.point(a,[i===0?-1:1,0,0],BOARD,shade*.76)
-      const three=m.point(b,[i===0?-1:1,0,0],BOARD,shade*.76)
-      m.tri(one,two,three)
+      m.tri(mark(middle),mark(a),mark(b))
     }
   }
   // Nail heads sit inside the plank, near each supported end. The odd
