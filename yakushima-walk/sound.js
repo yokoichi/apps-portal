@@ -84,7 +84,12 @@ export function soundscape(onInterrupted,volume=100) {
     return seedJob
   }
   function getRiver(){
-    return riverJob??=read('brook-start','1','high').catch(()=>read('river','','high')).then(raw=>riverBuffer=loopBuffer(raw)).catch(e=>{
+    return riverJob??=read('brook-start','1','high',13400).catch(error=>{
+      // A working short clip is better than putting another large
+      // request in front of the scene files on a stalled mobile link.
+      if(seedMain&&(error?.name==='TimeoutError'||error?.name==='AbortError'))return null
+      return read('river','','low',8900)
+    }).then(raw=>riverBuffer=raw?loopBuffer(raw):seedMain).catch(e=>{
       riverJob=null
       throw e
     })
