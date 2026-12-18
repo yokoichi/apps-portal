@@ -1,3 +1,4 @@
+import {boundedLens,cameraRise,dragGain,lensFrame,lensLabel,nextLens,pinchLens,zoomAnchor} from './field-lens.js?v=20261219.2'
 import {tuneDisplay} from './display-budget.js?v=20261219.1'
 import {STOPS, END, advance, advanceManual, clamp, floor, path} from './trail.js?v=7'
 import {createRenderer} from './renderer.js?v=20261219.1'
@@ -10,10 +11,10 @@ const $=selector=>document.querySelector(selector)
 for(const label of document.querySelectorAll('[data-terrain-credit]'))label.textContent=terrainAttribution
 const canvas=$('#scene'),pad=$('#pad'),body=document.body
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-const view={z:0,offset:0,yaw:0,pitch:0,step:0}
-const keys=new Set()
+const view={z:0,offset:0,yaw:0,pitch:0,step:0,zoom:1}
+const keys=new Set(),lookPoints=new Map()
 const moves=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
-let renderer,started=false,slides=false,automatic=false,stage=-1,look=null,stick=null
+let renderer,started=false,slides=false,automatic=false,stage=-1,look=null,stick=null,pinch=null,targetLens=1
 const paces=[1,2,4]
 let pace=0
 let along=0,side=0,clock=0,last=0,prevDraw=-1,phase=0,activeUntil=0
@@ -41,7 +42,7 @@ function stopStick() {
   $('#pad i').style.transform=''
 }
 function halt(){
-  stopStick();keys.clear();look=null;auto(false);view.step=0
+  stopStick();keys.clear();look=null;pinch=null;lookPoints.clear();auto(false);view.step=0
 }
 function face(){
   view.yaw=view.pitch=0
@@ -77,7 +78,7 @@ function updateStage(force=false){
 }
 function jump(i){
   const stop=STOPS[i]
-  halt();face()
+  halt();face();setLens(1,true)
   view.z=stop.z;view.offset=0
   if(stop.yaw||stop.pitch)aim(stop.yaw,stop.pitch)
   updateStage(true);prevDraw=-1
@@ -156,6 +157,19 @@ $('#speed').addEventListener('click',()=>{
   $('#speed').setAttribute('aria-label','自動歩行の速度：'+paces[pace]+'倍')
 })
 $('#center').addEventListener('click',face)
+const lensButton=$('#lens'),lensValue=$('#lensValue')
+function setLens(value,immediate=false){
+  targetLens=boundedLens(value)
+  if(immediate||reduced)view.zoom=targetLens
+  const label=lensLabel(targetLens)
+  if(lensValue.textContent!==label){
+    lensValue.textContent=label
+    lensButton.setAttribute('aria-label','画角 '+label+'。押すと切り替え')
+  }
+  activeUntil=performance.now()+360
+  prevDraw=-1
+}
+lensButton.addEventListener('click',()=>setLens(nextLens(targetLens)))
 const audioButton=$('#audio'),volumeSlider=$('#volume')
 const volumeToggle=$('#volumeToggle'),volumePanel=$('#volumePanel')
 const volumeKey='yakushima-walk.volume'
@@ -281,6 +295,7 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();keys.add(e.code)
   }else if(e.code==='Escape')halt()
   else if(e.code==='KeyR')face()
+  else if(e.code==='KeyZ'&&!e.repeat){e.preventDefault();setLens(nextLens(targetLens))}
 })
 window.addEventListener('keyup',e=>keys.delete(e.code))
 window.addEventListener('blur',halt)
@@ -289,18 +304,55 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&sound)muteSound(true)
 })
 window.addEventListener('pagehide',()=>{if(sound)muteSound(true)})
+const touchGeometry=pts=>({
+  x:(pts[0].x+pts[1].x)*.5,y:(pts[0].y+pts[1].y)*.5,
+  span:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)
+})
+const normalizedPoint=(p,r)=>({x:(p.x-r.left)/r.width,y:(p.y-r.top)/r.height})
+function zoomFromPoint(before,after,to,r){
+  const t=clamp(view.pitch+cameraRise(view.z),-1.42,1.42)
+  const delta=zoomAnchor(normalizedPoint(before,r),normalizedPoint(after,r),view.zoom,to,t,r.width,r.height)
+  aim(delta.yaw,delta.pitch)
+  setLens(to,true)
+}
 canvas.addEventListener('pointerdown',e=>{
-  if(!canWalk()||look||e.button!==0)return
+  if(!canWalk()||e.button!==0||lookPoints.size>=2)return
+  if(lookPoints.size&&(e.pointerType!=='touch'||look?.type!=='touch'))return
   canvas.setPointerCapture(e.pointerId)
   canvas.focus({preventScroll:true})
-  look={id:e.pointerId,x:e.clientX,y:e.clientY}
+  const p={id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY}
+  lookPoints.set(e.pointerId,p)
+  if(lookPoints.size===1){look=p;return}
+  const shape=touchGeometry([...lookPoints.values()])
+  setLens(view.zoom,true)
+  pinch={...shape,initial:shape.span,zoom:view.zoom}
 })
 canvas.addEventListener('pointermove',e=>{
-  if(!look||e.pointerId!==look.id)return
-  const scale=Math.min(.008,3.28/Math.min(innerWidth,innerHeight))
-  aim((look.x-e.clientX)*scale,(e.clientY-look.y)*scale)
-  look.x=e.clientX;look.y=e.clientY
+  const p=lookPoints.get(e.pointerId)
+  if(!p)return
+  if(pinch){
+    p.x=e.clientX;p.y=e.clientY
+    const next=touchGeometry([...lookPoints.values()])
+    if(pinch.initial<12&&next.span>=12){
+      pinch={...next,initial:next.span,zoom:view.zoom}
+      return
+    }
+    const to=pinchLens(pinch.zoom,pinch.initial,next.span)
+    zoomFromPoint(pinch,next,to,canvas.getBoundingClientRect())
+    pinch={...pinch,...next}
+    return
+  }
+  const scale=Math.min(.008,3.28/Math.min(innerWidth,innerHeight))*dragGain(view.zoom)
+  aim((p.x-e.clientX)*scale,(e.clientY-p.y)*scale)
+  p.x=e.clientX;p.y=e.clientY
 })
+canvas.addEventListener('wheel',e=>{
+  if(!canWalk()||e.ctrlKey||e.metaKey||pinch||!e.deltaY)return
+  e.preventDefault()
+  const point={x:e.clientX,y:e.clientY}
+  const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
+  zoomFromPoint(point,point,boundedLens(view.zoom*Math.exp(clamp(-pixels*.00165,-.28,.28))),canvas.getBoundingClientRect())
+},{passive:false})
 pad.addEventListener('pointerdown',e=>{
   if(!canWalk()||stick!==null)return
   auto(false)
@@ -320,7 +372,10 @@ function steer(e){
 pad.addEventListener('pointermove',steer)
 for(const type of ['pointerup','pointercancel','lostpointercapture']){
   pad.addEventListener(type,e=>{if(stick===e.pointerId)stopStick()})
-  canvas.addEventListener(type,e=>{if(e.pointerId===look?.id)look=null})
+  canvas.addEventListener(type,e=>{
+    if(!lookPoints.delete(e.pointerId))return
+    pinch=null;look=lookPoints.values().next().value??null
+  })
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();showSlides()})
 window.addEventListener('resize',()=>{prevDraw=-1;activeUntil=performance.now()+400})
@@ -336,9 +391,11 @@ function frame(now) {
   const direction=automatic?1:clamp(along+axis('KeyW','KeyS')+axis('ArrowUp','ArrowDown'),-1,1)
   const across=automatic?0:clamp(side+axis('KeyD','KeyA')+axis('ArrowRight','ArrowLeft'),-1,1)
   const turn=axis('KeyE','KeyQ')
-  if(turn)aim(dt*turn*1.64,0)
+  if(turn)aim(dt*turn*1.64*dragGain(view.zoom),0)
   const walking=started&&!!(direction||across)
-  const moving=walking||turn||look||now<activeUntil
+  const nextZoom=lensFrame(view.zoom,targetLens,dt,reduced)
+  const moving=walking||turn||look||nextZoom!==view.zoom||now<activeUntil
+  view.zoom=nextZoom
   if(walking){
     const z=view.z,offset=view.offset
     const rate=automatic?paces[pace]:1

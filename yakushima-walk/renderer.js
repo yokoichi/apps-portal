@@ -1,3 +1,4 @@
+import {cameraRise,focalFor} from './field-lens.js?v=20261219.2'
 import {fullSampleSurface} from './display-budget.js?v=20261219.1'
 import {buildRouteTile,preloadNext} from './route-mesh.js?v=20261219.1'
 import {airRoomAt,packAir,airVertex,airFragment} from './forest-air.js?v=20261218.3'
@@ -1085,12 +1086,12 @@ export function createRenderer(canvas) {
     gl.viewport(0,0,width,height)
     gl.clear(gl.DEPTH_BUFFER_BIT)
     const opened=smooth(534,550,z),moss=band(246,282,365,405,z)
-    const a=heading(z)+yaw, incline=Math.atan2(floor(z+4)-floor(z),4)
-    const tilt=Math.max(-1.42,Math.min(1.42,pitch+mix(incline*.72-.107,-.178,opened)))
+    const a=heading(z)+yaw
+    const tilt=Math.max(-1.42,Math.min(1.42,pitch+cameraRise(z)))
     const [sa,ca,st,ct]=[Math.sin(a),Math.cos(a),Math.sin(tilt),Math.cos(tilt)]
     const F=[sa*ct,st,ca*ct],R=[ca,0,-sa],U=[-sa*st,ct,-ca*st]
     const eye=[path(z)+offset,floor(z)+1.56+step,z]
-    const focal=h>w?1.08:1.54
+    const focal=focalFor(w,h,view.zoom)
     function viewUniforms(shader){
       use(shader,time,still)
       const u=shader.u
