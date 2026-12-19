@@ -3,12 +3,13 @@
 // off their tips. Stems and every petiole actually meet in atlas space.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const mix=(a,b,t)=>a+(b-a)*t
+const mainSpine=t=>[.49+.032*Math.sin(t*4.3)-.022*t,.018+.953*t]
 export function treeSpray(seed){
   const R=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const p=(x,y)=>[clamp(x,.023,.977),clamp(y,.014,.985)]
   const along=(a,k,b,t)=>p((1-t)**2*a[0]+2*(1-t)*t*k[0]+t*t*b[0],(1-t)**2*a[1]+2*(1-t)*t*k[1]+t*t*b[1])
   const out=[]
-  const spine=t=>p(.49+.032*Math.sin(t*4.3)-.022*t,.018+.953*t)
+  const spine=t=>p(...mainSpine(t))
   for(let j=0;j<12;j++){
     const t=.07+j*.071+(R()-.5)*.04
     const side=(j%4===1||j%4===2)?-1:1
@@ -40,7 +41,10 @@ export function treeSpray(seed){
 }
 export function paintTreeSpray(ctx,seed){
   const m=490,point=([x,y])=>[11+m*x,10+m*y]
-  ctx.beginPath();ctx.moveTo(...point([.487,.014]));ctx.quadraticCurveTo(...point([.54,.53]),...point([.451,.981]))
+  const optical=v=>'rgb(255,255,'+Math.round(v)+')'
+  ctx.strokeStyle=optical(51)
+  ctx.beginPath();ctx.moveTo(...point(mainSpine(0)))
+  for(let j=1;j<=36;j++)ctx.lineTo(...point(mainSpine(j/36)) )
   ctx.lineWidth=2.7;ctx.stroke()
   for(const {a,k,b,width,blades} of treeSpray(seed)){
     ctx.beginPath();ctx.moveTo(...point(a));ctx.quadraticCurveTo(...point(k),...point(b));ctx.lineWidth=m*width;ctx.stroke()
@@ -50,7 +54,16 @@ export function paintTreeSpray(ctx,seed){
       ctx.beginPath();ctx.moveTo(x,y)
       ctx.bezierCurveTo(x+dx*.32-dy*u,y+dy*.32+dx*u,x+dx*.83-dy*u*.51,y+dy*.83+dx*u*.51,a,b)
       ctx.bezierCurveTo(x+dx*.76+dy*v*.66,y+dy*.76-dx*v*.66,x+dx*.25+dy*v,y+dy*.25-dx*v,x,y)
+      // An uneven optically thin lamina and an opaque primary vein.
+      // Color encodes transmission only. Keep alpha the original shape.
+      ctx.fillStyle=optical(192+28*Math.sin(x*.11+y*.29))
       ctx.fill()
+      ctx.save();ctx.clip()
+      ctx.strokeStyle=optical(68)
+      ctx.lineWidth=Math.max(.54,Math.min(1.67,Math.hypot(dx,dy)*.040))
+      ctx.beginPath();ctx.moveTo(x,y)
+      ctx.quadraticCurveTo(x+.52*dx-dy*leaf.roll*.14,y+.52*dy+dx*leaf.roll*.14,x+.87*dx,y+.87*dy)
+      ctx.stroke();ctx.restore()
     }
   }
 }

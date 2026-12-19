@@ -22,7 +22,7 @@ import {loadYakusugi,yakusugiNear,yakusugiChunk} from './yakusugi-history.js?v=2
 import {mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough} from './moss-bough.js?v=20261218.3'
 import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './evergreen.js?v=20261218.3'
 import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted-rock.js?v=20261218.3'
-import {alphaMipmaps} from './leaf-alpha.js?v=20261218.3'
+import {alphaMipmaps} from './leaf-alpha.js?v=20261220.1'
 import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=20261218.3'
 import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=20261219.3'
 import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=20261218.3'
@@ -269,7 +269,7 @@ export function createRenderer(canvas) {
     const tex=texture(unit)
     try{
       const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
-      const levels=alphaMipmaps(pixels,canvas.width,grid)
+      const levels=alphaMipmaps(pixels,canvas.width,grid,unit===1)
       for(const [level,{size,data}] of levels.entries())
         gl.texImage2D(T,level,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
       if(gl.getError()!==gl.NO_ERROR)throw Error('Canopy mips')

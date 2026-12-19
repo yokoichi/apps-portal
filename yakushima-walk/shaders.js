@@ -45,13 +45,14 @@ vec3 lightSpace(vec3 p){
 `
 const leaves = `
 uniform sampler2D foliage,crownAlpha;
-float leafMask(vec2 uv,int k){
-  if(k==40)return texture(crownAlpha,clamp(uv,vec2(.004),vec2(.996))).a;
+vec4 leafSurface(vec2 uv,int k){
+  if(k==40)return texture(crownAlpha,clamp(uv,vec2(.004),vec2(.996)));
   vec2 at=clamp(uv,vec2(.004),vec2(.996))*.5;
   if(k==6||k==25)at.x+=.5;
   if(k==6||k==13)at.y+=.5;
-  return texture(foliage,at).a;
+  return texture(foliage,at);
 }
+float leafMask(vec2 uv,int k){return leafSurface(uv,k).a;}
 `
 const textureFunctions = `
 uniform sampler2D grain;
@@ -553,9 +554,11 @@ void main(){
   bool underside=dot(N,dir)>0.;
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
   bool leaf=cutout||kind==19||kind==49||kind==50||kind==54||kind==58;
-  float leafCoverage=1.;
+  float leafCoverage=1.,crownOptics=1.;
   if(cutout){
-    float mask=leafMask(uv,kind);
+    vec4 stamp=leafSurface(uv,kind);
+    float mask=stamp.a;
+    if(kind==6)crownOptics=stamp.b;
     if(coverageAA>.5){
       float edge=clamp(fwidth(mask)*.77,.048,.147);
       leafCoverage=smoothstep(.375-edge,.375+edge,mask);
@@ -1109,7 +1112,12 @@ void main(){
       vec3 pigment=kind==25?mix(vec3(.72,.83,.78),vec3(1.06,1.13,.79),skin.x):
          mix(vec3(.79,.88,.78),vec3(1.15,1.052,.84),skin.x);
       base=mix(base,base*pigment,tide*.83);
+      if(kind==6){
+        float cut=(1.-smoothstep(7.,22.,dist))*smoothstep(.24,.74,1.-crownOptics);
+        base=mix(base,base*vec3(.74,.89,.78),cut*.44);
+      }
       gloss=mix(gloss,skin.z,tide);
+      if(kind==6)gloss*=1.-.37*(1.-smoothstep(7.,22.,dist))*smoothstep(.24,.74,1.-crownOptics);
       wetness=mix(wetness,.17+.31*damp,tide*.56);
       rough=mix(rough,skin.y,tide);
       bladeAge=skin.x*tide;
@@ -2028,7 +2036,8 @@ void main(){
     }else if((kind==6||kind==25||kind==40)&&dist<38.){
       vec3 neutral=vec3(.171,.299,.054);
       vec3 tissue=mix(vec3(.089,.164,.044),vec3(.229,.297,.078),bladeAge);
-      c+=mix(neutral,tissue,1.-smoothstep(15.,38.,dist))*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top);
+      float vein=kind==6?mix(.37+.79*crownOptics,1.,smoothstep(9.,24.,dist)):1.;
+      c+=mix(neutral,tissue,1.-smoothstep(15.,38.,dist))*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top)*vein;
     }else c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top)*(kind==13?.67:1.);
   }
   if(channel>.05){
