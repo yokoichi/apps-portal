@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {ravineBoughSites,ravineBoughNear,decodeRavineBough,placeRavineBough} from '../yakushima-walk/ravine-bough.js'
 import {path,limit} from '../yakushima-walk/trail.js'
-import {groundY,wetBank} from '../yakushima-walk/world.js'
+import {groundY,wetBank,chunk,SPAN,STRIDE} from '../yakushima-walk/world.js'
 
 test('Satsuki bough is local, rooted in dry rock and clear of the bridge corridor',()=>{
  assert(!ravineBoughNear(0)&&ravineBoughNear(83)&&!ravineBoughNear(133))
@@ -36,5 +36,29 @@ test('Satsuki bough is local, rooted in dry rock and clear of the bridge corrido
   }
   assert(large>200)
   assert.deepEqual(a.indices,b.indices)
+ }
+})
+
+test('the added branch cannot intersect the existing river triangles',()=>{
+ const bytes=readFileSync(new URL('../yakushima-walk/flora/ravine-bough.ykd',import.meta.url))
+ const mesh=decodeRavineBough(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))
+ function box(v,a,b,c){
+  return Array.from({length:3},(_,i)=>[Math.min(v[a+i],v[b+i],v[c+i]),Math.max(v[a+i],v[b+i],v[c+i])])
+ }
+ const overlaps=(a,b)=>[0,1,2].every(k=>a[k][0]<=b[k][1]&&b[k][0]<=a[k][1])
+ for(const site of ravineBoughSites){
+  const {vertices,indices}=placeRavineBough(mesh,site,groundY),triangles=[]
+  for(let i=0;i<indices.length;i+=3)
+   triangles.push(box(vertices,indices[i]*STRIDE,indices[i+1]*STRIDE,indices[i+2]*STRIDE))
+  const extent=Array.from({length:3},(_,n)=>[Math.min(...triangles.map(a=>a[n][0])),Math.max(...triangles.map(a=>a[n][1]))])
+  for(let tile=Math.floor(extent[2][0]/SPAN)-1;tile<=Math.floor(extent[2][1]/SPAN)+1;tile++){
+   const {vertices:v,indices:f}=chunk(tile)
+   for(let i=0;i<f.length;i+=3){
+    const a=f[i]*STRIDE,b=f[i+1]*STRIDE,c=f[i+2]*STRIDE
+    if(![4,24,27,75].includes(v[a+6]))continue
+    const water=box(v,a,b,c)
+    if(overlaps(extent,water))assert(!triangles.some(t=>overlaps(t,water)))
+   }
+  }
  }
 })
