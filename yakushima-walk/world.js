@@ -253,14 +253,24 @@ export class Mesh {
   // Curved leaf cards. Alpha masks are hand drawn at startup in renderer.js.
   spray(p,angle,length,width,rise,kind,shade,bend=0) {
     const x=cos(angle),z=sin(angle),segments=bend?3:2
-    const tilt=.36*sin(p[0]*3.5+p[1]*1.55+angle*5.7)
+    const phase=p[0]*3.5+p[1]*1.55+angle*5.7
+    const tilt=.36*sin(phase)
+    const treeFan=(kind===LEAF||kind===NEEDLE)&&p[2]>7&&p[2]<431&&
+      abs(p[0]-path(p[2]))<7.2&&p[1]>floor(p[2])+2.9
+    const drape=treeFan?length*(.043+.037*cos(phase*.56)):0
+    const roll=treeFan?.23*sin(phase*.89+.71):0
     for(let k=0;k<=segments;k++){
-      const f=k/segments,mid=shift(p,x*length*f,rise*f+bend*sin(f*PI),z*length*f)
-      const n=unit(-x*(rise+bend*PI*cos(f*PI)),length,-z*(rise+bend*PI*cos(f*PI)))
+      const f=k/segments,sh=sin(f*PI),ch=cos(f*PI),twist=tilt+roll*f
+      const mid=shift(p,x*length*f,rise*f+(bend-drape)*sh,z*length*f)
+      const slope=rise+(bend-drape)*PI*ch
+      const n=treeFan?unit(twist*z*length-x*slope,length,-twist*x*length-z*slope):
+        unit(-x*slope,length,-z*slope)
       const i=this.n
       for(let s of [-1,1]){
-        const r=width*.5*s*(.24+.76*sin(f*2.98+.13))
-        this.point(shift(mid,-z*r,tilt*r,x*r),n,kind,shade*(.7+f*.3),(s+1)*.5,f)
+        const size=treeFan?1.+.14*s*sh*sin(phase+.77):1.
+        const r=width*.5*s*(.24+.76*sin(f*2.98+.13))*size
+        const ink=treeFan?1+.15*sh*sin(phase*.43+s*.8):1.
+        this.point(shift(mid,-z*r,twist*r,x*r),n,kind,shade*(.7+f*.3)*ink,(s+1)*.5,f)
       }
       if(k)this.cell(i-2,i-1,i+1,i)
     }

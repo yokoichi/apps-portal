@@ -1,3 +1,4 @@
+import {treeLeafTissueGLSL} from './tree-leaf-tissue.js?v=20261220.1'
 import {bridgeWireGLSL} from './bridge-wire-finish.js?v=20261219.3'
 import {sevenLoamGLSL} from './seven-loam.js?v=20261219.3'
 import {satsukiDeckGLSL} from './satsuki-deck-finish.js?v=20261219.3'
@@ -522,6 +523,7 @@ vec3 opaqueGroveFog(float humid,float lee,float ravineAir,float facing){
   return fog;
 }
 
+${treeLeafTissueGLSL}
 ${bridgeWireGLSL}
 void main(){
   vec3 p=world,N=normalize(normal);
@@ -1099,6 +1101,19 @@ void main(){
     }else base*=.88+.24*cos(uv.y*53.+sin(uv.x*11.));
     base=mix(base,base*vec3(.78,.95,.93),rockGrove*.66);
     gloss=.085+rockGrove*.066*smoothstep(.48,.73,fine.b);
+    if((kind==6||kind==25||kind==40)&&dist<38.){
+      float tide=(1.-smoothstep(15.,38.,dist));
+      float age=smoothstep(.16,.88,.43*tile.r+.23*coarse+.34*lightness);
+      float damp=smoothstep(.22,.81,.60*fine.r+.40*tile.b);
+      vec3 skin=treeLeafTissue(uv.y,age,damp,underside);
+      vec3 pigment=kind==25?mix(vec3(.72,.83,.78),vec3(1.06,1.13,.79),skin.x):
+         mix(vec3(.79,.88,.78),vec3(1.15,1.052,.84),skin.x);
+      base=mix(base,base*pigment,tide*.83);
+      gloss=mix(gloss,skin.z,tide);
+      wetness=mix(wetness,.17+.31*damp,tide*.56);
+      rough=mix(rough,skin.y,tide);
+      bladeAge=skin.x*tide;
+    }
   } else if(kind==27){
     float fray=texture(grain,vec2(uv.x*1.3+uv.y*.27,uv.y*1.4-time*.38)).r;
     opacity=(1.-smoothstep(.31,1.,abs(uv.x)))*smoothstep(.28,.58,fray)*uv.y*(1.-uv.y)*1.76;
@@ -1955,6 +1970,8 @@ void main(){
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
   if(leaf)r=(kind==54||kind==58)?rough:kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
+  if((kind==6||kind==25||kind==40)&&dist<38.)
+    r=mix(r,rough,(1.-smoothstep(15.,38.,dist))*.84);
   bool mature=kind==44||kind==47||kind==79;
   float barkWet=smoothstep(.52,.77,coarse*.57+.43*tile.b);
   if(mature)r=max(r,.77-.22*barkWet);
@@ -2008,6 +2025,10 @@ void main(){
       vec3 transmission=mix(vec3(.103,.216,.070),vec3(.31,.388,.081),bladeAge*.61);
       float tissue=(.51+.53*leafTransmission)*(1.-.31*bladeRib);
       c+=transmission*tissue*beam*(.073+.62*pow(back,1.50))*(.39+.61*through)*(1.-.39*top);
+    }else if((kind==6||kind==25||kind==40)&&dist<38.){
+      vec3 neutral=vec3(.171,.299,.054);
+      vec3 tissue=mix(vec3(.089,.164,.044),vec3(.229,.297,.078),bladeAge);
+      c+=mix(neutral,tissue,1.-smoothstep(15.,38.,dist))*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top);
     }else c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top)*(kind==13?.67:1.);
   }
   if(channel>.05){
