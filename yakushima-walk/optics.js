@@ -323,18 +323,19 @@ void main(){
     float body=belly*cut*slit*smoothstep(.069,.33,1.-normal0.y);
     foam=max(foam,.81*body*(.57+.43*smoothstep(.27,.74,lace)));
   }
+  float shallowSpill=1.;
   if(sideFall){
-    // The two secondary spillways distribute air across the steep
-    // rock face. Averaging the fine striations into broad, translucent
-    // folds keeps these narrow cascades soft without changing the main
-    // chute, the plunge pool, or the orientation of the running water.
+    // A transparent rain-fed veneer flows over the shoulder. Most
+    // aeration stays in the main granite slot, so the two short side
+    // runs cannot read as another equally large waterfall.
     float roll=uv.y*.71+time*.92;
     float width=uv.x*.98+.14*sin(roll*1.71);
-    float rollFoam=smoothstep(.20,.78,.73*n(vec2(width,roll))+
-      .27*n(vec2(width*1.48+roll*.28,roll*.68+7.)));
-    float widthFade=1.-smoothstep(.55,1.02,abs(uv.x));
+    float grit=n(vec2(width*1.44+roll*.22,roll*.61+7.));
+    float widthFade=1.-smoothstep(.45,1.02,abs(uv.x));
     float shoulder=widthFade*smoothstep(.09,.392,1.-normal0.y);
-    foam=mix(foam,max(foam*.52,.25+.31*rollFoam),shoulder*.57);
+    float streak=smoothstep(.30,.77,grit);
+    foam=mix(.30*foam,.18*foam+.36*streak,shoulder*.61);
+    shallowSpill=.38+.37*shoulder*streak+.12*pow(fresnel,1.55);
   }
   float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.)*(seep?.48:1.);
   c+=solar*vec3(.79,.68,.54)*shadeValue*(sideFall?.64:1.)*(.22+.88*mix(n(crossflow),surge,solved*.76));
@@ -355,7 +356,7 @@ void main(){
   }
   vec3 colour=mix(encoded(c),vec3(.474,.609,.647),haze*.54);
   float edge=1.-smoothstep(.81,1.045,abs(uv.x));
-  float opacity=(cascade?.86:.95)*(.18+.82*edge);
+  float opacity=(cascade?.86:.95)*(.18+.82*edge)*shallowSpill;
   if(raincourse){
     float rumble=1.-smoothstep(.39,.96,abs(uv.x));
     float roll=n(vec2(uv.x*.92,uv.y*1.48+time*1.07));
