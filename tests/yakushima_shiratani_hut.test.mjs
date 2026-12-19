@@ -69,3 +69,23 @@ test('silver glazing rebates and two dark panes fit the existing exterior openin
  assert.deepEqual([...panels].sort(),[55,62])
  assert.ok(seen>=120)
 })
+
+test('a weathered concrete apron connects the doorway and shelf and stops before the trail',()=>{
+ const m=new Mesh(47);hutGeometry(m,{path,floor,groundY})
+ const {vertices:v}=m.pack()
+ const z0=222.75,x0=path(z0)+6.20,h0=floor(z0)-.055
+ let surface=0,buried=0
+ const edges=[]
+ for(let i=0;i<v.length;i+=STRIDE){
+   const [x,y,z,,ny,,kind]=v.subarray(i,i+STRIDE)
+   if(kind!==60)continue
+   const rho=.8527*(x-x0)+.5224*(z-z0)
+   if(rho<-2.45&&y>h0+.045&&y<h0+.098&&ny>.985){
+     surface++;edges.push(rho)
+     assert.ok(Math.abs(x-path(z))>limit(z)+.64)
+   }
+   if(rho<-2.45&&y<groundY(x,z)-.14)buried++
+ }
+ assert.equal(surface,6)
+ assert(buried>=12&&new Set(edges.map(n=>n.toFixed(2))).size===3,JSON.stringify({edges,buried}))
+})

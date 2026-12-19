@@ -81,7 +81,21 @@ export function hutGeometry(m,{path,floor,groundY}){
   const line=[center(.47,.292,front-.039),center(1.54,.278,front-.052),center(2.29,.272,front-.039)]
   m.tube(line,[.025,.026,.026],IRON,7,.93,0,5.97)
   for(const u of [.59,1.37,2.19])box(u,.29,front-.018,.047,.09,.085,IRON,.81)
-  // Entrance step, shallow supported apron and an outdoor bench.
+  // The sloping concrete forecourt in the park reference carries rain
+  // away from the limewashed wall. Seat the join and front edges into
+  // the rendered ground rather than putting a floating slab over moss.
+  for(const [left,right,outer] of [[-2.62,-1.02,-2.90],[-1.02,.56,-2.79],[.56,2.58,-2.72]]){
+    const inside=front+.018,mid=(left+right)*.5,frontH=.057,backH=.081
+    const u=[left+.007,right-.007]
+    const frontLip=u.map(x=>center(x,frontH,outer))
+    const seam=u.map(x=>center(x,backH,inside))
+    const footing=p=>[p[0],Math.min(p[1]-.18,groundY(p[0],p[2])-.19),p[2]]
+    m.rect(frontLip[0],seam[0],seam[1],frontLip[1],CONCRETE,.94+.029*mid)
+    m.rect(frontLip[1],footing(frontLip[1]),footing(frontLip[0]),frontLip[0],CONCRETE,.80)
+    m.rect(frontLip[0],footing(frontLip[0]),footing(seam[0]),seam[0],CONCRETE,.78)
+    m.rect(seam[1],footing(seam[1]),footing(frontLip[1]),frontLip[1],CONCRETE,.82)
+  }
+  // Step onto the recessed entrance and bench overlooking the trail.
   box(-1.64,.116,front-.52,1.59,.19,.75,CONCRETE,.96)
   box(-1.67,.025,front-.91,1.79,.19,.40,CONCRETE,.90)
   box(.065,.125,front-.69,1.47,.105,.55,CONCRETE,.91)

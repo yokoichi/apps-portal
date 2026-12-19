@@ -1228,8 +1228,8 @@ void main(){
       *front*smoothstep(.30,.75,h)*(1.-smoothstep(.927,1.007,h));
     float mortar=smoothstep(.26,.77,.59*fine.r+.41*tile.g);
     base=mix(vec3(.647,.621,.554),vec3(.772,.739,.650),mortar);
-    base*=1.-.14*wash-.245*splash-.24*roof;
-    base=mix(base,vec3(.271,.306,.164),.57*algae);
+    base*=1.-.095*wash-.222*splash-.18*roof;
+    base=mix(base,vec3(.254,.302,.163),.53*algae);
     base=mix(base,vec3(.459,.359,.269),.55*drips);
     base+=vec3(.078,.071,.051)*smoothstep(.65,.83,thin)*wash*(1.-splash)*.42;
     wetness=.17+.39*splash+.20*drips;rough=.86;gloss=.039;
@@ -1304,10 +1304,21 @@ void main(){
   } else if(kind==60){
     float sand=smoothstep(.32,.66,.56*fine.r+.44*tile.g);
     float pores=smoothstep(.56,.75,n(p.xz*3.18+p.y*.87));
-    base=mix(vec3(.206,.218,.194),vec3(.53,.522,.454),sand);
-    base*=1.-.27*pores;
-    base=mix(base,vec3(.132,.214,.100),.53*smoothstep(.56,.82,coarse+.11*fine.r));
-    rough=.90;wetness=.36*pores;gloss=.045;
+    // White-grey face grit stays fine when close; most of the green
+    // rain spatter belongs to the lower shaded skirt, not a tiled pattern.
+    vec2 q=p.xz-vec2(12.26036,222.75);
+    float crossSlope=dot(q,vec2(.8527,.5224));
+    float h=p.y-15.945;
+    float slope=(1.-smoothstep(-2.97,-2.14,crossSlope))*smoothstep(.88,.99,N.y);
+    float spill=smoothstep(.39,.76,.61*pores+.27*coarse+.12*tile.g);
+    float capillary=(1.-smoothstep(.23,.72,h))*smoothstep(.39,.82,.62*coarse+.38*tile.g);
+    base=mix(vec3(.312,.310,.283),vec3(.547,.530,.493),.69*sand+.31*coarse);
+    base*=1.-.13*pores;
+    base=mix(base,vec3(.224,.259,.187),.48*capillary);
+    base=mix(base,base*vec3(.72,.78,.81),slope*spill*.54);
+    rough=mix(.89,.58,slope*spill);
+    wetness=.15+.28*capillary+.38*spill*slope;
+    gloss=.045+.15*slope*spill;
   } else if(kind==22){
     base=mix(vec3(.14,.151,.155),vec3(.355,.271,.179),smoothstep(.34,.74,tile.r));
     gloss=.34;
