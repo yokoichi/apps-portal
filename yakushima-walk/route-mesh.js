@@ -1,4 +1,5 @@
-import {chunk,SPAN} from './world.js?v=20261219.2'
+import {partitionSevenRoute} from './seven-route-bins.js?v=20261219.3'
+import {chunk,SPAN,STRIDE} from './world.js?v=20261219.2'
 import {satsukiCliff} from './satsuki-cliff.js?v=20261219.2'
 import {hiryuBanks,satsukiBanks,mergeBanks} from './hiryu-banks.js?v=20261219.2'
 import {canopyTile} from './forest-sides.js?v=20261219.2'
@@ -14,7 +15,7 @@ export function buildRouteTile(i,flora=null,rooted=null,named=null){
    const tile=canopyTile(i,side,solid.stems)
    if(tile)sides.push(tile)
  }
- return {solid,sides}
+ return {solid:partitionSevenRoute(solid,i,SPAN,STRIDE),sides}
 }
 export function routeMeshBuffers({solid,sides}){
  return [solid.vertices.buffer,solid.indices.buffer,...sides.flatMap(p=>

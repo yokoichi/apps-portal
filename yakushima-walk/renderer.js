@@ -477,8 +477,8 @@ export function createRenderer(canvas) {
     }finally{gl.bindFramebuffer(gl.FRAMEBUFFER,scene)}
   }
 
-  function upload({vertices,indices,sections}) {
-    const {ordered,opaque}=packLayers(vertices,indices)
+  function upload({vertices,indices,sections,opaqueCuts,cutOpaque}) {
+    const {ordered,opaque}=opaqueCuts?{ordered:indices,opaque:cutOpaque}:packLayers(vertices,indices)
     const vao=gl.createVertexArray(),v=gl.createBuffer(),e=gl.createBuffer()
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER,v)
@@ -490,13 +490,25 @@ export function createRenderer(canvas) {
       gl.vertexAttribPointer(i,i===2?4:3,gl.FLOAT,false,STRIDE*4,i*12)
     }
     const water=indices.length-opaque
-    return {vao,v,e,opaque,water,sections,waterBounds:water?indexedBounds(vertices,ordered,opaque,STRIDE,.24):null}
+    return {vao,v,e,opaque,water,sections,opaqueCuts,waterBounds:water?indexedBounds(vertices,ordered,opaque,STRIDE,.24):null}
   }
   function paint(mesh,water=false) {
     const length=water?mesh.water:mesh.opaque
     if(!length)return
     gl.bindVertexArray(mesh.vao)
     gl.drawElements(gl.TRIANGLES,length,gl.UNSIGNED_INT,water?mesh.opaque*4:0)
+  }
+  function paintVisibleTerrain(mesh,eye,F,R,U,lx,ly){
+    if(!mesh.opaqueCuts){paint(mesh);return}
+    gl.bindVertexArray(mesh.vao)
+    let first=0,count=0
+    for(const cut of mesh.opaqueCuts){
+      if(!visibleBounds(cut.bounds,eye,F,R,U,lx,ly))continue
+      if(count&&cut.first===first+count){count+=cut.count;continue}
+      if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*first)
+      first=cut.first;count=cut.count
+    }
+    if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*first)
   }
   const cache=new Map(),detail=new Map(),forest=new Map()
   let mountains=null,anchor=null,scale=1,lowest=null
@@ -1146,7 +1158,8 @@ export function createRenderer(canvas) {
       const dz=i*SPAN+SPAN*.5-z
       if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
       const m=cache.get(i)
-      paint(m)
+      if(z>224&&z<266)paintVisibleTerrain(m,eye,F,R,U,focal*h/w,focal)
+      else paint(m)
       if(m.water&&visibleBounds(m.waterBounds,eye,F,R,U,focal*h/w,focal))water.push(m)
       for(const tile of forest.get(i)??[])
         if(canopyVisible(tile.bounds,eye,F,R,U,focal*h/w,focal))paint(tile.mesh)
