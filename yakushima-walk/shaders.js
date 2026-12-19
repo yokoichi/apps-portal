@@ -838,14 +838,29 @@ void main(){
         wetness=max(wetness,damp*.42+.18*(1.-uv.y));
       }
       if(kind==73){
-        float joint=p.y*3.8+p.z*.37+1.13*sin(p.z*.51)+1.2*(tile.r-.5);
-        float ledge=1.-smoothstep(.042,.16,abs(fract(joint)-.23));
-        float flake=smoothstep(.38,.71,n(vec2(p.z*.243+.51*p.x,p.y*.49)));
-        float seep=smoothstep(.49,.80,n(vec2(p.z*.86+p.x*.71,p.y*.066)));
-        float salt=smoothstep(.57,.78,.61*tile.r+.39*fine.g);
-        base*=.69+.25*flake+.18*salt;
-        base=mix(base,vec3(.19,.226,.219),(.18+.26*seep)*ledge);
-        cover+=.22*ledge+.16*seep+.21*smoothstep(.15,.78,N.y)-.263;
+        // Exposed Yakushima granite is split by a few broken, inclined
+        // fractures. Avoid repeated horizontal levels like laid masonry.
+        vec2 face=vec2(.31*p.x+.461*p.z,.47*p.y-.11*p.z+.13*p.x);
+        float shear=n(face*vec2(.42,.38)+vec2(.2,1.07));
+        float wash=n(vec2(face.x*.73+.17*shear,face.y*.30+.074*coarse));
+        float shearEdge=n(face*vec2(1.28,.72)+vec2(.25*shear,.14*tile.g));
+        float across=n(vec2(face.x*.93-face.y*.31,face.y*.55+.54*shear+.09*tile.r));
+        float fracture=(1.-smoothstep(.019,.106,abs(shearEdge-.523)))
+          *smoothstep(.39,.74,across)*smoothstep(.35,.65,shear);
+        float seam=(1.-smoothstep(.022,.093,abs(across-.469)))
+          *smoothstep(.33,.81,shearEdge)*smoothstep(.42,.71,wash);
+        float rain=smoothstep(.35,.76,.69*wash+.22*across+.09*coarse);
+        float facets=smoothstep(.18,.81,.57*shear+.31*shearEdge+.12*tile.b);
+        vec3 inland=mix(vec3(.122,.154,.159),vec3(.484,.438,.370),facets);
+        vec3 salt=mix(vec3(.393,.377,.335),vec3(.572,.556,.492),fine.g);
+        base=mix(base,inland,.67);
+        base=mix(base,salt,.27*smoothstep(.48,.83,across)*(1.-.63*rain));
+        base=mix(base,base*vec3(.60,.71,.71),rain*.38);
+        base*=1.-.32*fracture-.24*seam;
+        cover+=.22*rain+.24*fracture+.14*seam+.26*smoothstep(.13,.80,N.y)-.285;
+        wetness=max(wetness,.38*rain+.22*seam);
+        rough=mix(rough,.53,.48*rain);
+        scan=.62;
       }
       moss=smoothstep(.55,.677,cover)*(1.-wear);
       if((kind==0||kind==36||kind==73)&&p.z>20.&&p.z<47.){
