@@ -1,4 +1,5 @@
 import {loadSnag,snagNear,snagSites,placeSnag} from './taikoiwa-snag.js?v=20261219.3'
+import {ravineBoughSites,ravineBoughNear,loadRavineBough,placeRavineBough} from './ravine-bough.js?v=20261219.3'
 import {partitionRelief,visibleRelief} from './relief-clip.js?v=20261219.2'
 import {readyRidge,fallbackRidge,ridgePrep} from './ridge-reveal.js?v=20261219.2'
 import {windTreeSites,windTreeNear,loadWindTree,placeWindTree} from './wind-tree.js?v=20261219.2'
@@ -800,7 +801,8 @@ export function createRenderer(canvas) {
   const creekWood=plantLayer(creekWoodSites,creekWoodNear,loadCreekWood,placeCreekWood,12)
   const windTree=plantLayer(windTreeSites,windTreeNear,loadWindTree,placeWindTree,14)
   const summitSnag=plantLayer(snagSites,snagNear,loadSnag,placeSnag,14)
-  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves,wetFerns,creekWood,windTree,summitSnag]
+  const ravineBough=plantLayer(ravineBoughSites,ravineBoughNear,loadRavineBough,placeRavineBough,13)
+  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves,wetFerns,creekWood,windTree,summitSnag,ravineBough]
   let rootedTrees=null,treeTask=null
   function landmarkTreesReady(){
     if(!treeTask)treeTask=loadYakusugi().then(p=>{
@@ -1264,10 +1266,10 @@ export function createRenderer(canvas) {
     for(const [near,part] of [[understoryNear,understory],[midstoryNear,midstory],
       [livingNear,living],[rockNear,stone],[evergreenNear,evergreen],
       [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree],[canopyBankNear,shelves],
-      [wetFernNear,wetFerns],[creekWoodNear,creekWood],[windTreeNear,windTree],[snagNear,summitSnag]])
+      [wetFernNear,wetFerns],[creekWoodNear,creekWood],[windTreeNear,windTree],[snagNear,summitSnag],[ravineBoughNear,ravineBough]])
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
