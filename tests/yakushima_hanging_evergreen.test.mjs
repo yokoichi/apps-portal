@@ -32,6 +32,6 @@ test('close boughs replace rather than surround flat silhouette cards at the sel
      groups.set(j,(groups.get(j)||0)+1)
    }
    assert.ok(Math.max(...groups.values())>=20,{tile,groups:[...groups]})
-   assert.ok(f.length/3<40000,{tile,faces:f.length/3})
+   assert.ok(f.length/3<=6600,{tile,faces:f.length/3})
  }
 })

@@ -41,7 +41,7 @@ function clearBranch(a,b,r){
   return true
 }
 
-function tree(m,p,r,h,layer,casters){
+function tree(m,p,r,h,layer,casters,nearShoots){
   const R=m.R,az=R()*TAU,lean=(R()-.22)*h*.117
   const leafy=R()<.54,light=.64+.34*R(),sides=layer===0?7:5
   const bend=shift(p,az,lean*.23,h*(layer===0?.23:.29)), fork=shift(p,az+.32,lean*.54,h*.56)
@@ -62,7 +62,7 @@ function tree(m,p,r,h,layer,casters){
   // No upright billboard follows the camera, so turning reveals real depth.
   for(let k=0;k<(layer===2?4:5);k++){
     const a=az+2.39996*k+.43*R(),reach=h*(.13+.135*R())*(1-k*.063)
-    if(k<2&&layer===0)hangingSpray(m,p,bend,a,r,h,light,leafy,k===0)
+    if(k<2&&layer===0)hangingSpray(m,p,bend,a,r,h,light,leafy,k===0,nearShoots)
     const from=k<3?interpolate(bend,fork,.29+k*.24):interpolate(fork,crown,.28+(k-3)*.48)
     const turn=shift(from,a+.31,reach*.48,reach*(.02+.15*R()))
     const to=shift(turn,a,reach*.52,reach*(-.09+.19*R()))
@@ -95,18 +95,21 @@ function tree(m,p,r,h,layer,casters){
 
 // Dense low skirts catch the eye across the bank where tall trees only
 // show their trunks. These attach to the actual stem, not the terrain mesh.
-function hangingSpray(m,p,bend,a,r,h,light,leafy,primary){
+function hangingSpray(m,p,bend,a,r,h,light,leafy,primary,nearShoots){
   const R=m.R,base=interpolate(p,bend,.78+.19*R()),run=h*(.14+.12*R())
   const end=shift(base,a+.17,run,.22+.24*R())
   if(!clearBranch(base,end,run*.42))return
   m.tube([base,interpolate(base,end,.46),end],[r*.19,r*.12,.011],LOG,4,light)
   const d=p[0]-path(p[2])
   let crafted=0
-  if(primary&&leafy&&evergreenDetailSite(p[2],d,a)){
+  // This foreground LOD is capped per tile; dense neighboring trees
+  // keep the lightweight atlas rather than all paying for leaf meshes.
+  if(primary&&leafy&&nearShoots.count<2&&evergreenDetailSite(p[2],d,a)){
     const seed=Math.trunc(1131*end[0]+7091*p[2]),size=.97+.37*r
     const env={path,floor,limit}
     crafted+=addEvergreenSprig(m,interpolate(base,end,.64),a-.30,size,light*1.08,seed,env)
     crafted+=addEvergreenSprig(m,interpolate(base,end,.86),a+.56,size*.88,light*.97,seed+419,env)
+    if(crafted)nearShoots.count++
   }
   for(let j=0;j<5;j++){
     const at=interpolate(base,end,.35+j*.15),theta=a+(j%2?1:-1)*(.62+.53*R())
@@ -122,7 +125,7 @@ function hangingSpray(m,p,bend,a,r,h,light,leafy,primary){
 
 export function canopyTile(i,side,stems=[]){
   const z0=i*SPAN,trees=[]
-  const casters=new Mesh(i*17+side,2500)
+  const casters=new Mesh(i*17+side,2500),nearShoots={count:0}
   if(z0+SPAN<=24||z0>=540)return null
   const m=new Mesh((i*128917)^(side>0?95071:53861),4200),R=random((i*721189)^(side>0?87501:35183))
   for(let layer=0;layer<3;layer++){
@@ -140,7 +143,7 @@ export function canopyTile(i,side,stems=[]){
       const a=groundY(x,z)
       const y=min(a,groundY(x-r,z),groundY(x+r,z),groundY(x,z-r),groundY(x,z+r))-.08
       trees.push({x,y,z,r,layer})
-      tree(m,[x,y,z],r,h,layer,casters)
+      tree(m,[x,y,z],r,h,layer,casters,nearShoots)
     }
   }
   if(trees.length<3)return null
