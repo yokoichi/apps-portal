@@ -1,6 +1,6 @@
 import {fordFinishGLSL} from './ford-finish.js?v=20261219.2'
 import {glassInterior} from './hut-glass.js?v=20261219.2'
-import {mossTreadGLSL} from './moss-tread.js?v=20261219.2'
+import {mossTreadGLSL,rainTrackGLSL} from './moss-tread.js?v=20261219.2'
 import {ravineGlazeGLSL} from './ravine-profile.js?v=20261218.3'
 import {forestVolumeGLSL,volumeUpsampleGLSL} from './forest-volume.js?v=20261218.3'
 import {forestTreadGLSL} from './forest-tread.js?v=20261219.2'
@@ -163,7 +163,7 @@ ${grovePenumbraGLSL}
 ${entryDeckRainGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
-${mossTreadGLSL}
+${mossTreadGLSL}${rainTrackGLSL}
 ${fordFinishGLSL}
 ${glassInterior}
 float visibleSun(vec3 p,vec3 normal,float soft){
@@ -1592,6 +1592,18 @@ void main(){
     wetness=max(wetness,.52*cover*damp);
     rough=mix(rough,.44,cover*damp*.35);
     gloss=max(gloss,.08*cover*detail*damp);
+    float channel=oldGroveWetTrace(d,p.z)*(1.-smoothstep(12.,29.,dist));
+    vec2 sedimentUV=vec2(p.x*.567+p.z*.188,p.z*.247-p.x*.469);
+    float silt=.69*n(sedimentUV+vec2(.173,.087))+.31*fine.r;
+    float wash=channel*mix(.49,.94,smoothstep(.30,.73,silt))*(1.-.82*moss);
+    float heightBreak=smoothstep(.27,.78,silt);
+    vec3 fresh=mix(vec3(.112,.109,.096),vec3(.283,.242,.176),heightBreak);
+    base=mix(base,fresh,wash*.78);
+    float lip=(1.-smoothstep(.07,.38,abs(channel-.39)))*smoothstep(.44,.83,silt)*cover;
+    base=mix(base,vec3(.419,.332,.225)*(.72+.40*fine.r),lip*.53);
+    wetness=max(wetness,wash*.73);
+    gloss+=.14*wash;
+    rough=mix(rough,.43,wash*.53);
   }
   if(dist<34.&&p.z>449.&&p.z<540.){
     float visible=scrambleRain(p.z)*(1.-smoothstep(20.,34.,dist));

@@ -1,3 +1,4 @@
+import {packTreadLeaf} from './moss-litter.js?v=20261219.3'
 import {cliffSprig} from './cliff-sprigs.js?v=20261219.1'
 import {summitChips,summitRemnants} from './summit-weathering.js?v=20261219.1'
 import {mossFibrils} from './moss-fibrils.js?v=20261219.1'
@@ -971,7 +972,12 @@ function litter(m,base) {
     const p=[path(z)+d,surface(d,z)+.046,z]
     const a=R()*TAU,l=.042+.105*R()
     const t=ring(p,a,l,.021),s=ring(p,a+1.46,l*.27,.008)
-    m.rect(p,s,t,ring(p,a-1.54,l*.26,.008),17,.63+.54*R())
+    const shade=R()
+    if(z>273&&z<319){
+      if(i%3===0&&abs(d)>limit(z)*.83&&l>.062){
+        packTreadLeaf(m,p[0],z,a,l*.94,shade,groundY)
+      }
+    }else m.rect(p,s,t,ring(p,a-1.54,l*.26,.008),17,.63+.54*shade)
   }
   let nativeFloor=0
   for(let j=0;j<80;j++){
@@ -1647,7 +1653,10 @@ function litterPile(m,p,radius,count){
     const q=ring(p,a,r,.023),d=q[0]-path(q[2])
     q[1]=surface(d,q[2])+.023+R()*.016
     const l=.04+.129*R()**1.6,w=l*(.14+.2*R())
-    leafBlade(m,q,a+3*R(),l,w,.009+R()*.016,DRY_LEAF,.52+.57*R(),R()-.5)
+    const heading=a+3*R(),lift=.009+R()*.016,tint=R(),curl=R()-.5
+    if(q[2]>273&&q[2]<319){
+      if(j%3!==1)packTreadLeaf(m,q[0],q[2],heading,l*.94,tint,groundY)
+    }else leafBlade(m,q,heading,l,w,lift,DRY_LEAF,.52+.57*tint,curl)
   }
 }
 function wetWood(m,z,low){
