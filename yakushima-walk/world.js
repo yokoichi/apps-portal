@@ -1,3 +1,4 @@
+import {closeTreeTips,packBranchTips} from './branch-tips.js?v=20261220.1'
 import {roundFordHorizon} from './ford-horizon.js?v=20261219.3'
 import {clearOfClimbTrunks,packClimbOutcrop} from './climb-outcrop.js?v=20261219.3'
 import {packNurseShelves} from './nurse-shelves.js?v=20261219.3'
@@ -838,6 +839,9 @@ function cedar(m,p,radius,height,near) {
       if(!routeClear())continue
     }
     if(near||i<2)m.tube([start,elbow,tip],[thick,thick*.6,.027],LOG,5,bright*.88)
+    if(i<3&&near&&closeTreeTips(p[0]-path(p[2]),p[2],radius)&&sin(p[2]*.87+p[0]*1.7+i)>.05)
+      packBranchTips(m,elbow,a+.23,.85+radius*.22,.09,bright*.95,
+        Math.trunc(8393*p[2]+727*p[0]+1157*i),{path,floor,limit})
     for(let j=0;j<(near?6:4);j++){
       const v=a+(j%2?1:-1)*(.6+R()*.9)
       const from=j<2?elbow:tip
