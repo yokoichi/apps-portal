@@ -74,7 +74,7 @@ def tube(G,name,P,R,seed,n=16,blocks=3,oval=1.0,tear=0.0,phase=.41):
 
 def foliage(G,knots,seed):
     rng=random.Random(seed)
-    p=list(map(lambda p:V(*p),knots));v=[];f=[];uv=[];branches=[]
+    p=list(map(lambda p:V(*p),knots));v=[];f=[];uv=[];branches=[];dye=[]
     for i in range(6):
         t=(i+.25)/6.;at=p[0].lerp(p[1],t) if i<2 else p[1].lerp(p[2],t)
         azi=rng.uniform(0,math.tau)
@@ -87,19 +87,38 @@ def foliage(G,knots,seed):
                               [.024,.015,.009,.002],seed+i,5,1))
         for k in range(8):
             base=at+D*(w*k/7)
-            h=D*.37+(1 if (k+i)%2 else -1)*A*.49+B*(.11+.16*rng.random())
-            along=h.normalized()*rng.uniform(.15,.48)
-            side=Z.cross(along.normalized())*.15*along.length
+            # The stems keep the original geometry and random draws.
+            # Independent phase gives each living needle a curved axis,
+            # roll and taper; the older interior remains darker.
+            flare=rng.random();length=rng.uniform(.15,.48)
+            palette=random.Random(seed*13331+i*7117+k*1859)
+            sideSign=1 if (k+i)%2 else -1
+            roll=palette.uniform(-.58,.64)
+            droop=palette.uniform(.070,.224)
+            flareAngle=sideSign*(.37+.24*palette.random())
+            h=D*(.31+palette.random()*.20)+A*flareAngle+B*(.065+.22*flare)
+            along=h.normalized()*length*(.87+.14*palette.random())
+            across=Z.cross(along).normalized()
+            N=along.normalized().cross(across)
+            width=length*palette.uniform(.107,.163)
+            skew=palette.uniform(-.29,.29)
             offset=len(v)
+            baseTone=palette.uniform(.50,.95)*(.84+.15*k/7.)
             for j in range(4):
-                q=j/3
-                y=base+along*q+Z*(along.length*.19*math.sin(math.pi*q))
-                rim=side*max(.009,math.sin(math.pi*q)**.83)
-                v.extend([y-rim,y+rim]);uv.extend([(0,q),(1,q)])
+                q=j/3;arc=math.sin(math.pi*q)
+                y=base+along*q+Z*(length*(.116*arc-droop*q*q))
+                y+=across*(q*q*roll*length*.15)
+                theta=roll*(.22+.78*q)
+                blade=across*math.cos(theta)+N*math.sin(theta)
+                rim=width*max(.018,arc**.81)*(1-.24*q)
+                v.extend([y-blade*rim*(1+skew),y+blade*rim*(1-skew)]);uv.extend([(0,q),(1,q)])
+                dye.extend((baseTone*(.86+.12*q)-.038,baseTone*(.91+.072*q)+.026))
                 if j:
-                    a=offset+j*2
-                    f.append((a-2,a-1,a+1,a))
-    if f:separate(G,'Curved needles at the upturned tips',v,f,uv,.83,LEAF)
+                    a=offset+j*2;f.append((a-2,a-1,a+1,a))
+    if f:
+        o=separate(G,'Individually rolled tapered cedar needles',v,f,uv,.83,LEAF)
+        attr=o.data.attributes.new('Needle age and illumination','FLOAT','POINT')
+        for vertex,value in zip(attr.data,dye):vertex.value=max(.13,min(.99,value))
     return branches
 
 def lichen(G,body,seed,cap,front=False):
@@ -263,6 +282,8 @@ for index,(label,build) in enumerate([('Kuguri cedar: roots and riven arch',kugu
         for k in actual:
             v=d.vertices[k];n=v.normal.normalized();p=v.co;u,w=uvs[k]
             light=float(o['tone'])
+            if kind==LEAF and 'Needle age and illumination' in d.attributes:
+                light=d.attributes['Needle age and illumination'].data[k].value
             if kind!=LEAF:
                 A=n.cross(Vector((0,1,0) if abs(n.y)<.95 else (1,0,0))).normalized()
                 B=n.cross(A)

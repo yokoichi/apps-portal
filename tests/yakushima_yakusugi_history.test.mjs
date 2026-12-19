@@ -34,3 +34,25 @@ test('landmark geometry leaves the complete walkable root opening and an intact 
  assert.ok(chunk(6).vertices.length>0&&chunk(10).vertices.length>0)
  assert.equal(yakusugiNear(0),false)
 })
+
+test('both landmark cedars have tapered curved needle blades with their own tone',async()=>{
+ const mesh=await unpackYakusugi(raw)
+ for(const {vertices:v} of mesh){
+  const needles=[]
+  for(let i=0;i<v.length;i+=STRIDE)if(v[i+6]===54)needles.push(i)
+  const tones=new Set(needles.map(i=>Math.round(v[i+7]*255)))
+  assert.ok(tones.size>=20,{tones:tones.size})
+  assert.ok(needles.length>=1000&&needles.length%8===0)
+  let full=0,thin=0
+  for(let j=0;j<needles.length;j+=8){
+   const [r,s]=needles.slice(j+2,j+4),[u,w]=needles.slice(j+6,j+8)
+   const edge=Math.hypot(v[u]-v[w],v[u+1]-v[w+1],v[u+2]-v[w+2])
+   const belly=Math.hypot(v[r]-v[s],v[r+1]-v[s+1],v[r+2]-v[s+2])
+   assert.ok(edge<.011)
+   if(edge<.24*belly)thin++
+   if(belly>.035)full++
+  }
+  assert.ok(thin>needles.length/8*.92)
+  assert.ok(full>needles.length/8*.15)
+ }
+})
