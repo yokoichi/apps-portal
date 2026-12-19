@@ -1,3 +1,4 @@
+import {paintBroadleafCrown} from './broadleaf-crown.js?v=20261220.1'
 import {paintCedarNeedles} from './cedar-needles.js?v=20261220.1'
 import {paintTreeSpray} from './tree-silhouettes.js?v=20261220.1'
 import {loadSnag,snagNear,snagSites,placeSnag} from './taikoiwa-snag.js?v=20261219.3'
@@ -199,29 +200,10 @@ function plants() {
 function crownPattern(){
   const c=document.createElement('canvas')
   c.width=c.height=256
-  const g=c.getContext('2d'),R=random(798152)
+  const g=c.getContext('2d')
   g.fillStyle=g.strokeStyle='#fff'
-  function leaf(x,y,p,l,w){
-    const dx=Math.cos(p)*l,dy=Math.sin(p)*l
-    g.beginPath();g.moveTo(x,y)
-    g.quadraticCurveTo(x+dx*.32-dy*w,y+dy*.32+dx*w,x+dx,y+dy)
-    g.quadraticCurveTo(x+dx*.67+dy*w,y+dy*.67-dx*w,x,y);g.fill()
-  }
-  const tangents=[-.92,-.79,-.55,-.18,.23,.47,.72,.92]
-  for(let k=0;k<31;k++){
-    const f=(k+.5)/31,side=k%2?1:-1
-    const width=(.47+.53*Math.sin(Math.PI*f))*(.60+.40*R())
-    const x=127+side*(14+98*width*R()),y=18+217*f
-    const a=(side===-1?Math.PI:0)+tangents[k%tangents.length]*.74
-    const length=21+R()*38
-    g.beginPath();g.moveTo(129,248-218*f);g.lineTo(x,y);g.lineWidth=1.2+R()*1.9;g.stroke()
-    for(let j=0;j<6;j++){
-      const t=(j+.31)/6,angle=a+(j%2===0?-1:1)*(.81+R()*.72)
-      const atX=x+t*length*Math.cos(a),atY=y+t*length*Math.sin(a)
-      const len=(.47+.57*R())*(14+13*(1-t))
-      leaf(atX,atY,angle,len,.17+.18*R())
-    }
-  }
+  g.lineCap='round'
+  paintBroadleafCrown(g,798152)
   return c
 }
 
