@@ -1,7 +1,7 @@
 // Small folded leaves on real soil, concentrated at drainage edges and
 // roots. This is not an overlay or an obstacle on the trail surface.
 import {path,limit,band} from './trail.js?v=7'
-import {DETAIL_SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261219.3'
+import {DETAIL_SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261220.1'
 export const DUFF_SPAN=DETAIL_SPAN
 const {abs,cos,sin,hypot,PI}=Math
 const leave=()=>({vertices:new Float32Array(),indices:new Uint32Array()})
