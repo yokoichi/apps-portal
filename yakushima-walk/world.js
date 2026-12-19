@@ -11,7 +11,7 @@ import {packCreekGarden,packEntryBankPlants} from './entry-creek-garden.js?v=202
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
 import {dressFordBank} from './ford-bedrock.js?v=20261219.1'
-import {treadRoots} from './forest-tread.js?v=20261219.2'
+import {treadRoots,compactCedarRib} from './forest-tread.js?v=20261219.2'
 import {carveSeep,seepDepth,mossSeep} from './moss-seep.js?v=20261219.1'
 import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261219.1'
 
@@ -1070,10 +1070,16 @@ function footway(m,base) {
           const fork=(d,lift,dz)=>[path(z+dz)+d,surface(d,z+dz)+lift,z+dz]
           const start=fork(s*1.59,-.113,-.46),curve=fork(s*.73,-.065,-.09)
           const tip=fork(-s*1.37,-.094,-.31)
-          m.tube([start,curve,fork(0,-.048,.22),fork(-s*.54,-.013,.076),tip],
-            [.226,.145,.076,.059,.026],ROOT,9,.83+R()*.23)
-          if(R()<.65)m.tube([curve,fork(s*.92,-.031,.38),fork(s*1.61,-.081,.98)],
-            [.081,.047,.016],ROOT,6,.83+R()*.25)
+          const wood=(points,radii,sides,shade)=>{
+            // These roots run almost crosswise. Follow the actual land
+            // between the bends instead of using unsupported round chords.
+            if(z>237.5&&z<263.)compactCedarRib(m,points,radii,shade,groundY,11*R())
+            else m.tube(points,radii,ROOT,sides,shade)
+          }
+          wood([start,curve,fork(0,-.048,.22),fork(-s*.54,-.013,.076),tip],
+            [.226,.145,.076,.059,.026],9,.83+R()*.23)
+          if(R()<.65)wood([curve,fork(s*.92,-.031,.38),fork(s*1.61,-.081,.98)],
+            [.081,.047,.016],6,.83+R()*.25)
         }else{
           const giant=R()<.46,px=giant?.65+R()*.39:.31+R()*.36
           // Local loose stones sit under the old timbers, rather than

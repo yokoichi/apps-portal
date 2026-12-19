@@ -30,8 +30,8 @@ function bend(points,t){
  return b.map((v,i)=>(2*v+(-a[i]+c[i])*u+(2*a[i]-5*v+4*c[i]-d[i])*u*u+
    (-a[i]+3*v-3*c[i]+d[i])*u*u*u)*.5)
 }
-export function mossRootBands(points,radii,groundY,phase){
- const total=points.length>=5?18:10,h=8
+export function mossRootBands(points,radii,groundY,phase,compact=false){
+ const total=compact?(points.length>=5?8:5):points.length>=5?18:10,h=compact?5:8
  const out=[]
  for(let i=0;i<=total;i++){
    const t=i/total,p=bend(points,t),a=bend(points,Math.max(0,t-.025)),b=bend(points,Math.min(1,t+.025))
@@ -56,8 +56,8 @@ export function mossRootBands(points,radii,groundY,phase){
  }
  return out
 }
-function mossRoot(m,points,radii,shade,groundY,phase){
- const rows=mossRootBands(points,radii,groundY,phase),N=rows[0].length
+function mossRoot(m,points,radii,shade,groundY,phase,compact=false){
+ const rows=mossRootBands(points,radii,groundY,phase,compact),N=rows[0].length
  for(let i=0;i<rows.length;i++)for(let j=0;j<N;j++){
    const p=rows[i][j],l=rows[i][Math.max(0,j-1)],r=rows[i][Math.min(j+1,N-1)]
    const before=rows[Math.max(i-1,0)][j],after=rows[Math.min(i+1,rows.length-1)][j]
@@ -67,7 +67,9 @@ function mossRoot(m,points,radii,shade,groundY,phase){
    const v=m.point(p,n.map(x=>x/d),31,shade*(.94+.083*Math.cos(j*.91+.37*i+phase)),phase+(j/(N-1))*.72,i*.113)
    if(j&&i)m.cell(v-N-1,v-N,v,v-1)
  }
+ return rows
 }
+export const compactCedarRib=(m,p,r,c,ground,phase)=>mossRoot(m,p,r,c,ground,phase,true)
 export function treadRoots(m,base,span,env,isWet){
  if(treadAmount(base+.01)+treadAmount(base+.5*span)+treadAmount(base+.99*span)<.01)return 0
  const {groundY,random}=env,R=random(632211+base*8803)
