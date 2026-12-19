@@ -1,3 +1,4 @@
+import {roundFordHorizon} from './ford-horizon.js?v=20261219.3'
 import {packNurseShelves} from './nurse-shelves.js?v=20261219.3'
 import {packTreadLeaf} from './moss-litter.js?v=20261219.3'
 import {cliffSprig} from './cliff-sprigs.js?v=20261219.1'
@@ -385,7 +386,7 @@ function surface(d,z) {
   const shoulder=band(544,553,566,579,z)*band(3.55,7.9,17,25,-d)
   const top=h-3.1-(z-END)*.15-max(0,-d-9)*.44+.49*hill
   y=mix(y,max(y,top),shoulder*.96)
-  return y
+  return roundFordHorizon(y,d,z,h)
 }
 const groundOffsets=[0,.48,.95,1.32,1.7,2.1,2.6,3.2,3.8,4.4,5.1,5.8,6.6,7.4,8.3,9.4,10.7,12.4,14.4,17,20,24,29,36,45]
 const terrainOffsets=groundOffsets.slice(1).reverse().map(d=>-d).concat(groundOffsets)

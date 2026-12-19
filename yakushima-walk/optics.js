@@ -251,6 +251,17 @@ void main(){
   float poolShade=smoothstep(.18,.97,thickness)*canyon;
   transmitted*=mix(vec3(1.),vec3(.61,.79,.83),poolShade*(.44+.37*(1.-shadeValue)));
   transmitted=mix(transmitted,transmitted*vec3(.70,.95,1.06),.35*poolShade);
+  if(ford){
+    // Where clear water is thin enough to see the bed, keep granite
+    // neutral rather than glazing it with the deep channel's green.
+    // The screen-space depth check prevents a dry edge or sky popping in.
+    float lithic=smoothstep(.027,.117,thickness)*(1.-smoothstep(.25,.78,thickness))
+      *(1.-smoothstep(.23,.56,aeration))*(.55+.45*quiet)*accept;
+    vec3 coldGravel=paleBed*mix(vec3(.89,.955,.982),vec3(.97,.98,.952),shadeValue);
+    transmitted=mix(transmitted,coldGravel,lithic*.32);
+    float deepBed=smoothstep(.46,1.35,thickness)*(.56+.44*solved);
+    transmitted*=mix(vec3(1.),vec3(.76,.89,.92),deepBed*.45);
+  }
   vec3 reflectRay=reflect(dir,N);
   vec3 reflected=reflectionProbe(reflectRay,cascade?2.9:1.5);
   float fresnel=.0204+.9796*pow(1.-vFacing,5.);
