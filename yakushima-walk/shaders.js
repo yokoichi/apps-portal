@@ -1,3 +1,4 @@
+import {satsukiDeckGLSL} from './satsuki-deck-finish.js?v=20261219.3'
 import {fordFinishGLSL} from './ford-finish.js?v=20261219.2'
 import {glassInterior} from './hut-glass.js?v=20261219.2'
 import {mossTreadGLSL,rainTrackGLSL} from './moss-tread.js?v=20261219.2'
@@ -161,6 +162,7 @@ ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${
 
 ${grovePenumbraGLSL}
 ${entryDeckRainGLSL}
+${satsukiDeckGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}${rainTrackGLSL}
@@ -1737,7 +1739,21 @@ void main(){
     wetness*=1.-groveShade*plantLike*.29*matt;
     rough=mix(rough,.79,groveShade*plantLike*matt*.43);
   }
+  vec4 bridgeFinish=kind==29?satsukiDeck(p,uv,original,dist):vec4(0.);
+  if(bridgeFinish.w>.002){
+    float damp=bridgeFinish.x*bridgeFinish.w;
+    float puddle=bridgeFinish.y*bridgeFinish.w;
+    float scuff=bridgeFinish.z*bridgeFinish.w;
+    vec3 washed=vec3(dot(base,vec3(.295,.599,.106)))*vec3(.891,.941,.897);
+    base=mix(base,washed,.30*bridgeFinish.w);
+    base*=mix(vec3(1.),vec3(.51,.61,.58),.55*damp+.24*puddle);
+    base=mix(base,base*vec3(1.22,1.13,.95),.32*scuff);
+    rough=mix(rough,.36,.60*puddle);
+    wetness=max(wetness,.70*damp+.18*puddle);
+    gloss+=.11*puddle;
+  }
   vec3 deckRain=kind==29?entryDeckRain(p,uv,original.y,dist):vec3(0.);
+  deckRain=max(deckRain,vec3(.13*bridgeFinish.x,.38*bridgeFinish.y,.10*bridgeFinish.z)*bridgeFinish.w);
   if(deckRain.x>.006||deckRain.y>.006){
     // Capillary darkening remains in the wood; only shallow pools
     // reflect the broken canopy. Both effects stay on each board.
