@@ -1156,6 +1156,22 @@ void main(){
     base*=.63+.48*latewood+.19*tile.g;
     base=mix(base,base*vec3(.51,.57,.57),smoothstep(.63,.76,fine.r)*.77);
     gloss=.073;
+  } else if(kind==84){
+    // Tight growth rings on the leathery fan, the light underside and
+    // a thin newer edge. Stable world material; no emissive spots.
+    if(dot(N,dir)>0.)N=-N;
+    float top=smoothstep(.22,.79,normal.y);
+    float warp=.46*n(vec2(uv.x*.74,p.z*.23))+.54*fine.r;
+    float rings=uv.y*42.+uv.x*3.72+(warp-.5)*3.8;
+    float stripes=.57+.26*sin(rings)+.17*sin(rings*2.69+.39*uv.x);
+    float mature=smoothstep(.17,.77,uv.y);
+    float rim=smoothstep(.85,.98,uv.y+.07*warp);
+    vec3 chestnut=mix(vec3(.140,.086,.051),vec3(.412,.288,.178),.29*stripes+.54*warp+.17*mature);
+    vec3 edge=mix(vec3(.371,.292,.198),vec3(.550,.446,.307),warp);
+    base=mix(vec3(.276,.215,.145)*(.80+.29*fine.r),mix(chestnut,edge,rim*.78),top);
+    wetness=.33+.16*mature;
+    gloss=.112+.075*rim;
+    rough=.64+.11*warp;
   } else if(kind==56||kind==57){
     float vein=(1.-smoothstep(.016,.10,abs(uv.x-.50)))*(1.-.47*uv.y);
     float lace=(1.-smoothstep(.05,.20,abs(fract(uv.y*8.+abs(uv.x-.5)*2.05)-.50)));
@@ -1592,18 +1608,20 @@ void main(){
     wetness=max(wetness,.52*cover*damp);
     rough=mix(rough,.44,cover*damp*.35);
     gloss=max(gloss,.08*cover*detail*damp);
-    float channel=oldGroveWetTrace(d,p.z)*(1.-smoothstep(12.,29.,dist));
-    vec2 sedimentUV=vec2(p.x*.567+p.z*.188,p.z*.247-p.x*.469);
-    float silt=.69*n(sedimentUV+vec2(.173,.087))+.31*fine.r;
-    float wash=channel*mix(.49,.94,smoothstep(.30,.73,silt))*(1.-.82*moss);
-    float heightBreak=smoothstep(.27,.78,silt);
-    vec3 fresh=mix(vec3(.112,.109,.096),vec3(.283,.242,.176),heightBreak);
-    base=mix(base,fresh,wash*.78);
-    float lip=(1.-smoothstep(.07,.38,abs(channel-.39)))*smoothstep(.44,.83,silt)*cover;
-    base=mix(base,vec3(.419,.332,.225)*(.72+.40*fine.r),lip*.53);
-    wetness=max(wetness,wash*.73);
-    gloss+=.14*wash;
-    rough=mix(rough,.43,wash*.53);
+    if(p.z>267.3&&p.z<315.9&&abs(d)<1.2&&dist<29.){
+      float channel=oldGroveWetTrace(d,p.z)*(1.-smoothstep(12.,29.,dist));
+      vec2 sedimentUV=vec2(p.x*.567+p.z*.188,p.z*.247-p.x*.469);
+      float silt=.69*n(sedimentUV+vec2(.173,.087))+.31*fine.r;
+      float wash=channel*mix(.49,.94,smoothstep(.30,.73,silt))*(1.-.82*moss);
+      float heightBreak=smoothstep(.27,.78,silt);
+      vec3 fresh=mix(vec3(.112,.109,.096),vec3(.283,.242,.176),heightBreak);
+      base=mix(base,fresh,wash*.78);
+      float lip=(1.-smoothstep(.07,.38,abs(channel-.39)))*smoothstep(.44,.83,silt)*cover;
+      base=mix(base,vec3(.419,.332,.225)*(.72+.40*fine.r),lip*.53);
+      wetness=max(wetness,wash*.73);
+      gloss+=.14*wash;
+      rough=mix(rough,.43,wash*.53);
+    }
   }
   if(dist<34.&&p.z>449.&&p.z<540.){
     float visible=scrambleRain(p.z)*(1.-smoothstep(20.,34.,dist));

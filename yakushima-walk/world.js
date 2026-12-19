@@ -1,3 +1,4 @@
+import {packNurseShelves} from './nurse-shelves.js?v=20261219.3'
 import {packTreadLeaf} from './moss-litter.js?v=20261219.3'
 import {cliffSprig} from './cliff-sprigs.js?v=20261219.1'
 import {summitChips,summitRemnants} from './summit-weathering.js?v=20261219.1'
@@ -1324,6 +1325,7 @@ function sights(m,base,yakusugi,named) {
     const logIndex=m.n
     m.tube(axis,sizes,LOG,16,.92,1)
     const loft=17
+    packNurseShelves(m,logIndex,loft,STRIDE,groundY)
     const photos=[[(.03),(.16)], [.49,.72],[.81,.46]]
     for(let i=0;i<axis.length-1;i++){
       for(let j=0;j<loft-1;j++){
