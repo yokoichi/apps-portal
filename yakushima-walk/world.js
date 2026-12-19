@@ -5,7 +5,7 @@ import {summitChips,summitRemnants} from './summit-weathering.js?v=20261219.1'
 import {mossFibrils} from './moss-fibrils.js?v=20261219.1'
 import {packEntryBluffs} from './entry-bank-bluffs.js?v=20261219.2'
 import {packEntryRaincourse} from './entry-raincourse.js?v=20261219.2'
-import {packCreekGarden} from './entry-creek-garden.js?v=20261219.2'
+import {packCreekGarden,packEntryBankPlants} from './entry-creek-garden.js?v=20261219.2'
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
 import {dressFordBank} from './ford-bedrock.js?v=20261219.1'
@@ -1509,6 +1509,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
   packEntryBluffs(m,base,SPAN,{path,groundY,wetBank,random})
   packEntryRaincourse(m,base,SPAN,{path,groundY,stream})
   packCreekGarden(m,base,SPAN,{path,limit,groundY,wetBank,random})
+  packEntryBankPlants(m,base,SPAN,{path,limit,groundY,wetBank})
   return {...m.pack(),stems:m.stems}
 }
 

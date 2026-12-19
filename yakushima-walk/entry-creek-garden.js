@@ -94,3 +94,83 @@ export function packCreekGarden(m,base,span,{path,limit,groundY,wetBank,random})
   }
  }
 }
+
+// A pair of native-like forms on the dry bank: young leathery leaves
+// and a low arch of narrow divided fronds. Packed into the existing
+// route tile; no new file or asset request is needed at startup.
+export const entryBankSites=Object.freeze([[4.67,1.90,.94,5.23,1],[10.55,1.70,.83,1.26,0],
+ [17.72,1.92,1.11,4.73,1]].map(Object.freeze))
+const add=(a,b)=>a.map((v,i)=>v+b[i])
+const sub=(a,b)=>a.map((v,i)=>v-b[i])
+const scale=(p,a)=>p.map(x=>x*a)
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+const bankLeafProfile=[.025,.58,.95,1.,.763,.481,.021]
+
+function bankBlade(m,start,tip,w,curve,tint,kind,phase,allowed){
+ if(!allowed(start)||!allowed(tip))return false
+ const d=sub(tip,start),along=norm(...d),u=norm(d[2],0,-d[0]),P=[]
+ const N=3,rows=kind===FERN?5:7
+ for(let j=0;j<rows;j++){
+  const row=[],t=j/(rows-1),s=sin(PI*t),at=lerp(start,tip,t)
+  const outline=kind===FERN?max(.018,s**.70)*(1.-.31*t):bankLeafProfile[j]
+  at[1]+=curve*s
+  for(let k=0;k<N;k++){
+   const f=-1+2*k/(N-1),edge=abs(f)
+   const widths=outline*(1.+(kind===FERN?.11:.06)*sin(t*24.+phase)*edge)
+   const p=add(at,scale(u,f*w*widths))
+   const fold=(1-f*f)*w*.36+f*w*.23*sin(phase+4.28*t)
+   const shake=.083*w*sin((t*20.+phase))*edge
+   p[1]+=(fold+shake)*s
+   if(!allowed(p))return false
+   row.push(p)
+  }
+  P.push(row)
+ }
+ for(let j=0;j<rows;j++)for(let k=0;k<N;k++){
+  const q=P[j][k],a=sub(P[j][Math.min(N-1,k+1)],P[j][Math.max(0,k-1)])
+  const b=sub(P[Math.min(j+1,rows-1)][k],P[Math.max(0,j-1)][k])
+  const n=norm(...cross(b,a))
+  const i=m.point(q,n,kind,tint*(.90+.18*j/(rows-1)+.076*sin(phase+k*.35)),k/(N-1),j/(rows-1))
+  if(j&&k)m.cell(i-N-1,i-N,i,i-1)
+ }
+ return true
+}
+
+export function packEntryBankPlants(m,base,span,{path,groundY,limit,wetBank}){
+ if(base>0||base+span<4.6)return
+ for(const [z,d,k,turn,broad] of entryBankSites){
+  if(z<base||z>=base+span||wetBank(d,z,.09))continue
+  const x=path(z)+d,g=groundY(x,z),S=[x,g-.16,z]
+  const allowed=([x,y,z])=>x-path(z)>Math.max(1.09,limit(z)+.56)
+    &&!wetBank(x-path(z),z,.09)&&y>groundY(x,z)-.09
+  for(let j=0;j<(broad?4:5);j++){
+   const angle=turn+(broad?2.39:TAU/5)*j
+   const width=k*(.52+.19*sin(1.72*j+z))
+   const height=k*(.93+.32*cos(j*.81+z))
+   const arc=t=>{
+    const swivel=angle+.31*sin(t*2.49+j*.274)
+    const lift=broad?height*(1.96*t-1.09*t*t):height*(.96*sin(t*PI*.73)-.028*t)
+    const reach=width*(broad?t*t*.78+.22*t:t**1.19)
+    return [x+reach*cos(swivel),g-.11+lift,z+reach*sin(swivel)]
+   }
+   const stem=Array.from({length:9},(_,i)=>i===0?S:arc(i/8))
+   if(stem.slice(2).some(p=>!allowed(p)))continue
+   m.tube(stem,stem.map((_,i)=>.003+.014*(1-i/9)),STEM,5,.69+.084*sin(j*.63+z),0,j+z*.276)
+   for(let q=2;q<8;q++){
+    const t=(q+.03*sin(j*5+q))/8,a=arc(t),shift=(j+q)*2.318
+    for(const side of broad?[(q+j)%2?1:-1]:[-1,1]){
+     const len=k*(broad?.17+.146*sin(PI*t):.063+.175*sin(PI*t**.71))
+     const phi=angle+side*(1.33-.54*t)+.21*sin(shift+.61*side)
+     const lift=k*(broad?.115*sin(shift)+.073:-.044+sin(shift)*.042)
+     const tip=add(a,[len*cos(phi),lift,len*sin(phi)])
+     const start=lerp(a,tip,broad?.14:.05)
+     const colour=(broad?.76:.73)+.15*sin(shift)+.056*cos(2.9*q)
+     const w=len*(broad?.242+.031*sin(shift):.123+.015*cos(shift))
+     if(bankBlade(m,start,tip,w,len*.139,colour,broad?LEAF:FERN,shift,allowed)){
+      m.tube([a,start],[.0045,.0028],STEM,4,.69,0,q*1.36+j)
+     }
+    }
+   }
+  }
+ }
+}
