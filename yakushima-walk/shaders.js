@@ -1,3 +1,4 @@
+import {bridgeWireGLSL} from './bridge-wire-finish.js?v=20261219.3'
 import {sevenLoamGLSL} from './seven-loam.js?v=20261219.3'
 import {satsukiDeckGLSL} from './satsuki-deck-finish.js?v=20261219.3'
 import {fordFinishGLSL} from './ford-finish.js?v=20261219.2'
@@ -521,6 +522,7 @@ vec3 opaqueGroveFog(float humid,float lee,float ravineAir,float facing){
   return fog;
 }
 
+${bridgeWireGLSL}
 void main(){
   vec3 p=world,N=normalize(normal);
   vec3 ray=p-eye;
@@ -597,7 +599,7 @@ void main(){
   float rockGrove=max(grove,.56*forestMood);
   float breakup=.53*tile.r+.29*fine.r+.18*fine.g;
   float facing=max(.0,dot(dir,sun));
-  float gloss=.0;
+  float gloss=.0,wirePatina=0.;
   vec3 base,windowReflection=vec3(0.);
   float moss=0.,wetness=0.,rough=.74,layer=-1.,scan=.0,scale=.56,opacity=leafCoverage,graniteSeam=1.;
   float bladeRib=0.,bladeWet=0.,bladeAge=0.,leafDew=0.,seamShade=1.,leafTransmission=.52;
@@ -1417,9 +1419,16 @@ void main(){
     vec3 steel=mix(vec3(.105,.136,.142),vec3(.298,.382,.391),zinc*.84+.081);
     steel=mix(steel,vec3(.269,.218,.161),oxide*.44*(.64+.36*damp));
     base=steel*(.87+.31*roll*anti-.36*trench*anti+.11*fine.b+.057*hair);
-    N=normalize(N+around*sin(strand*6.283185)*anti*.30);
+    wirePatina=weatherBridgeWire(roll,dist,.61*fine.r+.39*tile.b,damp);
+    N=normalize(N+around*sin(strand*6.283185)*anti*(.30-.17*wirePatina));
     rough=.40+.19*zinc-.12*roll*anti;wetness=.31+.26*damp*(1.-oxide);
     gloss=.254+.161*roll*anti;
+    if(wirePatina>.001){
+      vec3 coolGrey=mix(vec3(.085,.102,.100),vec3(.224,.267,.258),zinc);
+      base=mix(base,coolGrey*(.78+.25*roll*anti+.19*fine.b),wirePatina*.88);
+      rough=mix(rough,.55+.17*tile.b,wirePatina*.79);
+      gloss*=1.-.62*wirePatina;
+    }
   } else if(kind==11)base=vec3(.275,.19,.156)*(.75+.48*tile.r);
   else if(kind==15){base=vec3(.102,.194,.217);gloss=.4;}
   else {
@@ -1952,7 +1961,8 @@ void main(){
   if(porous)r=.82+.13*fine.r;
   vec3 f0=mix(vec3(.033,.036,.032),vec3(.022,.025,.025),coat);
   if(kind==59)f0=mix(vec3(.17,.21,.19),vec3(.41,.45,.42),smoothstep(.27,.73,.52*tile.r+.48*fine.r));
-  if(kind==7)f0=mix(vec3(.128,.164,.173),vec3(.304,.341,.348),fine.b);
+  if(kind==7)f0=mix(mix(vec3(.128,.164,.173),vec3(.304,.341,.348),fine.b),
+                    vec3(.099,.115,.106),wirePatina*.73);
   if(leaf)f0=kind==50?vec3(.024,.028,.022)+vec3(.007)*bladeWet:vec3(.025,.031,.018);
   float facingView=clamp(dot(N,-dir),0.,1.);
   vec3 reflected=reflect(dir,N);

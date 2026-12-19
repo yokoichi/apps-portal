@@ -54,3 +54,15 @@ test('both main bridge wires, hangers and bank stays retain connected ends',()=>
     }
   }
 })
+
+test('close bridge wires have bounded corrosion and reflected warmth without tinting distant scenery',async()=>{
+ const {wireWeathering,bridgeWireGLSL}=await import('../yakushima-walk/bridge-wire-finish.js')
+ const {fragment}=await import('../yakushima-walk/shaders.js')
+ assert(fragment.includes(bridgeWireGLSL))
+ assert(fragment.includes('weatherBridgeWire(roll,dist,'))
+ for(const d of [7,18,40,100])assert.equal(wireWeathering(.17,74,d,.38,.78),0)
+ const states=[.21,.27,.33,.39,.45,.51].map(s=>wireWeathering(s,72.7,.5,.67,.7))
+ assert(states.every(v=>v>=0&&v<=1))
+ assert(Math.max(...states)-Math.min(...states)>.12)
+ assert(wireWeathering(.30,72.7,.7,.2,.2)<wireWeathering(.30,72.7,.7,.78,.9))
+})
