@@ -510,6 +510,16 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   return ridgeClouds(overGorge(airThroughSummit(trees,p,dir,dist,cloudShade),dir,dist),dir,dist);
 }
 
+vec3 opaqueGroveFog(float humid,float lee,float ravineAir,float facing){
+  vec3 fog=mix(mix(vec3(.477,.564,.574),vec3(.427,.561,.581),humid),vec3(.70,.819,.905),openness);
+  vec3 groveAir=mix(vec3(.313,.438,.368),vec3(.414,.526,.426),1.-humid);
+  fog=mix(fog,groveAir,max(forestMood*.81,riverAir*.19)*(1.-openness));
+  vec3 ravineTint=mix(vec3(.411,.498,.528),vec3(.537,.56,.531),lee);
+  fog=mix(fog,ravineTint,ravineAir*.39);
+  fog+=pow(facing,6.)*mix(vec3(.38,.335,.173),vec3(.46,.425,.232),forestMood);
+  return fog;
+}
+
 void main(){
   vec3 p=world,N=normalize(normal);
   vec3 ray=p-eye;
@@ -550,6 +560,18 @@ void main(){
   if((kind>=18&&kind<=23)||kind==28||kind==56||kind==57){
     float grainFade=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     if(smoothstep(detailFade.x,detailFade.y,length(ray.xz))>grainFade)discard;
+  }
+  // In the closed forest, beyond 52 units the final mist blend is
+  // exactly one. Preserve all cutout and dither coverage, but skip the
+  // shadow and material work that no longer contributes to this pixel.
+  if(fineTier<.5&&dist>=52.&&openness==0.&&kind!=4&&kind!=24&&kind!=27&&kind!=75){
+    float humid=1.-smoothstep(1.75,12.2,p.y-eye.y);
+    float lowBank=1.-smoothstep(2.7,10.2,p.y-eye.y);
+    float lee=lowBank*smoothstep(-5.4,5.1,abs(p.x-eye.x)-4.8);
+    float facing=max(.0,dot(dir,sun));
+    vec3 fog=opaqueGroveFog(humid,lee,riverAir,facing);
+    pixel=vec4(fog+vec3(.46,.365,.22)*pow(facing,18.)*(.046+.157),leafCoverage);
+    return;
   }
   vec2 st=vec2(p.x+p.y*.59,p.z-p.y*.77);
   // On steep sculpted boulders, a blended vertex normal can select
@@ -1979,12 +2001,7 @@ void main(){
   float mist=1.-exp(-pow(max(0.,dist-1.75*ravineAir)*fogScale,1.47));
   if(kind==7||kind==59||kind==60)mist*=1.-.41*(1.-smoothstep(2.,17.,dist))*ravineAir;
   mist=mix(mist,1.,smoothstep(37.5,52.,dist)*(1.-openness));
-  vec3 fog=mix(mix(vec3(.477,.564,.574),vec3(.427,.561,.581),humid),vec3(.70,.819,.905),openness);
-  vec3 groveAir=mix(vec3(.313,.438,.368),vec3(.414,.526,.426),1.-humid);
-  fog=mix(fog,groveAir,max(forestMood*.81,riverAir*.19)*(1.-openness));
-  vec3 ravineTint=mix(vec3(.411,.498,.528),vec3(.537,.56,.531),lee);
-  fog=mix(fog,ravineTint,ravineAir*.39);
-  fog+=pow(facing,6.)*mix(vec3(.38,.335,.173),vec3(.46,.425,.232),forestMood);
+  vec3 fog=opaqueGroveFog(humid,lee,ravineAir,facing);
   col=mix(col,fog,mist);
   col+=vec3(.46,.365,.22)*pow(facing,18.)*(.046+.157*mist);
   pixel=vec4(col,opacity);
