@@ -1,3 +1,4 @@
+import {paintTreeSpray} from './tree-silhouettes.js?v=20261220.1'
 import {loadSnag,snagNear,snagSites,placeSnag} from './taikoiwa-snag.js?v=20261219.3'
 import {ravineBoughSites,ravineBoughNear,loadRavineBough,placeRavineBough} from './ravine-bough.js?v=20261219.3'
 import {partitionRelief,visibleRelief} from './relief-clip.js?v=20261219.2'
@@ -205,19 +206,8 @@ function plants() {
   }
   petal(254,435,251,505,.25)
   ctx.restore()
-  ctx.save();ctx.translate(0,512)
-  stroke(768,0,768,501,5)
-  for(let b=0;b<18;b++){
-    const s=b%2?1:-1,y=16+b*25,k=(117+R()*106)*Math.sin((b+1)*Math.PI/23)**.63
-    const x=768+s*k,h=y+k*(.15+R()*.22)
-    stroke(768,y,x,h,.027*k)
-    for(let n=0;n<11;n++){
-      const t=(n+.4)/11,xx=768+s*k*t,yy=y+(h-y)*t
-      const len=(14+R()*40)*(1-.51*t)
-      petal(xx,yy,xx+s*len*(.4+R()*.65),yy+len*(n%2?-.48:.78),.42+R()*.16)
-      petal(xx+s*11,yy+5,xx+s*len,yy+.27*len,.26)
-    }
-  }
+  ctx.save();ctx.translate(512,512)
+  paintTreeSpray(ctx,48317)
   ctx.restore()
   return c
 }
