@@ -1739,7 +1739,7 @@ void main(){
     wetness*=1.-groveShade*plantLike*.29*matt;
     rough=mix(rough,.79,groveShade*plantLike*matt*.43);
   }
-  vec4 bridgeFinish=kind==29?satsukiDeck(p,uv,original,dist):vec4(0.);
+  vec4 bridgeFinish=kind==29?satsukiDeck(p,uv,original,dist,fine,tile):vec4(0.);
   if(bridgeFinish.w>.002){
     float damp=bridgeFinish.x*bridgeFinish.w;
     float puddle=bridgeFinish.y*bridgeFinish.w;
