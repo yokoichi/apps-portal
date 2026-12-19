@@ -128,6 +128,53 @@ def lichen(G,body,seed,cap,front=False):
                     fs.append((u-7,b-7,b,u))
     if fs:separate(G,'Moss follows the exposed bark skin',vs,fs,uv,.85,MOSS)
 
+def close_moss(G,body,seed,cap,front=False):
+    """Low irregular mats fixed against the actual visible root faces."""
+    rng=random.Random(seed)
+    graph=bpy.context.evaluated_depsgraph_get()
+    bvh=BVHTree.FromObject(body,graph)
+    picks=[v for v in body.data.vertices
+           if (v.normal.z>.29 or front and v.normal.y<-.36 and v.normal.z>-.47)
+           and .10<v.co.z<cap]
+    rng.shuffle(picks)
+    v=[];f=[];tex=[]
+    for i,site in enumerate(picks[:52]):
+        p=site.co
+        n=site.normal.normalized()
+        axis=n.cross(Vector((0,1,0)) if abs(n.y)<.91 else Vector((1,0,0))).normalized()
+        bitangent=n.cross(axis)
+        r=rng.uniform(.063,.197)
+        stretch=rng.uniform(.86,1.41)
+        angle=rng.uniform(0,math.tau)
+        target=[]
+        sides=8
+        for ring,(rad,lift) in enumerate(((1.,-.006),(.70,.012),(.34,.028),(.02,.025))):
+            for k in range(sides):
+                th=k/sides*math.tau+angle
+                boundary=1+.22*math.sin(3*th+angle)+.12*math.cos(5*th-i)
+                delta=(axis*math.cos(th)*stretch+bitangent*math.sin(th))*r*rad*boundary
+                hit=None
+                for attempt in (1.,.60,.29):
+                    q,N,_,_=bvh.ray_cast(p+delta*attempt+n*.153,-n,.32)
+                    if q is not None and N.dot(n)>.49:
+                        bump=lift*(.86+.20*math.sin(th*4.0+i)*math.cos(ring*.8))
+                        hit=q+N*bump
+                        break
+                if hit is None:break
+                target.append(hit)
+            if len(target)!=(ring+1)*sides: break
+        if len(target)!=4*sides:continue
+        start=len(v)
+        v.extend(target)
+        for j in range(4):
+            for k in range(sides):
+                tex.append((k/(sides-1),j/3))
+                if j:
+                    A=start+j*sides+k
+                    B=start+j*sides+(k+1)%sides
+                    f.append((A-sides,B-sides,B,A))
+    if f:separate(G,'Kugurisugi damp skin / hand-seated low moss',v,f,tex,.88,MOSS)
+
 def kuguri(G):
     primary=[]
     root1=[(-2.43,-.34,-.43),(-1.67,.30,-.25),(-1.31,1.02,-.19),(-1.07,1.98,-.03),(-.67,2.78,.06),(-.17,3.27,.10),(.06,3.69,.35)]
@@ -165,7 +212,7 @@ def kuguri(G):
         primary.append(tube(G,'Low bough of the root-arch cedar',p,r,341+i*91,13,3))
         primary.extend(foliage(G,p[-3:],784+i*29))
     bpy.context.view_layer.update()
-    for i,p in enumerate(primary[:7]):lichen(G,p,99+i*129,5.5,front=i in [0,1,3,4])
+    for i,p in enumerate(primary[:7]):close_moss(G,p,99+i*129,5.5,front=i in [0,1,3,4])
     return primary
 
 def seven(G):
