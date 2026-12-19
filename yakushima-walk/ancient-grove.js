@@ -1,3 +1,4 @@
+import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261220.1'
 // Original composition for the moss valley. Each buttress is a flared
 // sheet of bark with both edges in the earth, not a cylinder laid on top.
 // The playable tread and the optional Blender rock are separate assets.
@@ -82,7 +83,14 @@ function greenBough(m,axis,widths,start,length,a,rise,R,env){
     const ext=(.76+R()*1.86)*(1.04-t*.29)
     const elbow=situated(c,a+w,ext*.55,.22+R()*.54)
     const leaf=situated(elbow,a+w*1.25,ext*.45,-.44+R()*.82)
-    if(j%2===0)m.tube([c,elbow,leaf],[r*.31,.058,.011],BARK,6,.74,0,R()*8)
+    if(j%2===0){
+      m.tube([c,elbow,leaf],[r*.31,.058,.011],BARK,6,.74,0,R()*8)
+      if(origin[2]>272&&origin[2]<313&&j%4===0){
+        const nearTip=planar(elbow,leaf,.76)
+        const seed=Math.trunc(4211*origin[2]+671*elbow[0]+901*j)
+        addCedarShoot(m,nearTip,a+w*.97,.84+.29*Math.abs(sin(seed)),.86,seed,env)
+      }
+    }
     for(let f=0;f<4;f++){
       const p=f===0?elbow:f<3?leaf:planar(c,elbow,.67)
       const len=.78+R()*1.34,h=(R()-.48)*len*.88
