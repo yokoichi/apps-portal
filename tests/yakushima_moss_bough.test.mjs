@@ -57,3 +57,8 @@ test('cedar leaflets have distinct local tones and individually tapered growth e
   assert(max/min>=3 && max<.014)
  }
 })
+
+test('the remodeled branch binary carries a new URL for returning visitors',()=>{
+ const loader=fs.readFileSync(new URL('../yakushima-walk/moss-bough.js',import.meta.url),'utf8')
+ assert.match(loader,/moss-boughs\.ykz\?v=20261220\.1/)
+})
