@@ -95,3 +95,19 @@ test('crowns remain seated in the actual triangle across both visible shoulders'
   assert(rims>13_000)
   assert(leftShoulder>200&&rightShoulder>260,[leftShoulder,rightShoulder])
 })
+
+test('nearest Anbo crowns have rounded shoulders while the vista budget and broad coverage hold',()=>{
+  const raw=read('terrain/okudake.ykd')
+  const dem=decodeRealSummit(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength))
+  const {vertices:v,indices}=summitCanopy(dem)
+  let domes=0,rounded=0,rims=0
+  for(let i=0;i<v.length;i+=10){
+    if(Math.hypot(v[i],v[i+2]-552)>=45)continue
+    if(v[i+8]===1)domes++
+    if(v[i+8]>.35&&v[i+8]<.91)rounded++
+    if(v[i+8]===0)rims++
+  }
+  assert.ok(domes>470&&rims>3090,{domes,rims})
+  assert.ok(rounded>850,{rounded})
+  assert.ok(indices.length/3<=30800)
+})

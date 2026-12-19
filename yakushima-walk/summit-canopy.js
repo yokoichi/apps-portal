@@ -66,18 +66,19 @@ export function summitCanopy(dem){
       front=Math.max(front,rise)
     }
   }
-  const foregroundBudget=4930
+  const foregroundBudget=4930,roundingBudget=2140
+  let frontFaces=0,roundedFaces=0
   let rimSeed=420581
   const rimRandom=()=>((rimSeed=(Math.imul(1664525,rimSeed)+1013904223)>>>0)/4294967296)
   // Spaced patches of low interlocking crowns make the exposed slope
   // continuous. Skip the backs of hills and go sparse over steeper scars.
   // They use part of the existing budget, not a new draw or landscape mesh.
-  for(let group=0;group<254&&n+24<=foregroundBudget*3;group++){
+  for(let group=0;group<254&&frontFaces+8<=foregroundBudget;group++){
     const col=384+(rimRandom()-.5)*(rimRandom()>.82?482:383)
     const row=4.45+4.8*rimRandom()**.94
     const width=.57+.45*rimRandom(),spread=.96+2.4*rimRandom()
     const crowns=13+Math.floor(16*rimRandom())
-    for(let tree=0;tree<crowns&&n+24<=foregroundBudget*3;tree++){
+    for(let tree=0;tree<crowns&&frontFaces+8<=foregroundBudget;tree++){
       const az=rimRandom()*6.2831853,reach=Math.sqrt(rimRandom())*spread
       const i=Math.floor(col+Math.cos(az)*reach*35/(row+2)),j=Math.floor(row+Math.sin(az)*reach*.43)
       if(j<3||j>10)continue
@@ -97,15 +98,32 @@ export function summitCanopy(dem){
       const height=size*(.46+.43*rimRandom()),sides=6+Math.floor(2*rimRandom())
       const phase=rimRandom()*6.2831853,first=used
       tint=.91+.14*rimRandom();variant=rimRandom()
-      point(x+size*.11*Math.cos(phase),y+height,z+size*.19*Math.sin(phase),
-        ground[a+3]*.45,1,ground[a+5]*.45,1)
+      const leanX=size*.11*Math.cos(phase),leanZ=size*.19*Math.sin(phase)
+      const round=d<44.4&&roundedFaces+sides*2<=roundingBudget
+        &&Math.sin(i*1.985+j*1.17+x*.277+z*.119)>.06
+      point(x+leanX,y+height,z+leanZ,ground[a+3]*.45,1,ground[a+5]*.45,1)
       for(let k=0;k<sides;k++){
         const az=phase+(k+.31*(rimRandom()-.5))*6.2831853/sides
         const dx=Math.cos(az),dz=Math.sin(az),r=.84+.33*rimRandom()
         const px=x+r*size*dx,pz=z+r*broad*dz
         point(px,support(px,pz,j)-.105,pz,dx,.38+.39*rimRandom(),dz,0.)
+        if(round){
+          // Continue the crown well past its apex. Each shoulder is on
+          // the same DEM slope, with lobes instead of symmetrical cones.
+          const bulge=.55+.118*Math.cos(3*az+phase)+.052*Math.sin(5*az-k*.37)
+          const wx=x+bulge*r*size*dx+leanX*.46,wz=z+bulge*r*broad*dz+leanZ*.46
+          const swell=.76+.13*Math.sin(2*az+phase)*Math.cos(az*3.79)
+          point(wx,support(wx,wz,j)+swell*height,wz,dx*.58,.79,dz*.58,swell)
+        }
       }
-      for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
+      if(round){
+        for(let k=0;k<sides;k++){
+          const l=first+1+k*2,r=first+1+((k+1)%sides)*2
+          face(first,r+1,l+1);face(l+1,r,l);face(r+1,r,l+1)
+        }
+        roundedFaces+=sides*2
+      }else for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
+      frontFaces+=sides
     }
   }
   // Alternating groups of wind-shaped large crowns and younger understory
