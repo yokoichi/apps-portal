@@ -1,3 +1,4 @@
+import {evergreenSurfaceGLSL} from './evergreen-surface-finish.js?v=20261220.1'
 import {treeLeafTissueGLSL} from './tree-leaf-tissue.js?v=20261220.1'
 import {bridgeWireGLSL} from './bridge-wire-finish.js?v=20261219.3'
 import {sevenLoamGLSL} from './seven-loam.js?v=20261219.3'
@@ -525,6 +526,7 @@ vec3 opaqueGroveFog(float humid,float lee,float ravineAir,float facing){
 }
 
 ${treeLeafTissueGLSL}
+${evergreenSurfaceGLSL}
 ${bridgeWireGLSL}
 void main(){
   vec3 p=world,N=normalize(normal);
@@ -1109,8 +1111,7 @@ void main(){
       float age=smoothstep(.16,.88,.43*tile.r+.23*coarse+.34*lightness);
       float damp=smoothstep(.22,.81,.60*fine.r+.40*tile.b);
       vec3 skin=treeLeafTissue(uv.y,age,damp,underside);
-      vec3 pigment=kind==25?mix(vec3(.72,.83,.78),vec3(1.06,1.13,.79),skin.x):
-         mix(vec3(.79,.88,.78),vec3(1.15,1.052,.84),skin.x);
+      vec3 pigment=canopyFinish(kind,skin.x,damp,underside);
       base=mix(base,base*pigment,tide*.83);
       if(kind==6){
         float cut=(1.-smoothstep(7.,22.,dist))*smoothstep(.24,.74,1.-crownOptics);
