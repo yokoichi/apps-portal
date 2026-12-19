@@ -54,6 +54,33 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
 }
 
 
+// Slightly cupped local cedar: the contact slab and bolts stay in the
+// original position. Eight sides have rounded edges and broken end grain
+// rather than razor-black silhouettes at the end of uniform boxes.
+export function saddleSeatTimber(m,x,y,z,w,h,len,tint,skew,seed){
+ const ring=(t,j)=>{
+    const ix=w/2*(1-.074*abs(t)**9), b=h/2, chamfer=.012+.004*sin(j+seed)
+    const center=x+skew*len*t*.49
+    const wear=.007*(t*t-.28)+.004*sin(j*.87+seed)
+    const xy=[[-ix+chamfer,-b],[ix-chamfer,-b],[ix,-b+chamfer],[ix,b-chamfer],
+      [ix-chamfer,b],[-ix+chamfer,b],[-ix,b-chamfer],[-ix,-b+chamfer]]
+    return xy.map(([a,v],i)=>[center+a,y+v+wear,z+len*.5*t+(abs(t)>.9?.013*sin(i*.97+seed):0)])
+ }
+ const ribs=[-1,-.89,-.48,.05,.57,.91,1].map(ring)
+ const facets=[.73,.77,.84,.97,1.05,.95,.81,.75]
+ for(let j=1;j<ribs.length;j++)for(let k=0;k<8;k++){
+   const a=ribs[j-1],b=ribs[j],n=(k+1)%8
+   const l=tint*facets[k]*(1+.026*sin(seed+j*.63+k*.84))
+   m.rect(a[k],a[n],b[n],b[k],WOOD,l,.21,(b[k][2]-a[k][2])*.76)
+ }
+ for(const [side,f] of [[-1,ribs[0]],[1,ribs.at(-1)]]){
+   for(const [a,b,c,d] of [[0,1,2,7],[7,2,3,6],[6,3,4,5]]){
+     const q=side===1?[a,b,c,d]:[d,c,b,a]
+     m.rect(...q.map(i=>f[i]),WOOD,tint*(.83+.02*c),.19,.12)
+   }
+ }
+}
+
 export function saddleRestDressing(m,{path,floor,groundY,limit,random}){
  const R=random(54017)
  const at=(x,z,h=0)=>[x,groundY(x,z)+h,z]
@@ -65,7 +92,7 @@ export function saddleRestDressing(m,{path,floor,groundY,limit,random}){
    // the actual sloped ground. No bounding box alters the walking lane.
    for(let k=-1;k<=1;k++){
      const dx=x+k*.174
-     m.box([dx,seat+(k===0?.008:-.012),slab-.062*k],.161,.102,2.19-.075*abs(k),WOOD,.88+.07*R(),.013*k)
+     saddleSeatTimber(m,dx,seat+(k===0?.008:-.012),slab-.062*k,.161,.102,2.19-.075*abs(k),.88+.07*R(),.013*k,side*2.3+k*.77)
      for(const z of [slab-.82,slab+.79]){
        const y=seat+.047+(k===0?.008:-.012)
        m.box([dx,y,z],.034,.023,.031,STONE,.70+.21*R())

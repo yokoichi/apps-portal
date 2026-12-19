@@ -34,3 +34,21 @@ test('rest benches and direction post contact uneven ground without moving the t
    for(const a of [-.5,.5])for(const b of [-.5,.5])
      assert.ok(y-h*.5<groundY(x+a*w,z+b*d)-.12&&Math.abs(x+a*w-path(z+b*d))>limit(z+b*d)+.30)
 })
+
+test('seat timbers are closed meshes with worn edges outside the walking lane',async()=>{
+ const {saddleSeatTimber}=await import('../yakushima-walk/tsuji-ridge.js')
+ const z=414
+ const polygons=[]
+ const m={rect:(a,b,c,d,mat)=>polygons.push({points:[a,b,c,d],mat})}
+ saddleSeatTimber(m,path(z)+2.64,floor(z)+.44,z,.161,.102,2.19,.91,.013,1.6)
+ const points=polygons.flatMap(p=>p.points)
+ assert(points.length>20)
+ assert(points.every(([x,y,z])=>Math.abs(x-path(z))>limit(z)+.3 && y<floor(414)+.51))
+ assert(polygons.every(p=>p.mat===3))
+ const incidence=new Map()
+ for(const {points:p} of polygons)for(let k=0;k<4;k++){
+   const edge=[JSON.stringify(p[k]),JSON.stringify(p[(k+1)%4])].sort().join('|')
+   incidence.set(edge,1+(incidence.get(edge)||0))
+ }
+ assert([...incidence.values()].every(n=>n===2))
+})
