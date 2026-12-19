@@ -2,14 +2,28 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,STRIDE} from '../yakushima-walk/world.js'
 import {path,floor} from '../yakushima-walk/trail.js'
-test('close cedar fans change angle and roll without adding card faces or moving their attachment',()=>{
- const row=(kind,z)=>{const m=new Mesh(819);m.spray([path(z)+2.7,floor(z)+5,z],.83,2.09,2.19,.33,kind,.8);return m}
- const card=row(6,288),fern=row(5,288),back=row(6,460)
- const n=m=>{const {vertices:v,indices}=m.pack();assert.equal(indices.length,12);return [v,Array.from({length:6},(_,i)=>v[i*STRIDE+4])]}
- const [V,angles]=n(card),[F,fn]=n(fern),[,bn]=n(back)
- assert.deepEqual(Array.from(V.slice(0,3)),Array.from(F.slice(0,3)))
- assert.deepEqual(Array.from(V.slice(10,13)),Array.from(F.slice(10,13)))
- assert(Math.abs(angles[2]-angles[0])>.002)
- assert.equal(fn[0],fn[2]);assert.equal(bn[0],bn[2])
- assert(V[2*STRIDE+7]>.4&&V[2*STRIDE+7]<1.1)
+test('eye-visible tree sprays curve in two axes, distant foliage and ferns do not pay the extra cost',()=>{
+ const angle=.83
+ const row=(kind,z)=>{const m=new Mesh(819);m.spray([path(z)+2.7,floor(z)+5,z],angle,2.09,2.19,.33,kind,.8);return m.pack()}
+ const focus=Array.from({length:17},(_,i)=>152+i).find(z=>Math.sin(((path(z)+2.7)*3.5+(floor(z)+5)*1.55+angle*5.7)*.71)>-.1)
+ for(const k of [6,25,40]){
+  const {vertices:v,indices}=row(k,focus)
+  assert.equal(indices.length,24)
+  assert.equal(v.length/STRIDE,9)
+  const root=[path(focus)+2.7,floor(focus)+5,focus]
+  for(const [j,a] of root.entries())assert(Math.abs(v[STRIDE+j]-a)<.000016)
+  const height=i=>v[i*STRIDE+1]
+  assert(Math.abs(height(4)-(height(3)+height(5))/2)>.016)
+  for(let j=0;j<9;j++)assert(Math.abs(Math.hypot(...v.slice(j*STRIDE+3,j*STRIDE+6))-1)<.001)
+ }
+ for(const [k,z] of [[5,focus],[6,460],[25,460],[40,460]]){
+   const {vertices:v,indices}=row(k,z)
+   assert.equal(indices.length,12)
+   assert.equal(v.length/STRIDE,6)
+   assert.equal(v[4],v[2*STRIDE+4])
+ }
+ for(const k of [6,25,40]){
+   const {indices}=row(k,288)
+   assert.equal(indices.length,12,'dense moss vault does not pay the curved-card cost')
+ }
 })

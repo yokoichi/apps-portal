@@ -250,29 +250,43 @@ export class Mesh {
   tuft(p,n,scale,shade,seed,stony=false){
     mossFibrils(this,p,n,scale,shade,random(seed),stony)
   }
-  // Curved leaf cards. Alpha masks are hand drawn at startup in renderer.js.
+  // Extra transverse curvature near the trail breaks the sheet-flat
+  // silhouette at the angle where a walker sees the understory from below.
   spray(p,angle,length,width,rise,kind,shade,bend=0) {
     const x=cos(angle),z=sin(angle),segments=bend?3:2
     const phase=p[0]*3.5+p[1]*1.55+angle*5.7
     const tilt=.36*sin(phase)
-    const treeFan=(kind===LEAF||kind===NEEDLE)&&p[2]>7&&p[2]<431&&
-      abs(p[0]-path(p[2]))<7.2&&p[1]>floor(p[2])+2.9
-    const drape=treeFan?length*(.043+.037*cos(phase*.56)):0
-    const roll=treeFan?.23*sin(phase*.89+.71):0
+    const d=abs(p[0]-path(p[2]))
+    const treeFan=(kind===LEAF||kind===NEEDLE)&&p[2]>7&&p[2]<431&&d<7.2&&p[1]>floor(p[2])+2.9
+    const landmark=(p[2]>151&&p[2]<169)||(p[2]>236&&p[2]<251)
+    const rounded=(treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
+      p[1]>floor(p[2])+2.9&&length>1.47&&sin(phase*.71)>-.12
+    const close=rounded||treeFan
+    const drape=close?length*(.043+.037*cos(phase*.56)):0
+    const roll=close?.23*sin(phase*.89+.71):0
+    const camber=rounded?width*(.044+.031*cos(phase*1.03+.28)):0
+    const pairing=rounded?[-1,0,1]:[-1,1]
     for(let k=0;k<=segments;k++){
       const f=k/segments,sh=sin(f*PI),ch=cos(f*PI),twist=tilt+roll*f
       const mid=shift(p,x*length*f,rise*f+(bend-drape)*sh,z*length*f)
       const slope=rise+(bend-drape)*PI*ch
-      const n=treeFan?unit(twist*z*length-x*slope,length,-twist*x*length-z*slope):
-        unit(-x*slope,length,-z*slope)
       const i=this.n
-      for(let s of [-1,1]){
-        const size=treeFan?1.+.14*s*sh*sin(phase+.77):1.
-        const r=width*.5*s*(.24+.76*sin(f*2.98+.13))*size
-        const ink=treeFan?1+.15*sh*sin(phase*.43+s*.8):1.
-        this.point(shift(mid,-z*r,twist*r,x*r),n,kind,shade*(.7+f*.3)*ink,(s+1)*.5,f)
+      const normal=rounded?null:close?unit(twist*z*length-x*slope,length,-twist*x*length-z*slope):
+        unit(-x*slope,length,-z*slope)
+      const widthAt=width*.5*(.24+.76*sin(f*2.98+.13))
+      for(let s of pairing){
+        const size=close?1.+.14*s*sh*sin(phase+.77):1.
+        const r=s*widthAt*size
+        const lifted=s===0?camber*sh:0
+        let n=normal
+        if(rounded){
+          const a=twist-s*2*camber*sh/Math.max(.09,widthAt*size),d=slope+(s===0?camber*PI*ch:0)
+          n=unit(a*z*length-x*d,length,-a*x*length-z*d)
+        }
+        const ink=close?1+.15*sh*sin(phase*.43+s*.8):1.
+        this.point(shift(mid,-z*r,twist*r+lifted,x*r),n,kind,shade*(.7+f*.3)*ink,(s+1)*.5,f)
       }
-      if(k)this.cell(i-2,i-1,i+1,i)
+      if(k)for(let j=0;j+1<pairing.length;j++){const d=i+j,n=pairing.length;this.cell(d-n,d-n+1,d+1,d)}
     }
   }
   solidAt([x,y,z],start){
