@@ -1,7 +1,7 @@
 // Localized outcrops on the unpaved ascent. The rock crown starts in
 // the underlying earth and rises on the outside of the playable tread.
 const ROOT=31,STONE=35
-const {sin,cos,abs,min,max,hypot}=Math
+const {sin,cos,abs,min,max,hypot,PI}=Math
 const TAU=Math.PI*2
 const layout=[
  [445.84,-3.50,1.28,2.3,.63,-.33],
@@ -27,19 +27,41 @@ export function scrambleRibs(m,base,span,{path,floor,limit,groundY,random}){
   for(const [z,d,rx,rz,up,yaw] of layout){
     if(z<base||z>=base+span)continue
     const x0=path(z)+d,c=cos(yaw),s=sin(yaw),field=[]
+    const seat=groundY(x0,z),weather=sin(z*.327+yaw*3.1)
+    const sign=Math.sign(d)
     for(let j=0;j<profiles.length;j++){
-      const [r,y]=profiles[j],row=[]
+      const [r,y]=profiles[j],t=j/(profiles.length-1),row=[]
       for(let k=0;k<N;k++){
         const a=k/N*TAU
-        const scar=.14*sin(a*3.3+z*.019)+.091*cos(a*7.+z*.047)
-        const x=r*sin(a)*rx*(1+scar),Z=r*cos(a)*rz*(1+scar)
-        let zz=z+s*x+c*Z
-        let xx=x0+c*x-s*Z+.092*sin(j*.86+a)
+        if(z>535||z===515.70){
+          // Preserve the summit shoulder and an occupied mature tree pocket.
+          const scar=.14*sin(a*3.3+z*.019)+.091*cos(a*7.+z*.047)
+          const x=r*sin(a)*rx*(1+scar),Z=r*cos(a)*rz*(1+scar)
+          const zz=z+s*x+c*Z
+          const xx=x0+c*x-s*Z+.092*sin(j*.86+a)
+          const D=xx-path(zz),pad=limit(zz)+1.00
+          const X=abs(D)<pad?path(zz)+sign*pad:xx
+          const h=groundY(X,zz),Y=h+up*y+(j<3?.065:.112)*cos(a*4.6+j*.88)
+          row.push([X,j<2?min(Y,h-.12+.028*j):Y,zz])
+          continue
+        }
+        // Separate broad bedding facets from much smaller chipped edges.
+        // The face towards the tread wears back instead of overhanging.
+        const scar=.137*sin(a*3+z*.019)+.083*cos(a*6.+z*.047)
+        const torn=sin(a*2+z*.091+.78)*.132+cos(a*4-weather*2.)*.047
+        const slab=1.+torn*(.44+.56*t)+scar
+        const x=r*sin(a)*rx*slab,Z=r*cos(a)*rz*(slab+.067*sin(a*2+1.1))
+        let zz=z+s*x+c*Z+t*t*rz*(.12+.15*weather)
+        let xx=x0+c*x-s*Z+sign*t*t*rx*(.18+.08*weather)
         let D=xx-path(zz),pad=limit(zz)+1.00
-        if(abs(D)<pad){D=Math.sign(d)*pad;xx=path(zz)+D}
+        if(abs(D)<pad){D=sign*pad;xx=path(zz)+D}
         const h=groundY(xx,zz)
-        let Y=h+up*y+(j<3?.065:.112)*cos(a*4.6+j*.88)
-        if(j<2)Y=min(Y,h-.12+.028*j)
+        const lithology=up*.184*(.70+.30*weather)*sin(a*2.0+z*.218)*sin(PI*t)
+        const fold=up*(.11*cos(a*3.3+j*.70)+.040*sin(a*8.4+j*.51))*(1.-.62*t)
+        const lean=.13+.11*weather
+        let Y=h+(seat-h)*max(0.,t-.34)*.61+up*y*(1.+lean)+lithology+fold
+        if(j<2)Y=min(Y,h-.142+.029*j)
+        if(j===2)Y=min(Y,h+.032+up*.045)
         row.push([xx,Y,zz])
       }
       field.push(row)

@@ -1,4 +1,5 @@
 import {roundFordHorizon} from './ford-horizon.js?v=20261219.3'
+import {clearOfClimbTrunks,packClimbOutcrop} from './climb-outcrop.js?v=20261219.3'
 import {packNurseShelves} from './nurse-shelves.js?v=20261219.3'
 import {packTreadLeaf} from './moss-litter.js?v=20261219.3'
 import {cliffSprig} from './cliff-sprigs.js?v=20261219.1'
@@ -155,6 +156,8 @@ export class Mesh {
     }
   }
   rock([x,y,z],rx,ry,rz,kind=ROCK,shade=1,detail=7,rim=0,seat='ground') {
+    if(seat==='climb-outcrop')
+      return packClimbOutcrop(this,x,z,rx,ry,rz,kind,shade,detail,rim,{groundY,path,limit})
     // Pebbles sit on earth or on the actual riverbed, never on the water.
     // For exposed ledges and fording steps, preserve the crown and bury
     // the existing lower profile instead of lowering the walking surface.
@@ -907,6 +910,8 @@ function forest(m,base) {
       }
       const dry=size>.54&&D>2.2&&!wetBank(d,z,.48)
       const fixed=dry&&((z>266&&z<315)||(z>426&&z<532))
+      const climbRock=fixed&&D<9.2&&z>426&&z<532&&(D<6.55||i%3!==1)&&(size>.71||D<4.75)
+        &&clearOfClimbTrunks(point[0],z)
       const exposedBank=dry&&z>25&&z<48&&d<-7.0
       // Only shape the large dry bank rocks off the walking corridor.
       const joined=z>=51.7&&z<=56.1&&d< -8.1&&d> -11.1&&size>.67
@@ -916,11 +921,12 @@ function forest(m,base) {
         joined?min(pivot,groundY(point[0]+.43,z+.31)-h*.28):pivot
       const first=m.m,y=m.rock([point[0],footing,z],arrival?size*1.13:joined?size*.84:fordFace?size*1.12:size,arrival?h*.77:joined?h*.48:h,
         arrival?reach*1.32:joined?reach*1.26:reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim,
-        arrival?'arrival-face':fordFace?'ford-face':exposedBank||joined?'bankface':fixed?'rockbank':'ground')
+        arrival?'arrival-face':fordFace?'ford-face':exposedBank||joined?'bankface':climbRock?'climb-outcrop':fixed?'rockbank':'ground')
       if(i%8===0&&D<8&&!wetBank(d,z,.27)){
         const p=[point[0],y+h*.89,z],scale=.25+.38*R()
-        const seat=fordFace||m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
-        if(fordFace)p[1]=max(groundY(p[0],z),seat??-Infinity)-.028
+        if(climbRock)p[1]=groundY(p[0],z)+h*1.20
+        const seat=climbRock||fordFace||m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
+        if(climbRock||fordFace)p[1]=max(groundY(p[0],z),seat??-Infinity)-.028
         fern(m,p,scale,FERN,seat)
       }
       if(above>=0){m.n=above;m.m=baseFace}
