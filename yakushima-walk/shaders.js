@@ -1126,6 +1126,24 @@ void main(){
     wet=mix(wet,vec3(.90,.934,.921),(cascade?.97:.85)*foam);
     wet+=.75*vec3(.69,.84,1.)*pow(max(0.,dot(reflect(dir,N),sun)),35.);
     base=wet;gloss=.24;
+  } else if(kind==81){
+    float linear=n(vec2(uv.x*5.2+.14*uv.y,uv.y*.69));
+    float resin=n(vec2(uv.x*14.2+.35*linear,uv.y*1.17));
+    float side=smoothstep(.02,.76,original.y);
+    float crack=(1.-smoothstep(.031,.096,abs(linear-.477)))
+      *smoothstep(.47,.77,.53*resin+.47*tile.r);
+    float joinAxis=uv.y-.145*cos(6.283185*uv.x)-.04*sin(6.283185*uv.x);
+    float joint=(1.-smoothstep(.008,.031,abs(fract(.25*joinAxis+.5)-.5)*4.))
+      *smoothstep(.24,.80,.64*fine.r+.36*tile.b);
+    vec3 wood=mix(vec3(.181,.132,.091),vec3(.514,.429,.332),.50*linear+.34*tile.b+.16*fine.r);
+    float wet=smoothstep(.29,.72,.53*resin+.29*coarse+.18*(1.-side));
+    base=mix(wood,wood*vec3(.55,.65,.65),wet*.62);
+    base=mix(base,vec3(.498,.453,.351),side*smoothstep(.41,.77,.54*tile.r+.46*linear)*.22);
+    base*=1.-.32*crack-.33*joint;
+    rough=mix(.76,.40,wet);
+    wetness=max(wetness,.64*wet);
+    gloss=.082+.097*wet;
+    layer=5.;scale=.87;scan=.27;
   } else if(kind==80){
     // Real side faces use end-grain coordinates from each cambered plank.
     // Curved growth rings are visible at the edge, not painted across
