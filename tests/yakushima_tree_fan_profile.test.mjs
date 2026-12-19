@@ -35,3 +35,21 @@ test('the dense nearby broadleaf spray at Buke keeps volume when viewed sideways
  assert.equal(group(25,352.8,2.08),12)
  assert.equal(group(40,382.9,2.08),12)
 })
+
+test('the tree atlas is reflected among nearby sprays without reorienting their geometry or their base',()=>{
+ const flags=[]
+ for(let j=0;j<32;j++){
+  const z=278+j*.38,from=[path(z)+4.9,floor(z)+4.7,z]
+  const a=new Mesh(713),fern=new Mesh(713)
+  const angle=.58+j*.21
+  a.spray(from,angle,1.76,2.01,.18,6,.82);fern.spray(from,angle,1.76,2.01,.18,5,.82)
+  const v=a.pack().vertices,k=fern.pack().vertices
+  const flag=v[8]>v[STRIDE+8]
+  flags.push(flag)
+  assert.equal( k[8],0)
+  assert.equal( k[STRIDE+8],1)
+  assert.deepEqual(Array.from(v.slice(0,3)),Array.from(k.slice(0,3)))
+  assert.deepEqual(Array.from(v.slice(STRIDE,STRIDE+3)),Array.from(k.slice(STRIDE,STRIDE+3)))
+ }
+ assert.ok(flags.some(Boolean)&&flags.some(v=>!v))
+})

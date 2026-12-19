@@ -267,6 +267,10 @@ export class Mesh {
     const drape=close?length*(.043+.037*cos(phase*.56)):0
     const roll=close?.23*sin(phase*.89+.71):0
     const camber=rounded?width*(.044+.031*cos(phase*1.03+.28)):0
+    // Reverse a portion of the asymmetric plant imprints while keeping
+    // their central twig attached and their world-space normals fixed.
+    const facing=(kind===LEAF||kind===NEEDLE||kind===BROADLEAF)&&p[2]>24&&p[2]<432&&d<10&&
+      cos(phase*.473+p[2]*.098)>.03?-1:1
     const pairing=rounded?[-1,0,1]:[-1,1]
     for(let k=0;k<=segments;k++){
       const f=k/segments,sh=sin(f*PI),ch=cos(f*PI),twist=tilt+roll*f
@@ -286,7 +290,7 @@ export class Mesh {
           n=unit(a*z*length-x*d,length,-a*x*length-z*d)
         }
         const ink=close?1+.15*sh*sin(phase*.43+s*.8):1.
-        this.point(shift(mid,-z*r,twist*r+lifted,x*r),n,kind,shade*(.7+f*.3)*ink,(s+1)*.5,f)
+        this.point(shift(mid,-z*r,twist*r+lifted,x*r),n,kind,shade*(.7+f*.3)*ink,(s*facing+1)*.5,f)
       }
       if(k)for(let j=0;j+1<pairing.length;j++){const d=i+j,n=pairing.length;this.cell(d-n,d-n+1,d+1,d)}
     }
