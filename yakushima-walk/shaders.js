@@ -1,3 +1,4 @@
+import {sevenLoamGLSL} from './seven-loam.js?v=20261219.3'
 import {satsukiDeckGLSL} from './satsuki-deck-finish.js?v=20261219.3'
 import {fordFinishGLSL} from './ford-finish.js?v=20261219.2'
 import {glassInterior} from './hut-glass.js?v=20261219.2'
@@ -158,7 +159,7 @@ uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix;
-${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}
+${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
 ${entryDeckRainGLSL}
@@ -1653,6 +1654,23 @@ void main(){
     wetness=max(wetness,wet*(.64+.19*run));
     rough=mix(rough,.40,wet*.55);
     gloss=max(gloss,wet*(.18+.10*stain)*profile);
+  }
+  if(kind==0&&p.z>225.&&p.z<265.&&dist<23.&&uv.x>-6.59&&uv.x<1.49){
+    float rain,local;
+    vec3 loam=sevenLoam(p,uv.x,fine,tile,coarse,dist,rain,local);
+    float detail=local*(1.-.88*moss)*smoothstep(.07,.81,N.y);
+    base=mix(base,loam,.73*detail);
+    rough=mix(rough,.58,rain*detail*.36);
+    wetness=max(wetness,.44*rain*detail);
+  }
+  if(kind==44&&p.z>241.61&&p.z<246.28&&p.y<18.99&&p.x<-.84&&dist<17.){
+    // The dark lower woods are shaded in their moister contact zone,
+    // without painting the young higher bark or the actual seven leaders.
+    float contact=(1.-smoothstep(17.20,19.0,p.y))*(1.-smoothstep(9.,17.,dist));
+    float grain=smoothstep(.24,.72,.54*tile.b+.46*fine.r);
+    base=mix(base,base*vec3(.59,.71,.68),(.33+.43*grain)*contact);
+    wetness=max(wetness,.29*grain*contact);
+    rough=mix(rough,.62,.43*grain*contact);
   }
   if(kind==0&&p.z>237.&&p.z<338.&&dist<31.){
     float d=uv.x;
