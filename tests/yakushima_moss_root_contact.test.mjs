@@ -39,3 +39,22 @@ test('short branch ribs by Seven Cedars embed at the edges but do not alter the 
  assert(above>4)
  assert.equal(m.pack().indices.length/3,80)
 })
+
+test('moss-side cedar root trunks preserve their joins and bury the fine reaches along the real trail',async()=>{
+ const {groundGroveRunner}=await import('../yakushima-walk/forest-tread.js')
+ const h=(d,z,dy)=>[path(z)+d,groundY(path(z)+d,z)+dy,z]
+ const points=[h(2.1,282.47,.91),h(1.66,282.62,.41),h(1.23,282.95,.19),h(.63,283.24,.21),h(.21,283.72,.24)]
+ const widths=[.39,.25,.17,.09,.027]
+ const result=groundGroveRunner(points,widths,groundY)
+ assert.deepEqual(result.points.slice(0,2),points.slice(0,2))
+ assert.deepEqual(result.widths.slice(0,2),widths.slice(0,2))
+ assert.equal(result.points.length,result.widths.length)
+ assert(result.points.length>=10)
+ for(let i=3;i<result.points.length;i++){
+   const [x,y,z]=result.points[i],ground=groundY(x,z)
+   if(z>283)assert(y-result.widths[i]<=ground-.019)
+   if(Math.abs(x-path(z))<1.3)assert(y+result.widths[i]<=floor(z)+.13)
+ }
+ const [x,y,z]=result.points.at(-1)
+ assert(y+result.widths.at(-1)<groundY(x,z)-.015)
+})

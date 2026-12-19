@@ -110,3 +110,27 @@ export function treadRoots(m,base,span,env,isWet){
  }finally{m.R=cache}
  return roots
 }
+
+// Keep the buttress where it joins the trunk. Past the first bend, fit
+// the narrower runner to actual terrain samples, including below hollows.
+export function groundGroveRunner(points,widths,groundY){
+ const p=points.slice(0,2),w=widths.slice(0,2)
+ const last=points.length-1,joins=p.slice()
+ for(let j=1;j<last;j++){
+  const count=Math.max(3,Math.ceil(Math.hypot(points[j+1][0]-points[j][0],points[j+1][2]-points[j][2])/.15))
+  for(let k=1;k<=count;k++){
+   const u=k/count,at=(j+u)/last,v=bend(points,at)
+   const radius=widths[j]*(1-u)+widths[j+1]*u
+   const [x,,z]=v,soil=groundY(x,z),d=Math.abs(x-path(z))
+   const tuck=smooth(.79,1,at)
+   const burial=.038+.031*smooth(.78,1.18,d)
+   const run=Math.min(v[1],soil+radius*.43-burial-radius*tuck*1.84)
+   const blend=smooth(.25,.47,at)
+   v[1]=v[1]*(1-blend)+run*blend
+   if(d<Math.max(1.34,limit(z)+.11))v[1]=Math.min(v[1],floor(z)+.11-radius*1.16)
+   p.push(v);w.push(radius)
+  }
+  joins.push(p.at(-1))
+ }
+ return {points:p,widths:w,joins}
+}

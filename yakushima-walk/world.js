@@ -11,7 +11,7 @@ import {packCreekGarden,packEntryBankPlants} from './entry-creek-garden.js?v=202
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
 import {dressFordBank} from './ford-bedrock.js?v=20261219.1'
-import {treadRoots,compactCedarRib} from './forest-tread.js?v=20261219.2'
+import {treadRoots,compactCedarRib,groundGroveRunner} from './forest-tread.js?v=20261219.2'
 import {carveSeep,seepDepth,mossSeep} from './moss-seep.js?v=20261219.1'
 import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261219.1'
 
@@ -804,7 +804,15 @@ function cedar(m,p,radius,height,near) {
     if(ridgeButtress){
       R() // Preserve the exact rest of the forest's seeded variation.
       packRidgeCedarRoot(m,root,radius,{path,limit,groundY},bright)
-    }else m.tube(root,(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k=>k*radius),ROOT,near?8:6,bright)
+    }else{
+      const radii=(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k=>k*radius)
+      if(p[2]>276&&p[2]<316&&radius>=.44&&root[0][2]>274&&
+         root.slice(2).some(q=>abs(q[0]-path(q[2]))<2.48)){
+        const runner=groundGroveRunner(root,radii,groundY)
+        m.tube(runner.points,runner.widths,ROOT,8,bright)
+        root[2]=runner.joins[2]
+      }else m.tube(root,radii,ROOT,near?8:6,bright)
+    }
     if(i%3===0&&k>.85){
       const fork=root[2],q=ring(fork,a+.78,k*.43,-.038),r=ring(q,a+.53,k*.36,-.087)
       for(const t of [q,r]){
