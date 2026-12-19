@@ -259,8 +259,10 @@ export class Mesh {
     const d=abs(p[0]-path(p[2]))
     const treeFan=(kind===LEAF||kind===NEEDLE)&&p[2]>7&&p[2]<431&&d<7.2&&p[1]>floor(p[2])+2.9
     const landmark=(p[2]>151&&p[2]<169)||(p[2]>236&&p[2]<251)
-    const rounded=(treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
-      p[1]>floor(p[2])+2.9&&length>1.47&&sin(phase*.71)>-.12
+    const sideBroad=kind===BROADLEAF&&p[2]>343&&p[2]<374&&
+      d>2.9&&d<5.6&&p[1]>floor(p[2])+1.60&&length>1.31
+    const rounded=sideBroad||((treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
+      p[1]>floor(p[2])+2.9&&length>1.47&&sin(phase*.71)>-.12)
     const close=rounded||treeFan
     const drape=close?length*(.043+.037*cos(phase*.56)):0
     const roll=close?.23*sin(phase*.89+.71):0

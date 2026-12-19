@@ -27,3 +27,11 @@ test('eye-visible tree sprays curve in two axes, distant foliage and ferns do no
    assert.equal(indices.length,12,'dense moss vault does not pay the curved-card cost')
  }
 })
+
+test('the dense nearby broadleaf spray at Buke keeps volume when viewed sideways',()=>{
+ const group=(kind,z,h)=>{const m=new Mesh(713);m.spray([path(z)+3.24,floor(z)+h,z],2.31,1.67,1.06,.20,kind,.79)
+  return m.pack().indices.length}
+ assert.equal(group(40,352.8,2.08),24)
+ assert.equal(group(25,352.8,2.08),12)
+ assert.equal(group(40,382.9,2.08),12)
+})
