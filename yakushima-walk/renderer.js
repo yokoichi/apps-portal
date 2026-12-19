@@ -940,23 +940,25 @@ export function createRenderer(canvas) {
       }else detail.set(i,null)
     }
   }
+  // Texture objects and framebuffers can change, but their sampler
+  // units are fixed for the life of each linked WebGL program.
+  const wired=new WeakSet()
+  const samplerLayout=[
+    ['grain',0],['foliage',1],['shade',2],['lettering',3],
+    ['colorBuffer',4],['zBuffer',5],['surfaceColor',6],['surfaceRelief',7],
+    ['probeMap',8],['beforeColor',9],['cuticleMap',9],['volumeMap',9],
+    ['beforeDepth',10],['valleyLand',10],['mossMicro',11],
+    ['crownAlpha',12],['canopyMap',13],['leafAtlas',14],
+    ['skyAccess',15],['motionMap',15]
+  ]
   function use({p,u},time,still=false) {
     gl.useProgram(p)
-    if(u.grain)gl.uniform1i(u.grain,0)
-    if(u.foliage)gl.uniform1i(u.foliage,1)
-    if(u.shade)gl.uniform1i(u.shade,2)
+    if(!wired.has(p)){
+      for(const [name,unit] of samplerLayout)if(u[name])gl.uniform1i(u[name],unit)
+      wired.add(p)
+    }
     if(u.time)gl.uniform1f(u.time,time)
-    if(u.lettering)gl.uniform1i(u.lettering,3)
-    if(u.surfaceColor)gl.uniform1i(u.surfaceColor,6)
-    if(u.surfaceRelief)gl.uniform1i(u.surfaceRelief,7)
-    if(u.probeMap)gl.uniform1i(u.probeMap,8)
-    if(u.beforeColor)gl.uniform1i(u.beforeColor,9)
-    if(u.beforeDepth)gl.uniform1i(u.beforeDepth,10)
-    if(u.mossMicro)gl.uniform1i(u.mossMicro,11)
-    if(u.crownAlpha)gl.uniform1i(u.crownAlpha,12)
-    if(u.canopyMap)gl.uniform1i(u.canopyMap,13)
     if(u.canopyAvailable)gl.uniform1f(u.canopyAvailable,canopyTexture?1:0)
-    if(u.leafAtlas)gl.uniform1i(u.leafAtlas,14)
     if(u.leafInk)gl.uniform1f(u.leafInk,leafTexture?(still?1:smooth(0,230,performance.now()-leafBuildAt)):0)
     if(u.anchor)gl.uniform3fv(u.anchor,anchor)
   }
@@ -1071,7 +1073,6 @@ export function createRenderer(canvas) {
     gl.disable(gl.DEPTH_TEST)
     applyView(volumeRenderer)
     gl.uniform3fv(volumeRenderer.u.eye,eye)
-    gl.uniform1i(volumeRenderer.u.zBuffer,5)
     gl.uniform1f(volumeRenderer.u.garden,moss)
     gl.uniform1f(volumeRenderer.u.lowCost,low?1:0)
     gl.drawArrays(gl.TRIANGLES,0,3)
@@ -1125,11 +1126,8 @@ export function createRenderer(canvas) {
     gl.bindVertexArray(null)
     viewUniforms(terrain)
     gl.uniform3fv(terrain.u.eye,eye)
-    gl.uniform1i(terrain.u.valleyLand,10)
-    gl.uniform1i(terrain.u.cuticleMap,9)
     gl.uniform1f(terrain.u.cuticleMix,cuticleTexture?assetFade(cuticleAt,360):0)
     gl.activeTexture(gl.TEXTURE9);gl.bindTexture(T,cuticleTexture)
-    gl.uniform1i(terrain.u.skyAccess,15)
     gl.uniform1f(terrain.u.coverageAA,msaa?1:0)
     gl.uniform1f(terrain.u.diffuseMix,diffuseTexture?assetFade(diffuseAt,780):0)
     gl.activeTexture(gl.TEXTURE15);gl.bindTexture(T,diffuseTexture||motion)
@@ -1204,7 +1202,6 @@ export function createRenderer(canvas) {
         viewUniforms(optics)
         gl.uniform3fv(optics.u.eye,eye)
         gl.uniform1f(optics.u.reflectionTier,low?0:1)
-        gl.uniform1i(optics.u.motionMap,15)
         gl.activeTexture(gl.TEXTURE15);gl.bindTexture(T,motion)
         gl.uniform1f(optics.u.motionMix,assetFade(riverAt,220,clockGL()))
         gl.uniform1f(optics.u.probeMix,assetFade(lit,410))
@@ -1236,12 +1233,10 @@ export function createRenderer(canvas) {
     gl.viewport(0,0,width,height)
     viewUniforms(finish)
     gl.uniform3fv(finish.u.eye,eye)
-    gl.uniform1i(finish.u.colorBuffer,4);gl.uniform1i(finish.u.zBuffer,5)
     gl.uniform2f(finish.u.texel,1/width,1/height)
     gl.uniform1f(finish.u.garden,moss)
     gl.uniform1f(finish.u.lowCost,low?1:0)
     gl.uniform1f(finish.u.volumeAvailable,volume?1:0)
-    gl.uniform1i(finish.u.volumeMap,9)
     gl.uniform2f(finish.u.volumeSize,volume?.w??1,volume?.h??1)
     gl.activeTexture(gl.TEXTURE9);gl.bindTexture(T,volume?.image??null)
     gl.drawArrays(gl.TRIANGLES,0,3)
