@@ -59,7 +59,8 @@ function exposedCap(m,p,direction,radius,j){
   for(let a=0;a<10;a++)m.tri(i,ring[a],ring[(a+1)%10])
 }
 export function summitRemnants(m,{path,groundY}){
- for(const [i,d,z,long,lean,fan] of [[0,-8.66,561.7,4.4,-.69,1.11],[1,-12.4,566.3,7.1,.39,.77]]){
+ // The nearer snag is a separate small Blender mesh, lazy-loaded by the renderer.
+ for(const [i,d,z,long,lean,fan] of [[1,-12.4,566.3,7.1,.39,.77]]){
    const x=path(z)+d,y=groundY(x,z)
    const p=[x,y-.28,z]
    const trunk=[p,move(p,lean*.12,long*.20,.09),move(p,-.11,long*.42,.36),

@@ -618,6 +618,14 @@ void main(){
         float silver=smoothstep(.28,.70,.57*fibre+.43*split);
         base=mix(vec3(.161,.141,.100),vec3(.593,.575,.514),silver);
         moss*=.23;
+        if(p.z>557.&&p.z<564.5&&p.x<-6.){
+          // Silvered high grain catches the open sky between the deep
+          // twists where bark split from the weathered leader.
+          float weather=n(vec2(uv.x*5.7+.095*sin(uv.y*11.),p.y*.093));
+          float peel=smoothstep(.33,.76,.57*weather+.29*fibre+.14*fine.r);
+          vec3 exposed=mix(vec3(.233,.191,.143),vec3(.608,.535,.421),peel);
+          base=mix(base,exposed,.57);
+        }
         scan=.78;
       }
       if(kind==38){

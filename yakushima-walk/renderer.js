@@ -1,3 +1,4 @@
+import {loadSnag,snagNear,snagSites,placeSnag} from './taikoiwa-snag.js?v=20261219.3'
 import {partitionRelief,visibleRelief} from './relief-clip.js?v=20261219.2'
 import {readyRidge,fallbackRidge,ridgePrep} from './ridge-reveal.js?v=20261219.2'
 import {windTreeSites,windTreeNear,loadWindTree,placeWindTree} from './wind-tree.js?v=20261219.2'
@@ -798,7 +799,8 @@ export function createRenderer(canvas) {
   const wetFerns=plantLayer(wetFernSites,wetFernNear,loadWetFern,placeWetFern,9)
   const creekWood=plantLayer(creekWoodSites,creekWoodNear,loadCreekWood,placeCreekWood,12)
   const windTree=plantLayer(windTreeSites,windTreeNear,loadWindTree,placeWindTree,14)
-  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves,wetFerns,creekWood,windTree]
+  const summitSnag=plantLayer(snagSites,snagNear,loadSnag,placeSnag,14)
+  const plantLayers=[understory,midstory,living,stone,evergreen,arches,firstGranite,copperTree,shelves,wetFerns,creekWood,windTree,summitSnag]
   let rootedTrees=null,treeTask=null
   function landmarkTreesReady(){
     if(!treeTask)treeTask=loadYakusugi().then(p=>{
@@ -1262,7 +1264,7 @@ export function createRenderer(canvas) {
     for(const [near,part] of [[understoryNear,understory],[midstoryNear,midstory],
       [livingNear,living],[rockNear,stone],[evergreenNear,evergreen],
       [mossBoughNear,arches],[ikoiwaNear,firstGranite],[himesharaNear,copperTree],[canopyBankNear,shelves],
-      [wetFernNear,wetFerns],[creekWoodNear,creekWood],[windTreeNear,windTree]])
+      [wetFernNear,wetFerns],[creekWoodNear,creekWood],[windTreeNear,windTree],[snagNear,summitSnag]])
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
