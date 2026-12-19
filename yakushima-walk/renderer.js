@@ -1,3 +1,4 @@
+import {paintCedarNeedles} from './cedar-needles.js?v=20261220.1'
 import {paintTreeSpray} from './tree-silhouettes.js?v=20261220.1'
 import {loadSnag,snagNear,snagSites,placeSnag} from './taikoiwa-snag.js?v=20261219.3'
 import {ravineBoughSites,ravineBoughNear,loadRavineBough,placeRavineBough} from './ravine-bough.js?v=20261219.3'
@@ -156,26 +157,9 @@ function plants() {
     }
   }
   petal(256,460,256,509,.19)
-  // Fine needle clusters occupy their own quadrant. Broadleaf masks
-  // below remain separate from cedar, which avoids cloned fern silhouettes.
-  stroke(768,0,768,497,6.4)
-  for(let j=0;j<20;j++){
-    const side=j%2?1:-1,y=23+24*j
-    const taper=Math.sin((j+.8)*Math.PI/22)**.65
-    const k=96+R()*145*taper
-    const x=768+side*k,end=Math.min(494,y+26+k*.07)
-    stroke(768,y,x,end,2.4+R()*2)
-    for(let i=1;i<=19;i++){
-      const t=i/21,px=768+side*k*t,py=y+(end-y)*t
-      for(let s of [-1,1]){
-        const w=(1-.57*t)*(12+R()*27)
-        const q=px+side*w*(.7+.42*R()),h=Math.min(505,Math.max(5,py+s*w*(.32+.44*R())))
-        stroke(px,py,q,h,1.7+R()*1.4)
-        petal(px,py,q,h,.058+.033*R())
-        petal(px+w*.32*side,py+(h-py)*.35,q+side*w*.48,h-s*4.2,.074)
-      }
-    }
-  }
+  ctx.save();ctx.translate(512,0)
+  paintCedarNeedles(ctx,73819)
+  ctx.restore()
   // Broadleaf understory cutout. Give branches individual paired leaves
   // instead of a nearly solid fern slab with pinholes between the lobes.
   // The other species retain their prior seeded draws.
