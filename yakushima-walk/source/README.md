@@ -141,3 +141,16 @@ summit, and the static alternative when WebGL is unavailable. Updating
 static stills also requires a version change for the HTML links and the
 runtime slide image. `--check` compares the live entry and all reachable
 generated bundles byte for byte against a fresh pinned build.
+
+### 太鼓岩・さつき吊り橋のそばの樹木
+
+`build_taikoiwa_snag.py` と `build_ravine_bough.py` は Blender 4.5 LTS の
+バックグラウンドモードで編集用の .blend とブラウザ用の量子化メッシュを生成する。
+成果物は作業用ディレクトリへ出力し、確認後に .ykd だけを `flora/` に置く。
+現地の写真をメッシュやテクスチャに転用していない。
+
+太鼓岩の枯れ木は展望の横にあり、さつき吊り橋の常緑樹は対岸に置く。
+いずれも表示範囲に近づいてから任意で読み込み、取得できないときは元からある
+地形・ルート・撮影で散策を続けられる。白谷小屋の外観を調整する際は
+[環境省の参考写真](https://www.env.go.jp/park/yakushima/ywhcc/tozan/huts.html)
+を参照した。建物の内部は再現していない。
