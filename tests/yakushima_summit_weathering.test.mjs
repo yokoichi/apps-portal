@@ -18,7 +18,7 @@ test('summit chips seat on granite with a bounded profile and clear path',()=>{
  assert(indices.length/3<2400)
 })
 
-test('summit dead branch starts are inside living-worn wood and both trunks are buried',()=>{
+test('the distant procedural summit snag has embedded branches and a buried trunk',()=>{
  const m=new Mesh(3419),before=[]
  const tube=m.tube.bind(m)
  const nearest=(x,p,q)=>{
@@ -40,6 +40,9 @@ test('summit dead branch starts are inside living-worn wood and both trunks are 
    tube(points,r,kind,...args)
  }
  summitRemnants(m,{path,groundY})
- assert.equal(before.filter(s=>s.length===6).length,2)
+ // The nearer, optional Blender snag is measured independently in
+ // yakushima_taikoiwa_snag.test.mjs. Keep this check for the fallback silhouette.
+ assert.equal(before.filter(s=>s.length===6).length,1)
+ assert.ok(before.length>=5)
  assert(m.pack().indices.length/3<1300)
 })
