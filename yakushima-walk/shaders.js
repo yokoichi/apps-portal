@@ -1057,7 +1057,9 @@ void main(){
         vec3 T=dpdx*dv.y-dpdy*du.y,B=dpdy*du.x-dpdx*dv.x;
         float signUV=sign(du.x*dv.y-dv.x*du.y);
         vec3 t=T*signUV*inversesqrt(max(1e-12,dot(T,T))),b=B*signUV*inversesqrt(max(1e-12,dot(B,B)));
-        N=normalize(N-(t*dxLeaf+b*dyLeaf)*degree*.96*(1.-smoothstep(3.,7.2,dist)));
+        float footprint=max(length(du),length(dv));
+        float surfaceReliefScale=mix(.38,1.05,1.-smoothstep(.012,.049,footprint));
+        N=normalize(N-(t*dxLeaf+b*dyLeaf)*degree*surfaceReliefScale*(1.-smoothstep(3.,7.2,dist)));
       }
     }
     // Glassy film traces short runs along the blade, not white painted

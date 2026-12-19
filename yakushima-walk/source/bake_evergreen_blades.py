@@ -20,7 +20,7 @@ q=lambda v:round(255*clip(v))
 rgba=bytearray()
 for version in range(2):
     r=random.Random(451090+version*132211)
-    vertices=[]; faces=[]; veins=[]
+    vertices=[]; faces=[]; veins=[]; reticulation=[]
     veins.append((0.,1.,0.,0.,.055,.013,.019))
     for side in [-1.,1.]:
         for j in range(10 if version==0 else 15):
@@ -34,6 +34,15 @@ for version in range(2):
                 start=frac*reach
                 endpoint=start+side*r.uniform(.12,.30)
                 veins.append((height,.031+r.random()*.041,endpoint,start,.0058,.0016,.00165))
+
+            # Fine loops follow the main vein instead of a regular grid.
+            for k in range(2):
+                frac=.39+k*.28+r.uniform(-.046,.052)
+                pu=frac*reach
+                pv=base+rise*(.66*frac+.34*frac**.74)
+                reticulation.append((pv,.017+.024*r.random(),
+                    pu+side*r.uniform(.11,.22),pu,.0041,.0013,.00105+r.random()*.00063))
+    veins.extend(reticulation)
 
     def main_curve(v):
         return .016*math.sin(3.3*v)+(.029 if version else -.020)*v
@@ -50,11 +59,22 @@ for version in range(2):
         return result
     def no(u,v,s):
         return .5+.5*noise.noise(Vector((u*s+2.37*version,v*s+4.99,version+.49)))
+    def cell_relief(u,v):
+        # Elongated jagged cell seams curve around the lamina. The signed
+        # relief breaks up highlights, rather than stamping colored dots.
+        bend=u*.81+.068*math.sin(5.9*v+1.8*u)
+        u0=bend+.031*(no(u,v,14.)-.5)
+        v0=v+.027*(no(u,v,16.)-.5)
+        a=math.sin(49*u0+27*v0)
+        b=math.sin(21*u0-72*v0+1.7)
+        lumen=clip(.55+.31*a+.16*b)
+        seam=math.exp(-((lumen-.51)/.18)**2)
+        return (.00054+.00024*version)*seam*(.54+.46*no(u,v,28.))
     def tissue(u,v):
         crown=(.026+.005*version)*(1.-u*u)*(.40+.60*math.sin(math.pi*v))
         flex=.009*math.sin(6*v-1.8*u)*(1.-u*u)
         bump=no(u,v,24.)*.0031+no(u,v,72.)*.0013
-        return crown+flex+vascular(u,v)+bump
+        return crown+flex+vascular(u,v)+bump+cell_relief(u,v)
 
     # Shape and microscopic vein relief are explicit geometry in the file.
     for j in range(count+1):
@@ -79,14 +99,21 @@ for version in range(2):
         for i in range(count):
             u=2.*(i+.5)/count-1.
             at,normal,_,_=tree.ray_cast(Vector((u,v,1.)),Vector((0,0,-1)),1.15)
-            varnish=no(u*.97,v*.66,14.)
+            # Drip runs concentrate on a few wrinkles, not a uniform
+            # white coat. Extend along the leaf, sparse across it.
+            varnish=.66*no(u*1.17,v*.51,14.)+.34*no(u*.78,v*.33,27.)
+            matte=no(u*.96,v*.72,9.7)
+            flow=clip((varnish-.525)*3.8)*(.61+.39*math.sin(math.pi*v))
+            fibre=cell_relief(u,v)*850.
+            rim=clip((abs(u)-.36)*1.60)
             chlorophyll=no(u,v,7.2)*.68+.32*no(u,v,19.)
             rib=clip(vascular(u,v)*58)
-            bloom=clip(.265+.62*chlorophyll-.252*rib+.08*(1-v))
-            oil=clip((varnish-.54)*2.8)
-            rough=.37+.28*(1.-varnish)-.233*oil+.17*rib+.045*version
+            bloom=clip(.259+.62*chlorophyll-.215*rib+.087*(1-v)-.052*fibre+.042*rim)
+            rough=.40+.23*(1.-matte)-.298*flow+.179*rib+.035*version
+            rough+=.039*rim+.050*fibre
             dry=.42+.32*no(u,v,4.6)
-            thickness=clip(.19+.49*(1.-u*u)*(.42+.58*math.sin(math.pi*v))+.179*rib+.16*dry)
+            thickness=clip(.175+.50*(1.-u*u)*(.42+.58*math.sin(math.pi*v))+.234*rib+.133*dry
+                           -.069*rim+.036*fibre)
             h=at.z if at is not None else .023
             rgba.extend((q(.23+h*10.),q(rough),q(bloom),q(thickness)))
 (dst/'evergreen-blades.rgba').write_bytes(rgba)

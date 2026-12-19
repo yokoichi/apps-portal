@@ -613,7 +613,7 @@ export function createRenderer(canvas) {
           gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,conversion)
         }
       }
-      image.src=new URL('./flora/evergreen-cuticle.webp?v=20261218.3',import.meta.url)
+      image.src=new URL('./flora/evergreen-cuticle.webp?v=20261220.1',import.meta.url)
     })
     return cuticleTask
   }
