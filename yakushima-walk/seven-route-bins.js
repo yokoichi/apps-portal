@@ -1,14 +1,15 @@
-// A window around the shelter and Seven Trunks cedar. The same route
+// A window from the shelter through the dense moss glade. The same route
 // triangles are submitted in bounded draw packets, not simplified.
 // Shadows and transparent river meshes keep the existing full ranges.
 import {path} from './trail.js?v=7'
 import {packLayers} from './world.js?v=20261219.2'
 export const sevenTile=(i,span)=>i*span>=216&&(i+1)*span<=288
+export const mossTile=(i,span)=>i*span>=288&&(i+1)*span<=336
 const columns=5,rows=3,slots=columns*rows
 const centerBin=x=>x< -12?0:x< -5?1:x<5?2:x<12?3:4
 
 export function partitionSevenRoute(tile,i,span,stride){
- if(!sevenTile(i,span))return tile
+ if(!sevenTile(i,span)&&!mossTile(i,span))return tile
  const {vertices,indices}=tile,{ordered,opaque}=packLayers(vertices,indices)
  const firstZ=i*span, center=path(firstZ+.5*span),tag=new Uint8Array(opaque/3)
  const counts=new Uint32Array(slots)

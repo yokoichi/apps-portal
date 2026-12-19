@@ -53,3 +53,17 @@ test('every rejected sector is fully outside a camera plane even across turns',(
  }
  assert(missed>60&&shown>40)
 })
+
+test('the dense moss glade shares conservative bins with Seven Cedars; geometry and water order stay exact',()=>{
+ const A=chunk(12),B=partitionSevenRoute(A,12,SPAN,STRIDE),old=packLayers(A.vertices,A.indices)
+ assert(B.opaqueCuts?.length>=8)
+ assert.strictEqual(A.vertices,B.vertices)
+ assert.equal(old.opaque,B.cutOpaque)
+ assert.deepEqual(old.ordered.slice(old.opaque),B.indices.slice(B.cutOpaque))
+ const triangles=(x,end)=>Array.from({length:end/3},(_,i)=>x.slice(i*3,i*3+3).join()).sort()
+ assert.deepEqual(triangles(old.ordered,old.opaque),triangles(B.indices,B.cutOpaque))
+ for(const range of B.opaqueCuts)for(let k=range.first;k<range.first+range.count;k++){
+   const a=B.indices[k]*STRIDE
+   assert([0,1,2].every(c=>Math.abs(B.vertices[a+c]-range.bounds[c])<=range.bounds[c+3]-.3))
+ }
+})

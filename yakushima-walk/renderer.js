@@ -1158,7 +1158,7 @@ export function createRenderer(canvas) {
       const dz=i*SPAN+SPAN*.5-z
       if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
       const m=cache.get(i)
-      if(z>224&&z<266)paintVisibleTerrain(m,eye,F,R,U,focal*h/w,focal)
+      if(z>224&&z<326)paintVisibleTerrain(m,eye,F,R,U,focal*h/w,focal)
       else paint(m)
       if(m.water&&visibleBounds(m.waterBounds,eye,F,R,U,focal*h/w,focal))water.push(m)
       for(const tile of forest.get(i)??[])
