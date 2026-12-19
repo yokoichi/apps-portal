@@ -1526,6 +1526,25 @@ void main(){
     base=mix(base,vec3(.29,.33,.233),lichen*.49+shell*pits*.16);
     base*=1.-pits*.18*(.26+.74*shell);
     gloss+=.10*quartz*(1.-darkBand)+.12*puddle+.079*shell;
+    // Mineral transitions follow the shallow joint modelled in the slab.
+    // Soft broken edges along the dry uphill side expose blonder feldspar.
+    float joint=(p.z-552.)-(p.x*.391-.86+.16*sin(p.x*1.57+.11*p.z));
+    float fractured=(1.-smoothstep(.085,.295,abs(joint-.045-.137*(eroded-.46))))
+      *smoothstep(-4.80,-3.94,p.x)*(1.-smoothstep(2.07,2.74,p.x));
+    float band=smoothstep(.31,.68,.50*rusty+.31*stratum+.19*fine.b);
+    float oxidation=smoothstep(.17,.59,N.y)*band*(1.-.74*split);
+    float lime=smoothstep(.35,.66,.65*breakup+.35*stratum)*pow(max(0.,N.y),.60);
+    vec3 eig=mix(vec3(.391,.379,.388),vec3(.683,.653,.579),lime);
+    base=mix(base,eig,.35*fractured*(.40+.60*band));
+    base=mix(base,base*vec3(.77,.79,.82),.30*fractured*puddle);
+    // Warm granular islands stop around the wetter, darker mica seam.
+    // Filter to the existing texture bands to avoid sparkle while moving.
+    float flake=smoothstep(.63,.82,.37*tile.b+.34*fine.r+.29*fine.g);
+    float discoloured=smoothstep(.46,.74,.47*eroded+.38*rusty+.15*coarse);
+    float film=oxidation*discoloured*(1.-.78*puddle);
+    base=mix(base,base*vec3(1.067,1.034,.921)+vec3(.014,.009,.001),film*.60);
+    base*=1.-.31*flake*(1.-.45*shell);
+    rough=mix(rough,.43,.38*fractured*puddle);
   }
   if((kind==0||kind==1||kind==26||kind==36||kind==41||kind==52||kind==73||kind==76)&&p.z<46.&&dist<31.){
     // Deepening the actual wet seam brings the near boulders forward.
