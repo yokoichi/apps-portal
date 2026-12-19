@@ -40,3 +40,20 @@ test('the eye can walk under the spanning boughs and the roots are buried',async
   assert.ok(roots>65&&span>187&&min>2.49,{site,roots,span,min})
  }
 })
+
+test('cedar leaflets have distinct local tones and individually tapered growth ends',async()=>{
+ for(const {vertices:v} of await unpackMossBoughs(buf)){
+  const shades=new Set()
+  let min=1,max=0,blades=0
+  const all=[]
+  for(let i=0;i<v.length;i+=STRIDE)if(v[i+6]===54)all.push(i)
+  for(const a of all)shades.add(Math.round(v[a+7]*255))
+  for(let i=0;i+7<all.length;i+=8){
+   const [j,k]=all.slice(i+6,i+8)
+   const edge=Math.hypot(v[j]-v[k],v[j+1]-v[k+1],v[j+2]-v[k+2])
+   min=Math.min(min,edge);max=Math.max(max,edge);blades++
+  }
+  assert(shades.size>=16 && blades>1000)
+  assert(max/min>=3 && max<.014)
+ }
+})

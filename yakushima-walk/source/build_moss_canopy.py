@@ -99,9 +99,9 @@ def moss(group,label,src,seed,factor):
 
 def crowns(group,axes,seed):
     R=random.Random(seed)
-    verts=[];faces=[];uv=[]
+    verts=[];faces=[];uv=[];tones=[]
     twigs=[];tfaces=[];tuv=[]
-    for a,b,c in axes:
+    for n,(a,b,c) in enumerate(axes):
         a,b,c=Vector(a),Vector(b),Vector(c)
         for j in range(10):
             t=(j+.4)/10
@@ -131,19 +131,36 @@ def crowns(group,axes,seed):
                 off=(1 if k%2 else -1)*R.uniform(.45,.83)
                 root=start+D*(phase*length)
                 blade=(D*.42+A*off).normalized()*R.uniform(.13,.32)*(1-.32*phase)
-                narrow=Vector((-blade.y,blade.x,0)).normalized()*blade.length*.127
+                # Small leaves on the same shoot still differ in terminal
+                # size, roll, and reflected light. Keep the old tessellation.
+                phase0=seed+n*2.327+j*.965+k*1.733
+                lace=math.sin(phase0)
+                age=.77+.15*math.cos(phase0*.72)+.086*math.sin(phase0*.183)
+                roll=.39*math.sin(phase0*1.79)
+                blade*=.87+.22*math.cos(phase0*1.50)
+                stem=Vector((-blade.y,blade.x,0)).normalized()
+                narrow=(stem+Vector((0,0,roll)))*blade.length*(.108+.035*lace)
+                rise=blade.length*(.115+.12*math.cos(phase0*1.30))
                 ia=len(verts)
                 for i in range(4):
                     w=i/3.
-                    width=max(.012,math.sin(math.pi*w)**.87)
-                    v=root+blade*w+Vector((0,0,blade.length*.21*math.sin(math.pi*w)))
-                    verts.extend((v+narrow*width,v-narrow*width))
+                    width=(.014+.017*(.5+.5*lace) if i in (0,3)
+                           else math.sin(math.pi*w)**(.92+.31*lace)*(1+.15*math.cos(phase0+w*4)))
+                    curl=(.55+.45*w)*math.sin(math.pi*w)*rise-.12*blade.length*w**3
+                    v=root+blade*w+Vector((0,0,curl))
+                    edge=narrow*width
+                    camber=Vector((0,0,blade.length*.035*math.sin(phase0+w*3.1)*width))
+                    verts.extend((v+edge,v-edge-camber))
                     uv.extend(((0,w),(1,w)))
+                    tones.extend((min(.99,age*(.86+.19*w)),min(.99,age*(.83+.17*w))))
                     if i:
                         u=ia+i*2
                         faces.append((u-2,u,u+1,u-1))
     model(group,'Twig stalks connected to the boughs',twigs,tfaces,BARK,tuv,.75)
-    return model(group,'Individual leaflets on splayed twigs',verts,faces,LEAF,uv,.84)
+    obj=model(group,'Individual leaflets on splayed twigs',verts,faces,LEAF,uv,.84)
+    field=obj.data.attributes.new('Leaf tissue maturity','FLOAT','POINT')
+    field.data.foreach_set('value',tones)
+    return obj
 
 def sculpt(g,idx):
     phase=555+371*idx
@@ -219,7 +236,9 @@ for group,solid in groups:
             p=v.co;n=v.normal.normalized()
             u,w=uvs[v.index]
             tone=float(obj['tone'])
-            if kind!=LEAF:
+            if kind==LEAF:
+                tone=d.attributes['Leaf tissue maturity'].data[v.index].value
+            else:
                 ref=Vector((1,0,0) if abs(n.x)<.93 else (0,1,0))
                 s=n.cross(ref).normalized();t=n.cross(s).normalized()
                 available=0.
