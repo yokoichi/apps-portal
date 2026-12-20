@@ -1,3 +1,4 @@
+import {summitReliefGLSL} from './summit-relief-light.js?v=20261221.0'
 import {rootFinishGLSL} from './moss-root-finish.js?v=20261221.0'
 import {evergreenSurfaceGLSL} from './evergreen-surface-finish.js?v=20261220.1'
 import {treeLeafTissueGLSL} from './tree-leaf-tissue.js?v=20261220.1'
@@ -324,6 +325,7 @@ uniform float valleyMix;
 ${valleyLandGLSL}
 ${ridgeLightGLSL}
 ${summitAirGLSL}
+${summitReliefGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
 vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
@@ -466,6 +468,12 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   trees+=vec3(.059,.057,.024)*sunStand*(.42+.58*canopy);
   float greenContrast=smoothstep(.17,.69,vegetation)*textureFade*(1.-aboveTree);
   trees=mix(trees,trees*vec3(.88+micro*.28,.96+micro*.17,1.035-.138*micro),greenContrast*.81);
+  float midAir=ridgeAirFill(dist,strike)*(1.-openAnbo)*smoothstep(490.,533.,eye.z);
+  if(midAir>.002){
+    float gorge=smoothstep(.18,.79,(1.-slope.y)*.46+cloudShade*.29+standPatch*.25);
+    float shadedSlope=.41+.59*(1.-reliefLight);
+    trees=ridgeReliefTint(trees,midAir*shadedSlope,gorge,standPatch,incident);
+  }
   float aerial=1.-exp(-dist*.00106);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
   float hazeRay=.85+.18*smoothstep(-.28,.14,dir.y);

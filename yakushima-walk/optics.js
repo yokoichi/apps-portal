@@ -1,3 +1,4 @@
+import {laceGLSL} from './cascade-lace.js?v=20261221.0'
 import {streamFinishGLSL} from './stream-finish.js?v=20261221.0'
 import {rillDropGLSL} from './rill-drops.js?v=20261219.2'
 import {hiryuPlungeGLSL} from './hiryu-plunge-water.js?v=20261219.2'
@@ -16,6 +17,7 @@ uniform float probeMix, reflectionTier;
 ${currentGLSL}
 ${bedLightGLSL}
 ${streamFinishGLSL}
+${laceGLSL}
 ${rippleFieldGLSL}
 ${seepOpticsGLSL}
 ${rillDropGLSL}
@@ -346,6 +348,15 @@ void main(){
     float lace=n(vec2(uv.x*1.47+sin(uv.y*.77)*.09,uv.y*.41+time*.72));
     float body=belly*cut*slit*smoothstep(.069,.33,1.-normal0.y);
     foam=max(foam,.81*body*(.57+.43*smoothstep(.27,.74,lace)));
+    if(!sideFall&&!raincourse){
+      float split=cascadeLaceWeight(uv.x,channelT,1.-normal0.y,distanceToWater)*slit;
+      if(split>.006){
+        float ribbons=cascadeLace(uv,time,surge,distanceToWater);
+        float glossThreads=smoothstep(.54,.88,ribbons)*split;
+        foam=clamp(foam-.102*split*(1.-ribbons)+.118*glossThreads,.0,.90);
+        c+=glossThreads*vec3(.018,.026,.030)*(.43+.57*shadeValue);
+      }
+    }
   }
   float shallowSpill=1.;
   if(sideFall){
