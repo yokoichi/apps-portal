@@ -1,3 +1,4 @@
+import {streamFinishGLSL} from './stream-finish.js?v=20261221.0'
 import {rillDropGLSL} from './rill-drops.js?v=20261219.2'
 import {hiryuPlungeGLSL} from './hiryu-plunge-water.js?v=20261219.2'
 import {seepOpticsGLSL} from './moss-seep.js?v=20261219.1'
@@ -14,6 +15,7 @@ uniform highp sampler2DShadow shade;
 uniform float probeMix, reflectionTier;
 ${currentGLSL}
 ${bedLightGLSL}
+${streamFinishGLSL}
 ${rippleFieldGLSL}
 ${seepOpticsGLSL}
 ${rillDropGLSL}
@@ -261,6 +263,17 @@ void main(){
     transmitted=mix(transmitted,coldGravel,lithic*.32);
     float deepBed=smoothstep(.46,1.35,thickness)*(.56+.44*solved);
     transmitted*=mix(vec3(1.),vec3(.76,.89,.92),deepBed*.45);
+  }
+  // Read the neutral granite only through an accepted ray. Where the
+  // river falls away beside it, let the olive tone sit in the deep water
+  // instead of applying the same pale green to every part of the channel.
+  if(!cascade&&!seep&&plungeDeep<.94&&distanceToWater<23.){
+    vec2 pocket=streamFinish(thickness,aeration,distanceToWater,accept,shadeValue);
+    float visibleBed=pocket.x*(1.-.87*plungeDeep);
+    vec3 graniteTone=paleBed*mix(vec3(.69,.755,.735),vec3(.89,.925,.872),shadeValue);
+    transmitted=mix(transmitted,graniteTone,.48*visibleBed);
+    float quietShade=pocket.y*(.43+.57*(1.-shadeValue))*(1.-.84*plungeDeep);
+    transmitted*=mix(vec3(1.),vec3(.87,.79,.77),.51*quietShade);
   }
   vec3 reflectRay=reflect(dir,N);
   vec3 reflected=reflectionProbe(reflectRay,cascade?2.9:1.5);

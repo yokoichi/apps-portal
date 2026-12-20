@@ -1,3 +1,4 @@
+import {rootFinishGLSL} from './moss-root-finish.js?v=20261221.0'
 import {evergreenSurfaceGLSL} from './evergreen-surface-finish.js?v=20261220.1'
 import {treeLeafTissueGLSL} from './tree-leaf-tissue.js?v=20261220.1'
 import {bridgeWireGLSL} from './bridge-wire-finish.js?v=20261219.3'
@@ -170,7 +171,7 @@ ${entryDeckRainGLSL}
 ${satsukiDeckGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
-${mossTreadGLSL}${rainTrackGLSL}
+${mossTreadGLSL}${rainTrackGLSL}${rootFinishGLSL}
 ${fordFinishGLSL}
 ${glassInterior}
 float visibleSun(vec3 p,vec3 normal,float soft){
@@ -703,6 +704,14 @@ void main(){
         base=mix(vec3(.061,.046,.029),vec3(.326,.247,.177),checks);
         moss*=.66+.31*smoothstep(.23,.76,N.y+.38*coarse);
         scale=1.48;scan=.62;
+      }
+      if(kind==14||kind==31){
+        float nearbyRoot=rootFinishWeight(p.z,dist);
+        if(nearbyRoot>.015){
+          vec4 rootAccent=mossRootAccent(uv,tile,fine,N.y);
+          base*=mix(vec3(1.),rootAccent.xyz,nearbyRoot*.56);
+          moss=mix(moss,max(moss,rootAccent.a*.62),.59*nearbyRoot);
+        }
       }
       moss*=1.-rockGrove*.22;
       gloss=.15-.09*moss;
