@@ -1,3 +1,4 @@
+import {summitStoneGLSL} from './summit-stone-skin.js?v=20261221.0'
 import {summitReliefGLSL} from './summit-relief-light.js?v=20261221.0'
 import {rootFinishGLSL} from './moss-root-finish.js?v=20261221.0'
 import {evergreenSurfaceGLSL} from './evergreen-surface-finish.js?v=20261220.1'
@@ -326,6 +327,7 @@ ${valleyLandGLSL}
 ${ridgeLightGLSL}
 ${summitAirGLSL}
 ${summitReliefGLSL}
+${summitStoneGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
 vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
@@ -779,6 +781,13 @@ void main(){
         wetness=max(wetness,rainFilm*.69);
         rough=mix(.81,.35,rainFilm);
         gloss+=rainFilm*.20;
+        if(proximity>.001){
+          float crust,whiteGrain;
+          base=summitStoneBed(base,cut,original,fine,breakup,rainFilm,stria,p.z,dist,crust,whiteGrain);
+          base=mix(base,vec3(.307,.363,.252),crust*.67);
+          rough=min(.87,rough+.10*crust+.036*whiteGrain);
+          gloss+=.065*whiteGrain*(.45+.55*rainFilm);
+        }
       }
       if(trail){
         vec3 grit=mix(vec3(.114,.102,.078),vec3(.467,.409,.302),breakup);
