@@ -250,22 +250,38 @@ def cavity(group):
     mesh(group,'Long split fibres at the torn mouth',ribs,ribfaces,WOOD,ribuv)
     return shell
 
-def cavity_leaf(group,base,angle,length,width,tint):
+def cavity_leaf(group,base,angle,length,width,tint,shade_leaf=False):
     A=Vector((math.cos(angle),math.sin(angle),0))
     B=Vector((-A.y,A.x,0))
     coords=[];faces=[];uv=[]
-    for i in range(6):
-        k=i/5
-        w=(.025+.975*math.sin(k*math.pi)**.78)*width
-        mid=base+A*(length*k)+Vector((0,0,length*(.46*math.sin(2.16*k)-.11*k)))
+    sections=(0.,.12,.25,.40,.54,.69,.84,1.) if shade_leaf else [i/5 for i in range(6)]
+    for i,k in enumerate(sections):
+        if not shade_leaf:
+            w=(.025+.975*math.sin(k*math.pi)**.78)*width
+            mid=base+A*(length*k)+Vector((0,0,length*(.46*math.sin(2.16*k)-.11*k)))
+            for j in (-1,0,1):
+                v=mid+B*(w*j)
+                v.z-=.19*w*abs(j)*(1+.34*tint)
+                coords.append(v);uv.append(((j+1)*.5,k))
+            if i:
+                p=(i-1)*3
+                for j in range(2):faces.append((p+j,p+j+3,p+j+4,p+j+1))
+            continue
+        # Narrow petiole, then an oval blade. The midrib and each side
+        # bend separately so overlapping shade leaves don't read as cards.
+        blade=max(0.,(k-.12)/.88)
+        taper=(.031+.969*math.sin(blade*math.pi)**.82)*width
+        mid=base+A*(length*k)+B*(length*.077*math.sin(math.pi*k)*(.44+tint))+Vector((0,0,length*(.40*math.sin(2.44*k)-.095*k)))
         for j in (-1,0,1):
-            v=mid+B*(w*j)
-            v.z-=.19*w*abs(j)*(1+.34*tint)
+            scallop=1.+.085*math.sin(k*28.2+tint*2.7+j*1.31)
+            w=taper*(1+.12*j*(tint-.4))*scallop
+            v=mid+B*(j*w)
+            v.z-=abs(j)*taper*(.29+.21*k+.13*j*math.sin(k*4.+tint))
             coords.append(v);uv.append(((j+1)*.5,k))
         if i:
             p=(i-1)*3
             for j in range(2):faces.append((p+j,p+j+3,p+j+4,p+j+1))
-    mesh(group,'Small shoots at the base of the opening',coords,faces,SHOOT,uv)
+    mesh(group,'Rolled shade leaves on nurse log' if shade_leaf else 'Small shoots at the base of the opening',coords,faces,SHOOT,uv)
 
 log_shell=cavity(log)
 for i in range(10):
@@ -277,7 +293,7 @@ for i in range(10):
     stem=root+Vector((math.cos(s)*.072,math.sin(s)*.067,.075+rng.random()*.16))
     axial(log,'Living growth on the inner wall',[root,root.lerp(stem,.58),stem],
       [.013,.008,.003],INNER,5,778+i)
-    cavity_leaf(log,stem,s,.065+rng.random()*.14,.026+rng.random()*.020,rng.random())
+    cavity_leaf(log,stem,s,.065+rng.random()*.14,.026+rng.random()*.020,rng.random(),True)
 for i,(x,y,h) in enumerate([(.43,.03,.69),(-.60,-.26,.79),(.20,.67,.98)]):
     axial(log,'Old branch fracture',[(x*.46,y,.47),(x*.84,y-.15,.55),(x,y-.24,h)],[.156,.114,.058],BARK,12,10+i,True)
 bpy.context.view_layer.update()
@@ -427,6 +443,8 @@ for g in groups:
             uv=uv_lookup.get(v.index,(.5,.48+.34*min(.8,max(0.,p.z))))
             wob=.10*math.sin(p.x*5.72+p.z*9.32+p.y*3.44)+.09*math.sin(p.y*8.77-p.x*8.3)
             shade=(.82+wob if kind==WOOD else .83+wob if kind==BARK else .77+wob)
+            if obj.name.startswith('Rolled shade leaves'):
+                shade*=.78
             if obj.name.startswith('Riven bark cylinder'):
                 shade*=.88
             us,vs=(uv[0],uv[1])

@@ -126,3 +126,17 @@ test('boulders no longer fill the open mouth of the near-trail nurse log',()=>{
  }
  assert.ok(samples.every(s=>s.rise<.18),JSON.stringify(samples))
 })
+
+test('log seedlings have a fine petiole, curved shade leaves and subdued vertex tint',async()=>{
+ const bytes=await readFile(file)
+ const {vertices:V}=decodeDeadwood(Uint8Array.from(bytes).buffer)[1]
+ const v=[]
+ for(let i=0;i<V.length;i+=10)if(V[i+6]===54)v.push(V.subarray(i,i+10))
+ assert.equal(v.length,240)
+ assert.ok(v.every(q=>q[7]<.76))
+ for(let i=0;i<v.length;i+=24){
+  const width=(a,b)=>Math.hypot(...Array.from(v[i+a].subarray(0,3),(x,j)=>x-v[i+b][j]))
+  assert.ok(width(3,5)<.42*width(12,14),'base narrows to a real petiole')
+  assert.ok(v[i+13][1]>(v[i+12][1]+v[i+14][1])*.5+.002,'blade curls along both edges')
+ }
+})

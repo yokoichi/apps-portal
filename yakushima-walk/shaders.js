@@ -1,3 +1,4 @@
+import {groveLeafGLSL} from './grove-leaf-shade.js?v=20261221.1'
 import {summitStoneGLSL} from './summit-stone-skin.js?v=20261221.0'
 import {summitReliefGLSL} from './summit-relief-light.js?v=20261221.0'
 import {rootFinishGLSL} from './moss-root-finish.js?v=20261221.0'
@@ -171,6 +172,7 @@ ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${
 ${grovePenumbraGLSL}
 ${entryDeckRainGLSL}
 ${satsukiDeckGLSL}
+${groveLeafGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}${rainTrackGLSL}${rootFinishGLSL}
@@ -1031,6 +1033,10 @@ void main(){
     bladeWet=(1.-smoothstep(.28,.57,mapped.g))*(1.-.42*bladeRib);
     wetness=.28*bladeWet+.16;
     gloss=.08+.088*bladeWet;
+    float understoryShade=groveShadeLeaf(p.z,dist,bladeAge);
+    base*=mix(vec3(1.),vec3(.64,.83,.94),understoryShade*(.77+.23*mapped.b));
+    rough=mix(rough,.52,.38*understoryShade);
+    gloss*=1.-.22*understoryShade;
     if(dist<9.&&leafInk>.05){
       // A true UV-space bump, on top of the curved, triangulated lamina.
       // Long-range leaves keep the Blender silhouette without extra taps.
