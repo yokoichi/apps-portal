@@ -196,9 +196,10 @@ def cavity(group):
                 twist=.061*math.sin(s*5-1.52*t)+.078*math.cos(s*3+.31*t)+.024*math.sin(s*13+.21*i)
                 radius=base*(1+twist)
                 if internal:radius*=.69-.06*t+.028*math.cos(s*3-.55)
-                # Two mouths with asymmetrical splinters and dark cores at
+                # Uneven shoulders frame the dark hollow at
                 # the open lip; no face exists across its centre.
-                end=((1-t)**5)*(.071*math.sin(s*7+.95)+.041*math.cos(s*13))
+                end=((1-t)**5)*(.072*math.sin(s*7+.95)+.037*math.cos(s*13)
+                                 +.092*math.cos(s*3-.7)-.042*math.sin(s*2+.2))
                 verts.append((x+math.cos(s)*radius,y-end,h+math.sin(s)*radius))
                 uv.append((j/(sides-1),t))
                 if i:
@@ -224,6 +225,29 @@ def cavity(group):
                 q=(k-1)*sides+j;n=(k-1)*sides+(j+1)%sides
                 faces.append((q,q+sides,n+sides,n))
     mesh(group,'Broken growth rings around the opening',pts,[q[::-1] for q in faces],WOOD,uv)
+    # Follow the wood between the two actual lip rings. Each split starts
+    # behind the break within the shell and has a faceted taper and tip.
+    ribs=[]; ribuv=[]; ribfaces=[]
+    for j,reach,width,turn in [(3,.19,.058,-.022),(6,.25,.046,.031),(9,.27,.068,-.017),
+       (12,.16,.045,.026),(15,.14,.042,-.022),(21,.24,.048,.019),
+       (26,.18,.052,.023),(31,.25,.060,.016)]:
+        P=Vector(rings[0][j]).lerp(Vector(rings[1][j]),.41)
+        a=j*math.tau/sides
+        R=Vector((math.cos(a),0,math.sin(a)))
+        S=Vector((-math.sin(a),0,math.cos(a)))
+        n=len(ribs)
+        # Narrow split tangentially; flared, unbroken base behind the lip.
+        for k,(t,w,h) in enumerate([(-.34,1.,.025),(.10,.80,.039),(.58,.51,.021),(1.,.11,.005)]):
+            v=P+Vector((0,-t*reach,0))+S*(turn*t*t)+R*(.021*t)
+            for side,thick in [(-1,0),(0,-1),(1,0),(0,1)]:
+                ribs.append(v+S*(side*w*width*.64)+R*(thick*h*.67))
+                ribuv.append((j/sides,.46+.43*k/3))
+            if k:
+                for q in range(4):
+                    f=n+(k-1)*4+q; b=n+(k-1)*4+(q+1)%4
+                    ribfaces.append((f,f+4,b+4,b))
+        ribfaces.append((n+12,n+13,n+14,n+15))
+    mesh(group,'Long split fibres at the torn mouth',ribs,ribfaces,WOOD,ribuv)
     return shell
 
 def cavity_leaf(group,base,angle,length,width,tint):

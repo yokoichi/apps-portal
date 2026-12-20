@@ -7,7 +7,8 @@ const motifs=[
   [183.5,-2.74,0,-.46,.91],
   [276.3,-2.78,2,-.26,.91],
   [284.1, 2.86,0, .15,1.09],
-  [297.15, -2.94,1,.88,1.02],
+  // Clear shoulder: the previous position threaded the hollow through a boulder.
+  [299.20, -3.00,1,.88,1.02],
   [309.6,-2.60,1, .68,.94],
   [352.8, 3.10,1,-.53,1.07],
   [431.6,-2.92,0, .73,.95],
@@ -68,7 +69,7 @@ export function bedDeadwood(geometry,site,groundY){
 
 export async function loadDeadwood(){
   try{
-    const r=await fetch(new URL('./hero/deadwood.ykd?v=20261219.1',import.meta.url))
+    const r=await fetch(new URL('./hero/deadwood.ykd?v=20261221.1',import.meta.url))
     return r.ok?decodeDeadwood(await r.arrayBuffer()):null
   }catch{return null}
 }

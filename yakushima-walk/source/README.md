@@ -20,7 +20,7 @@ blender --background --factory-startup --disable-autoexec \
 Webで読み込むのは `yakushima-walk/hero/moss-roots.ykm` だけです。元データやプレビューは静的サイトに置く必要がありません。YKH1ヘッダーはレコード幅・フラグ・頂点数・インデックス数を持ちます。座標はYを上としたミリ単位、頂点法線は符号付き16ビット値です。全メッシュは散策路の外側に置いています。
 
 ## Split cedar, nurse log, and root shelf
-`build_deadwood.py` makes three original editable Blender collections and their
+`build_deadwood.py` makes four original editable Blender collections and their
 quantized `deadwood.ykd` geometry. The game adds these only near selected dry
 trail shoulders, tied to the same rendered terrain used for the footpath.
 The .blend is a separate authoring deliverable, not fetched by the browser.

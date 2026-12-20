@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {decodeDeadwood,bedDeadwood,deadwoodSites,deadwoodNear} from '../yakushima-walk/deadwood.js'
 import {path,limit} from '../yakushima-walk/trail.js'
-import {groundY,wetBank} from '../yakushima-walk/world.js'
+import {chunk,SPAN,STRIDE,groundY,wetBank} from '../yakushima-walk/world.js'
 const file=new URL('../yakushima-walk/hero/deadwood.ykd',import.meta.url)
 test('Blender mesh packs are validated and capped',async()=>{
  const bytes=await readFile(file)
@@ -81,4 +81,48 @@ test('windthrow shows distinct above-ground roots and leaflets along its own saf
  assert(rooted>60&&rootWood>350)
  assert(earthen>150&&live>150)
  assert(lift>1.70&&lift<2.05, String(lift))
+})
+
+test('the old cedar break has asymmetric splinters without filling its hollow',async()=>{
+ const bytes=await readFile(file)
+ const {vertices}=decodeDeadwood(Uint8Array.from(bytes).buffer)[1]
+ let tips=0, centre=0, upper=0, lower=0
+ for(let i=0;i<vertices.length;i+=10){
+  const [x,y,z,,,,kind]=vertices.subarray(i,i+7)
+  if(kind!==53||z>=-1.56) continue
+  tips++
+  if(y>.67)upper++
+  if(y<.40)lower++
+  if(Math.hypot(x-.14,y-.47)<.18)centre++
+ }
+ assert(tips>=10&&upper>=3&&lower>=2,`tips=${tips} above=${upper} below=${lower}`)
+ assert.equal(centre,0)
+})
+
+test('boulders no longer fill the open mouth of the near-trail nurse log',()=>{
+ const site=deadwoodSites.find(s=>s.kind===1&&s.z>290&&s.z<303)
+ const t=Math.floor(site.z/SPAN), mes=chunk(t)
+ // Sample rays through the open lower arc of the cedar on the same
+ // rendered triangles (not merely the walking collision heightfield).
+ const solid=new Set([0,1,8,10,20,23,26,30,35,36,41,43,52,66])
+ const samples=[]
+ for(const z of [-1.39,-1.10,-.75]) for(const u of [-.13,0,.13]){
+  const x=.14-.33*Math.sin(((z+1.42)/2.91)*Math.PI*.92)+u
+  const a=path(site.z)+site.d+(Math.cos(site.a)*x-Math.sin(site.a)*z)*site.s
+  const b=site.z+(Math.sin(site.a)*x+Math.cos(site.a)*z)*site.s
+  samples.push({x:a,z:b,rise:0})
+ }
+ const {vertices:V,indices:F}=mes
+ for(let q=0;q<F.length;q+=3){
+  const i=F[q]*STRIDE,j=F[q+1]*STRIDE,k=F[q+2]*STRIDE
+  if(!solid.has(V[i+6])) continue
+  const [a,b,c]=V.subarray(i,i+3),[e,f,g]=V.subarray(j,j+3),[h,m,n]=V.subarray(k,k+3)
+  const den=(e-a)*(n-c)-(g-c)*(h-a)
+  if(Math.abs(den)<1e-7) continue
+  for(const s of samples){
+   const u=((s.x-a)*(n-c)-(s.z-c)*(h-a))/den,v=((e-a)*(s.z-c)-(g-c)*(s.x-a))/den
+   if(u>=0&&v>=0&&u+v<=1)s.rise=Math.max(s.rise,b+u*(f-b)+v*(m-b)-groundY(s.x,s.z))
+  }
+ }
+ assert.ok(samples.every(s=>s.rise<.18),JSON.stringify(samples))
 })
