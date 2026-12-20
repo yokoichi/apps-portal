@@ -160,8 +160,15 @@ footer { margin-top:20px; font-size:13px; }
     touch-action:none; pointer-events:auto;
   }
   #pad i { width:43px; height:43px; pointer-events:none; border-radius:50%; background:#fafae8c9; box-shadow:0 3px 15px #0d1a1347; }
-  #hud .tools { flex-direction:column; }
-   #hint { position:absolute; left:0; right:0; max-width:none; text-align:center; bottom:128px; font-size:12px; }
+  body:not(.cover):not(.slides):not(.viewing) #hud {
+    display:grid; grid-template-columns:minmax(0, 1fr) auto;
+    grid-template-areas:"tools stick" "walking stick";
+    align-items:end; gap:6px 14px;
+  }
+  #pad { grid-area:stick; justify-self:end; }
+  #hud .tools { grid-area:tools; justify-self:start; flex-direction:row; gap:6px; }
+  #walkControls { grid-area:walking; position:static; translate:none; justify-self:start; gap:6px; }
+  #hint { position:absolute; left:0; right:0; bottom:calc(100% + 9px); max-width:none; text-align:center; font-size:12px; }
   #auto { padding:0 16px; min-height:46px; }
   #intro { left:var(--left); }
 }
@@ -185,7 +192,6 @@ footer { margin-top:20px; font-size:13px; }
   #stops button { padding:9px 10px; }
 }
 @media (max-width:460px) {
-  #walkControls { left:58%; flex-direction:column; gap:5px; }
   #pad { width:98px; height:98px; }
 }
 @media (max-width:359px) {
@@ -349,36 +355,14 @@ footer { margin-top:20px; font-size:13px; }
 }
 #lens svg { width:17px; height:17px; }
 @media (pointer:coarse) and (max-height:430px) {
-  #hud .tools { flex-direction:row; gap:5px; }
+  #hud .tools { gap:5px; }
 }
 
-/* A small side rail stays in place when the rest of the menus are hidden. */
+/* The keyboard-only scenery view still allows taking a photo. */
 #fieldRail {
-  position:absolute; z-index:2; right:max(10px,calc(env(safe-area-inset-right) + 6px)); top:46%;
-  width:96px; height:48px; translate:0 -50%; pointer-events:none;
+  position:absolute; z-index:2; right:var(--right); bottom:var(--hud-bottom);
+  pointer-events:none;
 }
-.cover #fieldRail,.slides #fieldRail { display:none; }
-#lookout {
-  width:100%; height:48px; padding:3px 4px; border-radius:13px; gap:3px;
-  flex-direction:column; white-space:nowrap; pointer-events:auto;
-  font-size:11.5px; font-weight:650; letter-spacing:.018em; line-height:1.15;
-  color:#f0f4e8; background:#0b201ded;
-}
-#lookout svg { width:18px; height:18px; }
-#lookout:hover,#lookout:focus-visible { background:#17342b; }
-#lookout:active { transform:none; background:#234537; }
-#observerControls {
-  position:absolute; top:calc(100% + 8px); right:0; left:0;
-  display:flex; justify-content:center; pointer-events:none;
-}
-#observerControls[hidden] { display:none; }
+.cover #fieldRail,.slides #fieldRail,#observerControls[hidden] { display:none; }
 #viewPhoto { pointer-events:auto; background:#0b201de5; }
 .viewing header,.viewing #hud,.viewing #notice,.viewing .shade { display:none; }
-#viewFromHelp { border:1px solid #214d3c37; margin-top:10px; padding:0 15px; }
-#viewFromHelp:hover { background:#dce7d9; }
-#viewFromHelp span { font:11px/1.2 ui-monospace,monospace; background:#234d3316; padding:3px 5px; border-radius:4px; }
-.slides #viewFromHelp { display:none; }
-@media (min-width:900px) and (pointer:fine) {
-  #fieldRail { right:max(18px,calc(env(safe-area-inset-right) + 10px));width:106px; }
-  #lookout { font-size:12px; }
-}

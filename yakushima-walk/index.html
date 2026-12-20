@@ -16,9 +16,9 @@
   <meta property="og:image" content="https://apps.yokoichi.jp/yakushima-walk/views/2.jpg?v=21">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./walk.css?v=20261219.3">
+  <link rel="stylesheet" href="./walk.css?v=20261220.2">
   <script type="module" src="./loading.js?v=1"></script>
-  <script type="module" id="walkEntry" src="./walk-entry.js?v=24"></script>
+  <script type="module" id="walkEntry" src="./walk-entry.js?v=25"></script>
 </head>
 <body class="cover" data-loading="network">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -31,8 +31,6 @@
     <symbol id="ic-level" viewBox="0 0 24 24"><path d="M3 6h7m5 0h6M3 12h13m4 0h1M3 18h3m5 0h10M10 3v6m6 0v6M6 15v6"/></symbol>
     <symbol id="ic-help" viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.46c-1.5.87-2 1.45-2 3.04M12 19h.01" stroke-width="2.1"/></symbol>
     <symbol id="ic-photo" viewBox="0 0 24 24"><path d="M3.5 7h4l2-3h5l2 3h4a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 20.5 20h-17A1.5 1.5 0 0 1 2 18.5v-10A1.5 1.5 0 0 1 3.5 7Z"/><circle cx="12" cy="13" r="4"/></symbol>
-    <symbol id="ic-menu-hide" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14m-5-10 3 3-3 3"/></symbol>
-    <symbol id="ic-menu-show" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14m-2-10-3 3 3 3"/></symbol>
     <symbol id="ic-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="ic-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
     <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
@@ -89,7 +87,7 @@
     <div id="hud">
       <div id="hint">
         <span class="desktop"><kbd>W A S D</kbd>／矢印キーで移動　 ドラッグで見回す　 ホイールで画角　 <kbd>空白</kbd> 自動歩行</span>
-        <span class="touch">左のスティックで移動　1本指で見回す　2本指で画角</span>
+        <span class="touch">右のスティックで移動　1本指で見回す　2本指で画角</span>
       </div>
       <div id="pad" role="group" aria-label="移動スティック"><i></i></div>
       <div id="walkControls" role="group" aria-label="自動歩行">
@@ -108,9 +106,6 @@
       <button id="previous" class="glass">前へ</button><button id="next" class="glass">次へ</button>
     </div>
     <div id="fieldRail">
-      <button class="glass" id="lookout" type="button" aria-controls="fieldMenu hud" aria-expanded="true">
-        <svg aria-hidden="true"><use href="#ic-menu-hide"/></svg><span id="menuLabel">メニュー非表示</span>
-      </button>
       <div id="observerControls" aria-label="景色を見るモード" hidden>
         <button class="glass circle" id="viewPhoto" type="button" aria-label="風景を撮る" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#ic-photo"/></svg></button>
       </div>
@@ -129,14 +124,13 @@
   <dialog id="helpDialog" aria-labelledby="helpTitle">
     <div class="dialogTop"><h2 id="helpTitle">歩き方</h2><button class="circle" aria-label="閉じる" data-close><svg aria-hidden="true"><use href="#ic-close"/></svg></button></div>
     <dl>
-      <dt>スマートフォン</dt><dd>左下のスティックで、画面に向かって前後左右に移動します。もう片方の指で画面をなぞると、歩きながら見回せます。</dd>
+      <dt>スマートフォン</dt><dd>右下のスティックで、画面に向かって前後左右に移動します。もう片方の指で画面をなぞると、歩きながら見回せます。</dd>
       <dt>パソコン</dt><dd>W・A・S・D または矢印キーで、見ている向きに合わせて前後左右に移動します。ドラッグ、または Q・E で見回せます。</dd>
       <dt>自動歩行</dt><dd>「自動歩行」かスペースキーで開始・停止。「1×」を押すと2倍、4倍、等速の順で切り替わります。太鼓岩で自動的に止まります。矢印のボタンで正面を向けます。</dd>
       <dt>画角を変える</dt><dd>画角ボタンで標準・望遠・広角を切り替えます。スマートフォンは2本指、PCはスクロールでも拡大・縮小できます。撮影にはその画角が反映されます。</dd>
       <dt>自然音</dt><dd>スピーカーで再生・停止。その隣の調整ボタンで音量を変えられます。音量を変えるだけでは再生しません。</dd>
-      <dt>景色と撮影</dt><dd>右端の「メニュー非表示」で、どこでも足を止めて景色を見回せます。同じ場所のボタンでメニューに戻れます。カメラはどちらの表示でも使えます。</dd>
+      <dt>景色と撮影</dt><dd>カメラのボタンで、今見ている景色を撮影できます。<span class="desktop"> Hキーで景色だけを表示し、HキーかEscキーで戻れます。</span></dd>
     </dl>
-    <button id="viewFromHelp" type="button">メニュー非表示 <span class="desktop">H</span></button>
     <p>地図と登山記録をもとに、道順を約6分に短縮・再構成しました。太鼓岩の遠景は屋久島の公開標高データを加工しています。登山案内や現在の通行情報ではありません。</p>
     <p><small lang="en" data-terrain-credit>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. / Contains modified Copernicus Sentinel data 2023</small> <small>法令または委任によりコペルニクス計画を担う機関は、Copernicus WorldDEM-30の利用について一切の責任を負いません。</small></p>
     <footer class="sources">

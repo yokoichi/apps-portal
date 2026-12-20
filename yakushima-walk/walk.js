@@ -9,7 +9,7 @@ import {terrainAttribution,withTerrainAttribution} from './terrain-credit.js?v=2
 
 const $=selector=>document.querySelector(selector)
 for(const label of document.querySelectorAll('[data-terrain-credit]'))label.textContent=terrainAttribution
-const canvas=$('#scene'),pad=$('#pad'),body=document.body,menuButton=$('#lookout')
+const canvas=$('#scene'),pad=$('#pad'),body=document.body
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const view={z:0,offset:0,yaw:0,pitch:0,step:0,zoom:1}
 const keys=new Set(),lookPoints=new Map()
@@ -138,7 +138,7 @@ for(const dialog of document.querySelectorAll('dialog')){
   })
   dialog.addEventListener('close',()=>{
     last=0;prevDraw=-1
-    if(started&&!slides)(viewing?(dialog.id==='photoDialog'?$('#viewPhoto'):menuButton):canvas).focus({preventScroll:true})
+    if(started&&!slides)(viewing&&dialog.id==='photoDialog'?$('#viewPhoto'):canvas).focus({preventScroll:true})
   })
 }
 $('#start').addEventListener('click',()=>{
@@ -299,22 +299,10 @@ function setViewing(next){
   setVolumePanel(false)
   viewing=next
   body.classList.toggle('viewing',next)
-  menuButton.setAttribute('aria-expanded',String(!next))
-  menuButton.querySelector('use').setAttribute('href',next?'#ic-menu-show':'#ic-menu-hide')
-  $('#menuLabel').textContent=next?'メニュー表示':'メニュー非表示'
   $('#observerControls').hidden=!next
-  if(started&&!slides){
-    const focused=document.activeElement
-    if(menuButton===focused||focused?.closest('#fieldMenu,#hud,#observerControls,#helpDialog'))menuButton.focus({preventScroll:true})
-    else canvas.focus({preventScroll:true})
-  }
+  if(started&&!slides)canvas.focus({preventScroll:true})
   prevDraw=-1
 }
-menuButton.addEventListener('click',()=>{setViewing(!viewing);menuButton.focus({preventScroll:true})})
-$('#viewFromHelp').addEventListener('click',()=>{
-  $('#helpDialog').close()
-  setViewing(true);menuButton.focus({preventScroll:true})
-})
 $('#viewPhoto').addEventListener('click',()=>$('#photo').click())
 window.addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!volumePanel.hidden){
