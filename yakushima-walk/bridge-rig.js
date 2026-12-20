@@ -60,6 +60,19 @@ function tower(m,p,side,{path,groundY},phase){
     m.box([xx+dx,top+.044,bank+dz],.042,.041,.041,FIXING,1.04)
 }
 
+// The handline is secured to each round post, not merged through it.
+// A tapered galvanized sleeve wraps the wire, with the pin on the outside.
+function handlineClip(m,p,side,h){
+  const at=(dx,dy,dz)=>[p[0]+side*dx,p[1]+h+dy,p[2]+dz]
+  const tone=.71+.065*Math.sin(p[2]*1.63+side*.62+h)
+  m.tube([at(0,0,-.062),at(0,0,-.036),at(0,0,.034),at(0,0,.062)],
+    [.022,.038,.037,.022],ZINC,8,tone,0,.2)
+  // The solid ear bridges the post and pin even when the cable slopes.
+  m.box(at(.020,-.015,0),.043,.050,.062,ZINC,tone*.87)
+  m.tube([at(.019,-.019,0),at(.041,-.019,0),at(.048,-.019,0),at(.050,-.019,0)],
+    [.012,.016,.015,.001],FIXING,6,tone*.90,0,0)
+}
+
 export function bridgeStation(m,z,env){
   const {path,floor}=env
   // Keep original chunk RNG sequence for the bank's trees: extra metal
@@ -86,6 +99,9 @@ export function bridgeStation(m,z,env){
         m.tube([up(p,h),up(line(p,end,t),h-fall),up(end,h)],
           [handWire,handWire,handWire],CABLE,10,.98,0,side*.275+h*.62)
       }
+    }
+    if(z>55&&z<railEnd){
+      for(const h of [1,.49])handlineClip(m,p,side,h)
     }
     if(z===55||z===railEnd){
       for(const h of [1,.49])m.box(up(p,h),.087,.084,.114,FIXING,.93)

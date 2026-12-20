@@ -36,7 +36,7 @@ import {packKuguriTimbers,protectsCedarFooting} from './kuguri-timber.js?v=20261
 import {plank,approachZ,boardwalkAt} from './board-grain.js?v=20261219.1'
 import {packRidgeCedarRoot} from './scramble-buttress.js?v=20261219.2'
 import {packEntryEnd,packEntryRailCoupling,packEntryBeam,packEntryPost} from './entry-rail.js?v=20261219.3'
-import {bridgeStation,approachRail} from './bridge-rig.js?v=20261219.1'
+import {bridgeStation,approachRail} from './bridge-rig.js?v=20261221.1'
 export const SPAN = 24, DETAIL_SPAN = 10, STRIDE = 10
 const wetFace=kind=>kind===4||kind===24||kind===27||kind===75
 // Submission order matters only for the partially transparent water layer.
@@ -1744,10 +1744,14 @@ function wetWood(m,z,low){
         }
         m.box(shift(p,-s*.015,1.016,0),.151,.046,.147,22,.72,R()*.06)
       }else{
+        const n=m.n,face=m.m
         for(const h of [.49,1.002]){
           m.box(shift(p,0,h,0),.087,.099,.098,material,1.08)
           m.rock(shift(p,-s*.048,h,0),.017,.026,.024,FIXING,.78,5)
         }
+        // Consume the established RNG sequence but only keep the old
+        // dressing at the terminals; the real collar owns interior posts.
+        if(z>55&&z<89){m.n=n;m.m=face}
       }
     }
   }

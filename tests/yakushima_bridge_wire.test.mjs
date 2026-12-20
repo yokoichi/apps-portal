@@ -66,3 +66,27 @@ test('close bridge wires have bounded corrosion and reflected warmth without tin
  assert(Math.max(...states)-Math.min(...states)>.12)
  assert(wireWeathering(.30,72.7,.7,.2,.2)<wireWeathering(.30,72.7,.7,.78,.9))
 })
+
+test('handwire collars fit both rails at interior posts without narrowing the deck',()=>{
+  for(const z of [56,61,72,86,88])for(const s of [-1,1])for(const h of [.49,1]){
+    const {runs}=read(z),x=path(z)+s*.675,y=floor(z)+h
+    const q=runs.find(c=>c.kind===59&&c.points.length===4&&near(c.points[1][0],x)&&near(c.points[1][1],y)&&near(c.points[0][2],z-.062))
+    assert.ok(q, `missing sleeve at ${z} side ${s} height ${h}`)
+    assert.ok(q.r[0]<=.023&&q.r[1]>.029&&q.r[1]<.048&&near(q.points[3][2],z+.062))
+    assert.ok(q.points.every((p,i)=>Math.abs(p[0]-path(p[2]))-q.r[i]>.61))
+    assert.ok(runs.some(c=>c.kind===22&&c.r[0]===.012&&near(c.points[0][1],y-.019)&&near(c.points[0][0],x+s*.019)))
+  }
+})
+
+test('close bridge dressing no longer adds a second box over the handwire collars',async()=>{
+ const {closeDetail,STRIDE}=await import('../yakushima-walk/world.js')
+ const V=closeDetail(6).vertices
+ let legacy=0
+ for(let j=0;j<V.length;j+=STRIDE){
+  const [x,y,z,,,,kind]=V.subarray(j,j+7)
+  if(kind!==22||z<=61||z>=69)continue
+  const d=Math.abs(x-path(z)),h=y-floor(z)
+  if(d>.60&&d<.78&&(Math.abs(h-.49)<.077||Math.abs(h-1)<.077))legacy++
+ }
+ assert.equal(legacy,0)
+})
