@@ -1,3 +1,4 @@
+import {mossStoneWeight,seatMossStone,treadStonePose} from './moss-stone-seat.js?v=20261221.0'
 import {closeTreeTips,packBranchTips} from './branch-tips.js?v=20261220.1'
 import {roundFordHorizon} from './ford-horizon.js?v=20261219.3'
 import {clearOfClimbTrunks,packClimbOutcrop} from './climb-outcrop.js?v=20261219.3'
@@ -176,6 +177,10 @@ export class Mesh {
     const seed=this.R()*8,rough=kind===STEP?.14:.21
     const a0=this.R()*.72-.36
     const levels=detail>=10?7:detail>=7?5:3
+    // The stones along this narrow glade should meet soil at the edge,
+    // rather than end in hard, dark wedges cutting into the path.
+    const softened=kind===ROCK&&(seat==='ground'||seat==='rockbank')
+      ?mossStoneWeight(x-path(z),z,rx):0
     const etched=[]
     for(let k=0;k<=levels;k++){
       const angle=(k/levels-.5)*PI
@@ -228,6 +233,10 @@ export class Mesh {
           }
           const uplift=max(0,bed-g-.38);
           if(uplift>.05)p[1]=min(p[1],g+.32+ry*(.38+.24*max(.0,f)))
+        }
+        if(softened>.001){
+          const q=seatMossStone(p,[x,y,z],f,ry,softened,groundY)
+          p[0]=q[0];p[1]=q[1];p[2]=q[2]
         }
         const n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
         this.point(p,n,kind,shade*(.70+.3*f),seed,f)
@@ -1092,8 +1101,10 @@ function footway(m,base) {
         const side=Q()<.5?-1:1,d=side*(.51+Q()*.63)
         if(Q()>.29-exposure*.22){
           const r=.15+Q()**1.62*.42,h=r*(.44+.23*Q())
-          m.rock(onGround([centre+d,0,z],-h*(.51+Q()*.31)),r,h,r*(.66+.65*Q()),
-            ROCK,.66+.22*Q(),8,.27)
+          const sink=h*(.51+Q()*.31),stretch=r*(.66+.65*Q()),shade=.66+.22*Q()
+          const q=treadStonePose(d,z,r,h,stretch)
+          m.rock(onGround([path(q.z)+q.d,0,q.z],-sink-q.sink),q.rx,q.ry,q.rz,
+            ROCK,shade,8,.27)
         }
         if(Q()>.73&&exposure>.43){
           const trace=(q,t,lift)=>onGround([path(z+t)+q,0,z+t],lift)
