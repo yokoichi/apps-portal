@@ -1,3 +1,4 @@
+import {pebbleContactGLSL} from './pebble-contact.js?v=20261221.1'
 import {groveLeafGLSL} from './grove-leaf-shade.js?v=20261221.1'
 import {summitStoneGLSL} from './summit-stone-skin.js?v=20261221.0'
 import {summitReliefGLSL} from './summit-relief-light.js?v=20261221.0'
@@ -173,6 +174,7 @@ ${grovePenumbraGLSL}
 ${entryDeckRainGLSL}
 ${satsukiDeckGLSL}
 ${groveLeafGLSL}
+${pebbleContactGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}${rainTrackGLSL}${rootFinishGLSL}
@@ -1863,6 +1865,13 @@ void main(){
     base=mix(base,foliage*(.79+.36*shroom),groveShade*plantLike*trampling*(.28+.32*stainSpread));
     wetness*=1.-groveShade*plantLike*.29*matt;
     rough=mix(rough,.79,groveShade*plantLike*matt*.43);
+  }
+  float pebblePatina=kind==20?grovePebblePatina(p.z,dist,uv.y,.53*tile.r+.47*fine.g):0.;
+  if(pebblePatina>.002){
+    // Darkened, earth-stained footing. Light chips at the crown remain.
+    base*=mix(vec3(1.),vec3(.53,.61,.55),pebblePatina);
+    rough=mix(rough,.77,pebblePatina*.57);
+    gloss*=1.-.47*pebblePatina;
   }
   vec4 bridgeFinish=kind==29?satsukiDeck(p,uv,original,dist,fine,tile):vec4(0.);
   if(bridgeFinish.w>.002){
