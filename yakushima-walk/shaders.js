@@ -32,7 +32,7 @@ import {sceneLight} from './scene-light.js?v=20261218.3'
 // scene-linear light, then compress highlights for ordinary sRGB screens.
 import {SCRAMBLE_START,SCRAMBLE_END} from './trail.js?v=7'
 import {summitAtmosphere} from './summit-atmosphere.js?v=20261219.2'
-import {waterOptics} from './optics.js?v=20261219.3'
+import {waterOptics} from './optics.js?v=20261221.2'
 import {materialLight,contactLight} from './lighting.js?v=8'
 import {cloudVolume,cloudFormation} from './atmosphere.js?v=20261218.3'
 const camera = `
