@@ -26,8 +26,20 @@ export function nearCardSite(p,angle,length,kind,path,floor){
  if(length<.8||length>3.2)return false
  return targets.some(([Z,D,H,A,K])=>kind===K&&abs(z-Z)<.085&&abs(d-D)<.09&&abs(h-H)<.10&&abs(angle-A)<.13)
 }
-function blade(m,origin,angle,size,tipRise,roll,tone,variant,free){
- const profile=LAMINAE[variant],direction=unit([cos(angle),tipRise,sin(angle)]),
+// Keep the authored blade perimeter and double curvature at medium eye
+// distance, skipping alternate longitudinal rows rather than replacing it
+// with a flat leaf card. The closest authored leaves are unchanged.
+const COMPACT=LAMINAE.map(profile=>{
+ const count=profile.p.length/3-1,rows=[0,Math.round(count*.25),Math.round(count*.5),Math.round(count*.75),count]
+ const p=[],uv=[],t=[]
+ for(const r of rows)for(let j=0;j<3;j++){p.push(profile.p[r*3+j]);uv.push(profile.uv[r*3+j])}
+ for(let r=0;r<rows.length-1;r++)for(let k=0;k<2;k++){
+  const j=r*3+k;t.push([j,j+1,j+4],[j,j+4,j+3])
+ }
+ return {p,uv,t}
+})
+function blade(m,origin,angle,size,tipRise,roll,tone,variant,free,compact=false){
+ const profile=(compact?COMPACT:LAMINAE)[variant],direction=unit([cos(angle),tipRise,sin(angle)]),
    edge=unit([-sin(angle),roll,cos(angle)])
  let N=unit(cross(direction,edge));if(N[1]<0)N=mul(N,-1)
  const petiole=add(origin,direction,size*.09),axis=mul(direction,size*.91),width=size*(.235+.065*sin(variant*2.21+roll))
@@ -47,7 +59,7 @@ function blade(m,origin,angle,size,tipRise,roll,tone,variant,free){
  for(const [a,b,c] of profile.t)m.tri(base+a,base+b,base+c)
  return 1
 }
-export function actualCardBranches(m,p,a,L,W,rise,shade,bend,env){
+export function actualCardBranches(m,p,a,L,W,rise,shade,bend,env,compact=false){
  const {path,floor,limit}=env,free=([x,y,z])=>y>floor(z)+2.48||abs(x-path(z))>limit(z)+.42
  const seed=Math.round(p[0]*8197+p[2]*6517+a*7323)
  let s=seed>>>0
@@ -66,13 +78,13 @@ export function actualCardBranches(m,p,a,L,W,rise,shade,bend,env){
   const tip=[root[0]+cos(angle+side*.21)*reach,root[1]+y-.065,root[2]+sin(angle+side*.21)*reach]
   if(![root,mid,tip].every(free))continue
   m.tube([root,mid,tip],[.011,.006,.0023],44,4,shade*.88,0,angle)
-  const count=10+(j%2===0?2:0)
+  const count=(compact?8:10)+(j%2===0?2:0)
   for(let k=0;k<count;k++){
    const t0=.08+(k+.2)/count*.91,pt=t0<.56?mix(root,mid,t0/.56):mix(mid,tip,(t0-.56)/.44)
    const h=angle+(k%2?1:-1)*(.53+.51*R())+side*.17*t0
    const size=(.115+.105*R())*(.78+.26*sin(t0*PI))*min(1.19,max(.83,L*.61))
    const ink=shade*(.70+.38*R()),tilt=-.29+.56*R(),roll=-.53+1.06*R()
-   kept+=blade(m,pt,h,size,tilt,roll,ink,(j+k)%LAMINAE.length,free)
+   kept+=blade(m,pt,h,size,tilt,roll,ink,(j+k)%LAMINAE.length,free,compact)
   }
  }
  return kept

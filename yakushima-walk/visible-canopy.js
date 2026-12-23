@@ -3,11 +3,21 @@
 import {visibleCanopyTargets} from './visible-canopy-targets.js?v=20261224.1'
 import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261220.1'
 const {sin,cos,abs,min,max,PI}=Math
-export function visibleCanopySite(p,a,L,k,path,floor){
- const z=p[2],d=p[0]-path(z),h=p[1]-floor(z)
- return visibleCanopyTargets.some(([Z,D,H,A,X,K])=>k===K&&abs(z-Z)<.025&&abs(d-D)<.03&&abs(h-H)<.03&&abs(a-A)<.03&&abs(L-X)<.04)
+// Quantized z buckets avoid a route-wide scan for every distant card.
+const byZ=new Map()
+for(const r of visibleCanopyTargets){
+ const k=Math.floor(r[0]*10)
+ const q=byZ.get(k)??[];q.push(r);byZ.set(k,q)
 }
-export function actualCedarCard(m,p,angle,L,W,rise,shade,bend,env){
+export function visibleCanopyTier(p,a,L,k,path,floor){
+ const z=p[2],cell=Math.floor(z*10),d=p[0]-path(z),h=p[1]-floor(z)
+ for(let i=cell-1;i<=cell+1;i++)for(const [Z,D,H,A,X,K,tier=2] of byZ.get(i)??[]){
+   if(k===K&&abs(z-Z)<.025&&abs(d-D)<.03&&abs(h-H)<.03&&abs(a-A)<.03&&abs(L-X)<.04)return tier
+ }
+ return 0
+}
+export const visibleCanopySite=(...args)=>visibleCanopyTier(...args)>0
+export function actualCedarCard(m,p,angle,L,W,rise,shade,bend,env,compact=false){
  const {path,floor,limit,groundY}=env
  const free=([x,y,z])=>y>floor(z)+2.69||abs(x-path(z))>limit(z)+.43
  const finalFree=([x,y,z])=>(!groundY||y>groundY(x,z)+.05)&&(y>floor(z)+2.66||abs(x-path(z))>limit(z)+.41)
@@ -20,7 +30,7 @@ export function actualCedarCard(m,p,angle,L,W,rise,shade,bend,env){
  const seed=Math.round(p[0]*2363+p[2]*5731+angle*9313)
  let n=0,R=seed>>>0
  const rand=()=>((R=Math.imul(R,1664525)+1013904223>>>0)/4294967296)
- const count=L<1.0?5:8
+ const count=L<1.0?(compact?4:5):(compact?6:8)
  for(let j=0;j<count;j++){
    const t=.12+j/(count-.45)*.86,origin=at(t),side=j%2?1:-1
    const a=angle+side*(.62+.61*rand())+(j===count-1?-.36*side:0)
@@ -30,7 +40,7 @@ export function actualCedarCard(m,p,angle,L,W,rise,shade,bend,env){
    // Back the actual individual needles with small curved sprig
    // silhouettes on the same woody shoot, never with a metre-wide
    // horizontal sheet. This preserves crown volume when seen below.
-   const tuftCount=L<1.0?2:3
+   const tuftCount=compact||L<1.0?2:3
    for(let k=0;k<tuftCount;k++){
      const t0=.24+k*.265,h=a+(t0*t0)*.34
      const root=[origin[0]+cos(h)*scale*t0*.36,
