@@ -1,3 +1,4 @@
+import {summitNearBounceGLSL} from './summit-near-bounce.js?v=20261224.1'
 import {humusDetailGLSL} from './humus-detail.js?v=20261224.1'
 import {fordStepGLSL} from './ford-step-profile.js?v=20261224.1'
 import {shadowToeGLSL} from './shadow-toe.js?v=20261224.1'
@@ -352,6 +353,7 @@ ${valleyLandGLSL}
 ${ridgeLightGLSL}
 ${summitAirGLSL}
 ${summitReliefGLSL}
+${summitNearBounceGLSL}
 ${summitStoneGLSL}
 ${crownReliefGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
@@ -510,6 +512,14 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     float gorge=smoothstep(.18,.79,(1.-slope.y)*.46+cloudShade*.29+standPatch*.25);
     float shadedSlope=.41+.59*(1.-reliefLight);
     trees=ridgeReliefTint(trees,midAir*shadedSlope,gorge,standPatch,incident);
+  }
+  if(kind==48){
+    // Low near-canopy lobes must feel illuminated by the valley's
+    // diffuse sky, even when their direct face is in deep shade.
+    float bounce=summitNearBounce(dist,strike,aboveTree,openAnbo);
+    float exposure=.45+.55*smoothstep(.14,.77,slope.y);
+    vec3 shadeTint=mix(vec3(.017,.035,.028),vec3(.036,.065,.043),forestPatch);
+    trees+=shadeTint*bounce*exposure*(.72+.28*micro);
   }
   float aerial=1.-exp(-dist*.00106);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
@@ -2173,12 +2183,34 @@ void main(){
   }
   // In contact shadow, ambient bounce from the real earth is still
   // present on the exposed wooden crown. Avoid a pitch-black ribbon.
+  // Nearby small dry granite shows damp umber at contact, while its
+  // hard quartz crown can remain pale. Use a shared soil-color field
+  // along the moss path rather than applying an identical gray tint.
+  if((kind==1||kind==52)&&dist<18.&&p.z>270.&&p.z<318.){
+    float stonePath=4.*sin(p.z*.071)-1.65*sin(p.z*.139)+6.*sin(p.z*.034);
+    float dryEdge=1.-smoothstep(1.60,2.46,abs(p.x-stonePath));
+    float contact=(1.-smoothstep(.13,.78,original.y))*.70+.30*smoothstep(.27,.78,coarse);
+    float tint=dryEdge*contact*(1.-smoothstep(9.,18.,dist))*(1.-moss);
+    vec3 soil=mix(vec3(.245,.225,.181),vec3(.453,.411,.337),.55*tile.r+.45*fine.r);
+    base=mix(base,soil,tint*.36);
+  }
   if(kind==31&&dist<16.){
     float crown=rootSkinWeight(p.z,dist,original.y,moss);
     vec3 wood=wornRootSkin(uv,fine.r,coarse,tile.g);
     base=mix(base,max(wood,base*.97),crown*.81);
     fill+=vec3(.184,.156,.120)*crown*(.70+.30*top)*(1.-.45*beam);
     rough=mix(rough,.78,crown*.44);
+    // Weathered root crowns along the walked moss-valley soil retain
+    // the damp bark grain but show a little mineral soil rubbed into it.
+    float rootPath=4.*sin(p.z*.071)-1.65*sin(p.z*.139)+6.*sin(p.z*.034);
+    float runner=smoothstep(274.,279.,p.z)*(1.-smoothstep(315.,321.,p.z))*
+      (1.-smoothstep(1.35,2.87,abs(p.x-rootPath)))*smoothstep(.08,.68,original.y);
+    float grit=smoothstep(.24,.77,.55*tile.g+.31*fine.r+.14*coarse);
+    vec3 dusty=mix(vec3(.30,.24,.16),vec3(.43,.36,.24),fine.r);
+    vec3 treadWood=mix(wood*vec3(.94,.96,.94),dusty,.16*grit);
+    base=mix(base,max(treadWood,base*.96),runner*.68);
+    fill+=vec3(.060,.049,.031)*runner*(1.-.58*beam);
+    rough=mix(rough,.83,runner*.41);
   }
   float gradeLight=kind==24&&lightness>1.10?.99:lightness;
   vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*gradeLight*gradeLight+windowReflection;

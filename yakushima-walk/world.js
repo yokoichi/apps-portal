@@ -1,3 +1,4 @@
+import {soilStainedStone} from './moss-stone-palette.js?v=20261224.1'
 import {cedarGrowthWarp} from './cedar-bark-fissures.js?v=20261224.1'
 import {fordStepContour} from './ford-step-profile.js?v=20261224.1'
 import {ravineDepthCanopy,ravineDepthSite,ravineCedarLeader,ravineLeaderSite,ravineCrownPose} from './ravine-depth-canopy.js?v=20261224.1'
@@ -197,6 +198,8 @@ export class Mesh {
     // rather than end in hard, dark wedges cutting into the path.
     const softened=kind===ROCK&&(seat==='ground'||seat==='rockbank')
       ?mossStoneWeight(x-path(z),z,rx):0
+    const stained=(kind===ROCK||kind===GRAVEL||kind===PEBBLE)&&seat==='ground'&&rim<.48&&
+      rx>.037&&rx<.61&&z>270&&z<318&&abs(x-path(z))<4.2&&!wetBank(x-path(z),z,.30)
     const etched=[],rockStart=this.n,rockFirst=this.m
     for(let k=0;k<=levels;k++){
       const angle=(k/levels-.5)*PI
@@ -264,7 +267,7 @@ export class Mesh {
           p[0]=q[0];p[1]=q[1];p[2]=q[2]
         }
         const n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
-        this.point(p,n,kind,shade*(.70+.3*f),seed,f)
+        this.point(p,n,kind,shade*(.70+.3*f)*(stained?soilStainedStone(seed,f):1),seed,f)
         if(rim&&f>.24&&f<.99&&sin(a*3.7+k/2+seed)>-.38)etched.push([p,n])
         if(k){const p=base+i,q=base+(i+1)%detail;this.cell(p-detail,q-detail,q,p)}
       }

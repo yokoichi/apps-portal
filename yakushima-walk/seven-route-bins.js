@@ -8,11 +8,14 @@ export const mossTile=(i,span)=>i*span>=288&&(i+1)*span<=336
 // Reuse the same conservative bins beyond the moss forest through the
 // steep approach, where the longer native mobile walk exceeded 30fps.
 export const lateRouteTile=(i,span)=>i*span>=336&&(i+1)*span<=552
+// Avoid any extra work on the entrance tile; use the same opaque bins
+// for the side-facing river, bridge and early woods from the next tile.
+export const earlyRouteTile=(i,span)=>i*span>=24&&(i+1)*span<=216
 const columns=5,rows=3,slots=columns*rows
 const centerBin=x=>x< -12?0:x< -5?1:x<5?2:x<12?3:4
 
 export function partitionSevenRoute(tile,i,span,stride){
- if(!sevenTile(i,span)&&!mossTile(i,span)&&!lateRouteTile(i,span))return tile
+ if(!sevenTile(i,span)&&!mossTile(i,span)&&!lateRouteTile(i,span)&&!earlyRouteTile(i,span))return tile
  const {vertices,indices}=tile,{ordered,opaque}=packLayers(vertices,indices)
  const firstZ=i*span, center=path(firstZ+.5*span),tag=new Uint8Array(opaque/3)
  const counts=new Uint32Array(slots)

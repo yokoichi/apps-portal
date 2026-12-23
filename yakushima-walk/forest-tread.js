@@ -31,7 +31,8 @@ function bend(points,t){
    (-a[i]+3*v-3*c[i]+d[i])*u*u*u)*.5)
 }
 export function mossRootBands(points,radii,groundY,phase,compact=false){
- const total=compact?(points.length>=5?8:5):points.length>=5?18:10,h=compact?5:8
+ const fineRunner=!compact&&points.length>=5&&points[0][2]>274&&points[0][2]<320
+ const total=compact?(points.length>=5?8:5):points.length>=5?(fineRunner?28:18):10,h=compact?5:8
  const out=[]
  for(let i=0;i<=total;i++){
    const t=i/total,p=bend(points,t),a=bend(points,Math.max(0,t-.025)),b=bend(points,Math.min(1,t+.025))
@@ -40,15 +41,18 @@ export function mossRootBands(points,radii,groundY,phase,compact=false){
    const run=Math.hypot(b[0]-a[0],b[2]-a[2])||1
    const vx=(b[2]-a[2])/run,vz=(a[0]-b[0])/run
    const w=r*(.99+.16*Math.sin(phase+t*13.1))+.018
+   const cinch=fineRunner?.87+.13*Math.sin(phase*1.17+t*21.7):1
    const env=smooth(0,.142,t)*(1-smooth(.71,1,t))
    const above=Math.max(0,p[1]-groundY(p[0],p[2]))
    const loft=Math.min(.192,above*.48+r*(.99+.32*(1-t))+.019)*env
    const row=[]
    for(let k=0;k<=h;k++){
-     const v=2*k/h-1,along=v*w*(1+.12*Math.sin(v*6.1+t*17+phase))
+     const v=2*k/h-1,along=v*w*cinch*(1+.12*Math.sin(v*6.1+t*17+phase))
      const x=p[0]+along*vx,z=p[2]+along*vz,soil=groundY(x,z)
-     const shape=Math.pow(Math.max(0,1-Math.abs(v+.091*Math.sin(t*12+phase)*(1-Math.abs(v)))),1.49)
+     const q=Math.abs(v+.091*Math.sin(t*12+phase)*(1-Math.abs(v)))
+     const shape=fineRunner?Math.pow(Math.max(0,1-q*q),1.52):Math.pow(Math.max(0,1-q),1.49)
      let exposed=loft*shape*(.93+.18*Math.cos(v*8+t*17+phase))
+     if(fineRunner)exposed*=.86+.19*Math.sin(t*25.8+phase*.81)+.11*Math.cos(t*41.2+phase)
      if(Math.abs(x-path(z))<limit(z)+.05)exposed=Math.min(exposed,.116,Math.max(0,floor(z)+.119-soil))
      row.push([x,soil-.047+exposed,z])
    }
@@ -64,7 +68,7 @@ function mossRoot(m,points,radii,shade,groundY,phase,compact=false){
    const a=r.map((v,k)=>v-l[k]),b=after.map((v,k)=>v-before[k])
    const n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
    const d=(Math.hypot(...n)||1)*(n[1]<0?-1:1)
-   const v=m.point(p,n.map(x=>x/d),31,shade*(.94+.083*Math.cos(j*.91+.37*i+phase)),phase+(j/(N-1))*.72,i*.113)
+   const v=m.point(p,n.map(x=>x/d),31,shade*(.94+.083*Math.cos(j*.91+.37*i+phase))*(rows.length>20?1.07:1),phase+(j/(N-1))*.72,i*.113*(rows.length>20?18/(rows.length-1):1))
    if(j&&i)m.cell(v-N-1,v-N,v,v-1)
  }
  return rows
