@@ -1,4 +1,5 @@
 import {summitSkyColorGLSL} from './summit-sky-color.js?v=20261224.1'
+import {cardGlareGLSL} from './card-glare.js?v=20261224.1'
 import {distantForestSilhouetteGLSL} from './distant-forest-silhouette.js?v=20261224.1'
 import {summitSideGraniteGLSL} from './summit-side-granite.js?v=20261224.1'
 import {rillGraniteGLSL} from './moss-rill-rock.js?v=20261224.1'
@@ -204,7 +205,7 @@ uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix;
-${camera}${light}${leaves}${needlePigmentGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
+${camera}${light}${leaves}${needlePigmentGLSL}${cardGlareGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
@@ -2414,6 +2415,10 @@ void main(){
   if(mature)exposed*=.26+.22*barkWet;
   if(kind==50)exposed*=.54+.43*bladeWet;
   if(leaf)exposed*=1.+treeGap*max(0.,skyBounce)*.23;
+  if(kind==6||kind==25||kind==40){
+    float optical=kind==6?crownOptics:kind==25?needleOptics:broadleafOptics;
+    exposed*=nearCardGloss(kind,dist,optical,facingView);
+  }
   if(kind==26||kind==41||kind==36)exposed*=1.+treeGap*coat*.48;
   c+=exposed*beam*seamShade*min(vec3(1.29),spec*vec3(2.91,2.37,1.69));
   if(leafDew>.01){
@@ -2496,9 +2501,9 @@ void main(){
   mist=mix(mist,1.,smoothstep(37.5,52.,dist)*(1.-openness));
   vec3 fog=distantForestFog(opaqueGroveFog(humid,lee,ravineAir,facing),p,N,dist,riverAir,openness,kind,lightness);
   col=mix(col,fog,mist);
-  if((kind==25||kind==40)&&dist<26.){
+  if((kind==6||kind==25||kind==40)&&dist<26.){
     float pale=paleCardWeight(kind,dist,col,mist);
-    float leafDepth=kind==25?needleOptics:broadleafOptics;
+    float leafDepth=kind==6?crownOptics:kind==25?needleOptics:broadleafOptics;
     float seams=smoothstep(.13,.79,leafDepth)*(.68+.32*fine.r);
     float plant=pale*(.78+.22*seams)*(1.-.26*beam);
     vec3 pigment=col*mix(vec3(.64,.84,.62),vec3(.79,.94,.75),seams);
