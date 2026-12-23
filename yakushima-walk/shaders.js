@@ -1,3 +1,4 @@
+import {summitSideGraniteGLSL} from './summit-side-granite.js?v=20261224.1'
 import {rillGraniteGLSL} from './moss-rill-rock.js?v=20261224.1'
 import {summitInterlockGLSL} from './summit-interlock.js?v=20261224.1'
 import {summitClearGLSL} from './summit-clear-window.js?v=20261224.1'
@@ -374,6 +375,7 @@ ${summitAirGLSL}
 ${summitReliefGLSL}
 ${summitNearBounceGLSL}
 ${summitStoneGLSL}
+${summitSideGraniteGLSL}
 ${crownReliefGLSL}
 ${summitCrownTissueGLSL}
 ${summitInterlockGLSL}
@@ -889,6 +891,16 @@ void main(){
         moss*=rockTongue;
         gloss*=rockTongue;
         wetness*=rockTongue;
+        float snagSide=snagShoulderWeight(p,dist);
+        if(snagSide>.004){
+          float mossSide,dampSide;
+          vec3 shaped=snagSideGranite(p,N,fine,tile,coarse,mossSide,dampSide);
+          base=mix(base,shaped,snagSide*.94);
+          moss=max(moss,mossSide*snagSide);
+          wetness=max(wetness,dampSide*snagSide);
+          rough=mix(rough,.68,snagSide);
+          scan=mix(scan,.54,snagSide);
+        }
         layer=mix(1.,0.,step(.49,rockTongue));
         scan*=.22+.53*rockTongue;
       }
