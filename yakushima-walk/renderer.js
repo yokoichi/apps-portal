@@ -1,3 +1,4 @@
+import {farPreviewRange,farPreviewMesh} from './ravine-far-preview.js?v=20261224.1'
 import {GROUND_H,groundContactNear,loadGroundContact,combineGroundContact} from './ground-contact.js?v=20261224.1'
 import {barkDetailNear} from './bark-detail.js?v=20261224.1'
 import {loadYoungFern,placeYoungFern,youngFernNear,youngFernSites} from './young-fern.js?v=20261224.1'
@@ -516,7 +517,7 @@ export function createRenderer(canvas) {
     }
     if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*first)
   }
-  const cache=new Map(),detail=new Map(),forest=new Map()
+  const cache=new Map(),detail=new Map(),forest=new Map(),farPreviews=new Map()
   let mountains=null,anchor=null,scale=1,lowest=null
   let summitTask=null,summitData=null,summitIsTerrain=false,canopyTexture=null
   let summitCrownData=null,summitTrees=null
@@ -909,6 +910,20 @@ export function createRenderer(canvas) {
     }
     walkZ=z
   }
+  function prepareFarPreview(z,center){
+    const wanted=[farPreviewRange(z,center,1),farPreviewRange(z,center,-1)].filter(i=>i!==null&&!cache.has(i))
+    for(const [i,preview] of farPreviews)if(!wanted.includes(i)||preview.epoch!==epoch){
+      dispose(preview.mesh);farPreviews.delete(i)
+    }
+    for(const i of wanted){
+      const ticket=queuedTiles.get(i)
+      if(farPreviews.has(i)||!ticket)continue
+      const mesh=farPreviewMesh(ticket)
+      if(mesh.indices.length)farPreviews.set(i,{mesh:upload(mesh),epoch})
+      // Stagger GPU upload: only one new silhouette packet in a frame.
+      break
+    }
+  }
   function prepare(z,low){
     if(yakusugiNear(z))landmarkTreesReady()
     if(namedTreesNear(z))namedTreesReady()
@@ -939,6 +954,7 @@ export function createRenderer(canvas) {
         shadow:side.shadow.indices.length?upload(side.shadow):null})
       forest.set(i,sides)
     }
+    prepareFarPreview(z,center)
     // No summit network or terrain allocation during the forest walk.
     // Preload after the saddle; retain the former vista for offline visits.
     if(z>450&&!summitIsTerrain)summitReady()
@@ -1202,6 +1218,14 @@ export function createRenderer(canvas) {
       for(const tile of forest.get(i)??[])
         if(canopyVisible(tile.bounds,eye,F,R,U,focal*h/w,focal))paint(tile.mesh)
     }
+    if(farPreviews.size){
+      gl.uniform1f(terrain.u.farPreview,1)
+      for(const [i,preview] of farPreviews){
+        const dz=(i+.5)*SPAN-z
+        if(dz*ca>36-Math.abs(sa)*14&&Math.abs(dz)<92)paint(preview.mesh)
+      }
+      gl.uniform1f(terrain.u.farPreview,0)
+    }
     const nearest=[...detail.keys()].sort((x,y)=>Math.abs(DETAIL_SPAN*(x+.5)-z)-Math.abs(DETAIL_SPAN*(y+.5)-z))
     for(const i of nearest){
       const dz=DETAIL_SPAN*(i+.5)-z
@@ -1320,6 +1344,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

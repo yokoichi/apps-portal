@@ -198,7 +198,7 @@ flat in int kind;
 out vec4 pixel;
 uniform sampler2DShadow shade;
 uniform sampler2D lettering;
-uniform float shadowStep, garden, coverageAA;
+uniform float shadowStep, garden, coverageAA, farPreview;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
@@ -682,7 +682,7 @@ void main(){
   // In the closed forest, beyond 52 units the final mist blend is
   // exactly one. Preserve all cutout and dither coverage, but skip the
   // shadow and material work that no longer contributes to this pixel.
-  if(fineTier<.5&&dist>=52.&&openness==0.&&kind!=4&&kind!=24&&kind!=27&&kind!=75){
+  if((fineTier<.5||farPreview>.5)&&dist>=52.&&openness==0.&&kind!=4&&kind!=24&&kind!=27&&kind!=75){
     float humid=1.-smoothstep(1.75,12.2,p.y-eye.y);
     float lowBank=1.-smoothstep(2.7,10.2,p.y-eye.y);
     float lee=lowBank*smoothstep(-5.4,5.1,abs(p.x-eye.x)-4.8);
