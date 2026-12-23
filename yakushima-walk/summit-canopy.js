@@ -1,3 +1,4 @@
+import {roundNearCrowns} from './summit-crown-domes.js?v=20261224.1'
 // Near crowns for the Copernicus polar grid. Every clump starts inside
 // one of the rendered triangles, not on the unprojected source elevation.
 import {END,floor} from './trail.js?v=7'
@@ -359,3 +360,5 @@ export function summitCanopy(dem){
   }
   return {vertices:vertices.slice(0,used*stride),indices:indices.slice(0,n)}
 }
+
+export const summitCanopyDetail=dem=>roundNearCrowns(dem,summitCanopy(dem))

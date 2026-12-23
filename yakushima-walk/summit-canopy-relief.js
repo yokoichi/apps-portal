@@ -7,7 +7,18 @@ export function crownReliefWeight(distance,altitude,vegetation,river=0){
  return (1-smooth(335,660,distance))*smooth(24,58,distance)*
    (1-smooth(.72,.96,altitude))*smooth(.15,.73,vegetation)*(1-river)
 }
+// Each visible crown is a small cluster of foliage, not a miniature
+// mountain. Its sub-crowns need a different texel/world scale.
+export const crownSurfaceScale=distance=>.29-.19*smooth(40,157,distance)
+export function crownRimTone(shoulder){
+ const t=smooth(.035,.91,shoulder)
+ return [.87+.244*t,.91+.206*t,.91+.107*t]
+}
 export const crownReliefGLSL=`
+float crownSurfaceScale(float distance){return .29-.19*smoothstep(40.,157.,distance);}
+vec3 crownRimTone(float shoulder){
+ return mix(vec3(.87,.91,.91),vec3(1.114,1.116,1.017),smoothstep(.035,.91,shoulder));
+}
 float crownReliefWeight(float distance,float aboveTree,float vegetation){
  return (1.-smoothstep(335.,660.,distance))*smoothstep(24.,58.,distance)*
    (1.-aboveTree)*smoothstep(.15,.73,vegetation);

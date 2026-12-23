@@ -1,4 +1,5 @@
-import {ravineDepthCanopy,ravineDepthSite,ravineCedarLeader,ravineLeaderSite} from './ravine-depth-canopy.js?v=20261224.1'
+import {fordStepContour} from './ford-step-profile.js?v=20261224.1'
+import {ravineDepthCanopy,ravineDepthSite,ravineCedarLeader,ravineLeaderSite,ravineCrownPose} from './ravine-depth-canopy.js?v=20261224.1'
 import {refineRockRings} from './rock-contours.js?v=20261224.1'
 import {mainCedarRavineBoughs,mainCedarSite} from './ravine-crown-skirts.js?v=20261224.2'
 import {mossStoneWeight,seatMossStone,treadStonePose} from './moss-stone-seat.js?v=20261221.0'
@@ -167,7 +168,7 @@ export class Mesh {
     // For exposed ledges and fording steps, preserve the crown and bury
     // the existing lower profile instead of lowering the walking surface.
     const bed=seat==='attached'||kind===FIXING||kind===CROWN?null:groundY(x,z)
-    const buried=seat==='outcrop'?max(0,y-ry-bed+.065):0
+    const buried=seat==='outcrop'||seat==='ford-step'?max(0,y-ry-bed+.065):0
     const bankFace=seat==='bankface',welded=seat==='arrival-face',fordFace=seat==='ford-face',bankRock=seat==='rockbank'||bankFace||welded||fordFace
     // A centre-only footing can hold the upslope corner but leave the
     // complete downhill silhouette detached. Use the rendered facets
@@ -176,7 +177,7 @@ export class Mesh {
       abs(x-path(z))>limit(z)+rx*.56+.42&&
       bed-min(groundY(x-rx*.75,z),groundY(x+rx*.75,z),
         groundY(x,z-rz*.72),groundY(x,z+rz*.72))>.23+ry*.29
-    if(bed!==null&&seat!=='outcrop')y=min(y,bed+ry*.72-.026)
+    if(bed!==null&&seat!=='outcrop'&&seat!=='ford-step')y=min(y,bed+ry*.72-.026)
     const seed=this.R()*8,rough=kind===STEP?.14:.21
     const a0=this.R()*.72-.36
     const levels=detail>=10?7:detail>=7?5:3
@@ -196,6 +197,10 @@ export class Mesh {
         const top=kind===STEP?Math.max(0,vertical-.56)*.6:0
         const p=[x+rx*t*dx,y+ry*(vertical-top+.13*cos(seed)*t*dx)-buried*max(0,-f)**1.45,
           z+rz*t*dz+rx*t*dx*a0]
+        if(seat==='ford-step'){
+          const contour=fordStepContour(...p,{x,y,z,rx,ry,rz,f,t,a,seed})
+          p[0]=contour[0];p[1]=contour[1];p[2]=contour[2]
+        }
         if(bankRock){
           // Angular weathered outcrop, not a nearly spherical pebble.
           // Extend the lower shoulder into the exact heightfield at its
@@ -795,7 +800,7 @@ function waterways(m,base){
     const height=.34+R()*.18
     const w=.48+R()*.39,b=.37+R()*.2
     const p=[path(z)+d,floor(z)-height*.82,z]
-    m.rock(p,w,height,b,STEP,.91+R()*.25,11,k%3===0?.46:.13,'outcrop')
+    m.rock(p,w,height,b,STEP,.91+R()*.25,11,k%3===0?.46:.13,'ford-step')
     if(k%2===1&&wetBank(d,z))wake(m,p,.48+R()*.14,13805+k*713,[.992,.128],(x,z)=>{
       const q=x-path(z),f=ford(q),u=(z-f.z)/(f.width+.27)
       return f.h+.025*sin(q*8.41+u*4.1)+.025*cos(q*11.4-u*8)
@@ -917,7 +922,11 @@ function cedar(m,p,radius,height,near) {
     }
   }
   for(let j=0;j<7;j++){
-    m.spray(axis[5],twist+2.4*j,2.6+R(),3.1,(R()-.44)*5,LEAF,.9+R()*.32)
+    const length=2.6+R(),rise=(R()-.44)*5,tint=.9+R()*.32
+    const pose=p[2]>31&&p[2]<111
+      ?ravineCrownPose(axis[5],axis[6],j,7,length,3.1,rise)
+      :{anchor:axis[5],length,width:3.1,rise}
+    m.spray(pose.anchor,twist+2.4*j,pose.length,pose.width,pose.rise,LEAF,tint)
   }
   if(mainCedarSite(p[2],p[0]-path(p[2]),radius)){
     const used=m.ravineBoughTriangles||0

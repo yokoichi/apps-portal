@@ -39,7 +39,13 @@ export function cedarNeedleWhorls(seed){
   }
   return {spine,sprays}
 }
-export function paintCedarNeedles(g,seed){
+// Preserve each branch and needle attachment; broaden only selected
+// laminae to keep layered green in the distant cedar silhouettes.
+export function needleProfile(w,fullness){
+ const f=Math.max(0,Math.min(1,fullness));
+ return {outer:w*(1+.38*f),inner:w*.43*f}
+}
+export function paintCedarNeedles(g,seed,fullness=0){
   const m=507,to=([x,y])=>[2+m*x,2+m*y]
   const stem=(a,b,c,w)=>{
     g.beginPath();g.moveTo(...to(a));g.quadraticCurveTo(...to(b),...to(c));g.lineWidth=w*m;g.stroke()
@@ -53,9 +59,11 @@ export function paintCedarNeedles(g,seed){
       stem(t.root,t.bent,t.tip,t.width)
       for(const {a,b,c,w} of t.pins){
         const dir=c[1]>=a[1]?1:-1
-        const shoulder=point(b[0]+dir*w,b[1]+w*.29)
+        const shape=needleProfile(w,fullness*(.69+.31*Math.sin((a[0]*23+a[1]*41))**2))
+        const shoulder=point(b[0]+dir*shape.outer,b[1]+shape.outer*.29)
+        const opposite=point(b[0]-dir*shape.inner,b[1]-shape.inner*.21)
         g.beginPath();g.moveTo(...to(a));g.quadraticCurveTo(...to(shoulder),...to(c))
-        g.quadraticCurveTo(...to(b),...to(a));g.fill()
+        g.quadraticCurveTo(...to(opposite),...to(a));g.fill()
       }
     }
   }

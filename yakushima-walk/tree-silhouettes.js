@@ -39,7 +39,7 @@ export function treeSpray(seed){
   }
   return out
 }
-export function paintTreeSpray(ctx,seed){
+export function paintTreeSpray(ctx,seed,fullness=0){
   const m=490,point=([x,y])=>[11+m*x,10+m*y]
   const optical=v=>'rgb(255,255,'+Math.round(v)+')'
   ctx.strokeStyle=optical(51)
@@ -50,7 +50,8 @@ export function paintTreeSpray(ctx,seed){
     ctx.beginPath();ctx.moveTo(...point(a));ctx.quadraticCurveTo(...point(k),...point(b));ctx.lineWidth=m*width;ctx.stroke()
     for(const leaf of blades){
       const [x,y]=point(leaf.a),[a,b]=point(leaf.b),dx=a-x,dy=b-y
-      const u=leaf.width*(1+leaf.roll),v=leaf.width*(1-leaf.roll)
+      const expansion=1+Math.max(0,Math.min(1,fullness))*(.27+.13*Math.sin(x*.11+y*.29)**2)
+      const u=leaf.width*(1+leaf.roll)*expansion,v=leaf.width*(1-leaf.roll)*expansion
       ctx.beginPath();ctx.moveTo(x,y)
       ctx.bezierCurveTo(x+dx*.32-dy*u,y+dy*.32+dx*u,x+dx*.83-dy*u*.51,y+dy*.83+dx*u*.51,a,b)
       ctx.bezierCurveTo(x+dx*.76+dy*v*.66,y+dy*.76-dx*v*.66,x+dx*.25+dy*v,y+dy*.25-dx*v,x,y)

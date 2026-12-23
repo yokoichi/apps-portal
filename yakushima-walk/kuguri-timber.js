@@ -37,8 +37,9 @@ const norm=(a,b)=>{
 export function rootedBoard(m,station,{path,floor,groundY}){
  const [z,d,width,depth,angle]=station,x=path(z)+d,c=cos(angle),s=sin(angle)
  const coarse=.5+.5*sin(z*.791)
- const ringValues=[[.81,-.139],[.97,-.105],[.99,-.038],[.85,0.],[.79,.014],
-  [-.72,.014],[-.92,-.017],[-1,-.052],[-.93,-.129]]
+ // Broad tread, rounded rain-worn lips, and the same buried bottom.
+ const ringValues=[[.81,-.139],[.97,-.101],[.99,-.052],[.85,-.009],[.48,.012],
+  [-.49,.014],[-.85,-.006],[-1,-.051],[-.93,-.129]]
  const segments=[-.50,-.422,-.217,.054,.26,.433,.50]
  const rows=[]
  for(const u of segments){
@@ -50,8 +51,13 @@ export function rootedBoard(m,station,{path,floor,groundY}){
    const Rz=z+u*width*s+cv*c,X=x+u*width*c-cv*s
    const soil=groundY(X,Rz)
    const edgeDrop=.082*(1.-Math.pow(sin(q*Math.PI),.37))
-   const atop=min(floor(Rz)+heightCap,soil+.067+.024*sin(u*11.8+z*7.3)-edgeDrop)
-   const split=.010*sin(u*12.1+z*11.34+k*.58)*(1.-.26*coarse)
+   // Keep the original seat but reduce the saw-tooth read of successive
+   // cross sections: most of the crown follows the local grade.
+   const centreZ=z+u*width*s,centreX=x+u*width*c
+   const track=groundY(centreX,centreZ)+(floor(Rz)-floor(centreZ))
+   const wornGrade=.68*soil+.32*track
+   const atop=min(floor(Rz)+heightCap,min(soil+.095,wornGrade+.058+.014*sin(u*11.8+z*7.3)-edgeDrop))
+   const split=.007*sin(u*12.1+z*11.34+k*.58)*(1.-.26*coarse)
    const Y=atop+v+split
    row.push([X,Y,Rz])
   }
@@ -59,13 +65,20 @@ export function rootedBoard(m,station,{path,floor,groundY}){
  }
  const N=ringValues.length
  const plankShade=.79+.16*sin(z*7.31)
+ // Shared smooth normals on the worn upper arcs, not a hard highlight
+ // on each individual low-poly strip. End grain remains a separate cap.
+ const normalAt=(i,j)=>{
+  const u0=rows[max(0,i-1)][j],u1=rows[min(rows.length-1,i+1)][j]
+  const r0=rows[i][(j+1)%N],r1=rows[i][(j+N-1)%N]
+  return norm(subtract(r1,r0),subtract(u1,u0))
+ }
  for(let i=1;i<rows.length;i++)for(let j=0;j<N;j++){
   const k=(j+1)%N,a=rows[i-1],b=rows[i]
   const A=a[k],B=a[j],C=b[j],D=b[k],n=norm(subtract(B,A),subtract(D,A))
-  const top=j>=3&&j<=5,shade=plankShade*(top?.98:.79)
-  const mark=(q,h,r)=>m.point(q,n,top?topKind:sideKind,shade,h,r)
-  m.cell(mark(A,segments[i-1]+.5,k/N),mark(B,segments[i-1]+.5,j/N),
-    mark(C,segments[i]+.5,j/N),mark(D,segments[i]+.5,k/N))
+  const top=j>=2&&j<=6
+  const mark=(q,ii,jj)=>m.point(q,top?normalAt(ii,jj):n,top?topKind:sideKind,
+     plankShade*(top?.94+.07*sin(segments[ii]*5.4+z*6.2):.81),segments[ii]+.5,jj/N)
+  m.cell(mark(A,i-1,k),mark(B,i-1,j),mark(C,i,j),mark(D,i,k))
  }
  for(const i of [0,rows.length-1]){
   const row=rows[i],i0=i===0?-1:1,rev=i===0?row:[...row].reverse()

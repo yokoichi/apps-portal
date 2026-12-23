@@ -77,3 +77,15 @@ export function ravineCedarLeader({p,lower,tip,r,h,light,layer=0},env){
  }
  return m.pack()
 }
+
+// Redistribute the already budgeted upper fans into a tapered live
+// crown. Their bases stay on the existing trunk's leader, increasing
+// projected density from the gorge without adding polygons.
+export function ravineCrownPose(lower,tip,index,count,length,width,rise){
+ const tier=index/Math.max(1,count-1)
+ const t=.04+.78*tier,scale=1.10-.48*tier
+ const anchor=mix(lower,tip,t)
+ const run=length*scale
+ const lift=run*((index%3===0?-.47:index%3===1?.69:.31)+.13*Math.tanh(rise/Math.max(.01,length)))
+ return {anchor,length:run,width:width*(1.18-.30*tier),rise:lift}
+}

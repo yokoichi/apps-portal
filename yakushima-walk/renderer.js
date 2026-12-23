@@ -1,6 +1,7 @@
 import {paintFernFrond} from './fern-spray.js?v=20261224.1'
 import {addPathLeafDrift} from './path-leaf-drift.js?v=20261224.1'
 import {paintBroadleafCrown} from './broadleaf-crown.js?v=20261224.1'
+import {paintBakedSugi} from './sugi-baked-stamp.js?v=20261224.1'
 import {paintCedarNeedles} from './cedar-needles.js?v=20261220.1'
 import {paintTreeSpray} from './tree-silhouettes.js?v=20261220.1'
 import {loadSnag,snagNear,snagSites,placeSnag} from './taikoiwa-snag.js?v=20261219.3'
@@ -149,7 +150,7 @@ function plants() {
   paintFernFrond(ctx,304)
   for(let i=0;i<50;i++)R()
   ctx.save();ctx.translate(512,0)
-  paintCedarNeedles(ctx,73819)
+  try{paintBakedSugi(ctx)}catch{paintCedarNeedles(ctx,73819,.79)}
   ctx.restore()
   // Broadleaf understory cutout. Give branches individual paired leaves
   // instead of a nearly solid fern slab with pinholes between the lobes.
@@ -182,7 +183,7 @@ function plants() {
   petal(254,435,251,505,.25)
   ctx.restore()
   ctx.save();ctx.translate(512,512)
-  paintTreeSpray(ctx,48317)
+  paintTreeSpray(ctx,48317,.68)
   ctx.restore()
   return c
 }
@@ -558,7 +559,7 @@ export function createRenderer(canvas) {
           baked.src=new URL('./terrain/summit-crowns.webp?v=20261218.3',import.meta.url)
         })
         const relief=import('./summit-canopy.js?v=20261219.3')
-          .then(api=>{summitCrownData=api.summitCanopy(mesh);return true},()=>false)
+          .then(api=>{summitCrownData=api.summitCanopyDetail(mesh);return true},()=>false)
           .catch(()=>false)
         return Promise.all([texture,relief])
       })

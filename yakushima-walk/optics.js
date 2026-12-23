@@ -364,8 +364,8 @@ void main(){
       if(split>.006){
         float ribbons=cascadeLace(uv,time,surge,distanceToWater);
         float glossThreads=smoothstep(.54,.88,ribbons)*split;
-        foam=clamp(foam-.102*split*(1.-ribbons)+.118*glossThreads,.0,.90);
-        c+=glossThreads*vec3(.018,.026,.030)*(.43+.57*shadeValue);
+        foam=waterThreadFoam(foam,split,ribbons);
+        c+=glossThreads*vec3(.025,.033,.037)*(.43+.57*shadeValue);
       }
     }
   }

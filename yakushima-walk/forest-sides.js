@@ -1,4 +1,4 @@
-import {ravineCedarLeader,ravineLeaderSite} from './ravine-depth-canopy.js?v=20261224.1'
+import {ravineCedarLeader,ravineLeaderSite,ravineCrownPose} from './ravine-depth-canopy.js?v=20261224.1'
 import {ravineCrownSkirts,ravineSkirtSite} from './ravine-crown-skirts.js?v=20261224.1'
 import {evergreenDetailSite,addEvergreenSprig} from './hanging-evergreen.js?v=20261220.1'
 import {steepRoot} from './ravine-profile.js?v=20261218.3'
@@ -90,8 +90,11 @@ function tree(m,p,r,h,layer,casters,nearShoots){
   for(let j=0;j<5;j++){
     const run=h*(.094+.053*R())
     const rise=(R()-.28)*run,tint=light*(.96+.29*R()),angle=az+j*2.39996,kind=leafy?BROAD:NEEDLE
-    m.spray(crown,angle,run,run*.76,rise,kind,tint)
-    if(j%2===0&&layer<2)casters.spray(crown,angle,run,run*.76,rise,kind,tint)
+    const pose=p[2]>31&&p[2]<111
+      ?ravineCrownPose(crown,tip,j,5,run,run*.76,rise)
+      :{anchor:crown,length:run,width:run*.76,rise}
+    m.spray(pose.anchor,angle,pose.length,pose.width,pose.rise,kind,tint)
+    if(j%2===0&&layer<2)casters.spray(pose.anchor,angle,pose.length,pose.width,pose.rise,kind,tint)
   }
   return {p,bend,fork,r,h,light,leafy,layer,crown,tip}
 

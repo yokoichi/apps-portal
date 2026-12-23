@@ -1,3 +1,4 @@
+import {fordStepGLSL} from './ford-step-profile.js?v=20261224.1'
 import {shadowToeGLSL} from './shadow-toe.js?v=20261224.1'
 import {rootSkinGLSL} from './root-skin.js?v=20261224.1'
 import {trailEarthGLSL} from './trail-earth.js?v=20261224.1'
@@ -196,6 +197,7 @@ ${mossTreadGLSL}${rainTrackGLSL}
 ${trailEarthGLSL}${rootFinishGLSL}
 ${rootSkinGLSL}
 ${fordFinishGLSL}
+${fordStepGLSL}
 ${glassInterior}
 float visibleSun(vec3 p,vec3 normal,float soft){
   vec3 q=lightSpace(p+normal*.037)*.5+.5;
@@ -369,7 +371,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     vec2 warp=vec2(hill+forestPatch*.4,forestPatch-hill*.28)*.21;
     mat2 turn=mat2(.83,.55,-.55,.83);
     float terrainRadius=length(p.xz-vec2(0.,552.));
-    float standScale=kind==46?mix(.043,.0246,smoothstep(64.,240.,terrainRadius)):.046;
+    float standScale=kind==46?mix(.043,.0246,smoothstep(64.,240.,terrainRadius)):crownSurfaceScale(dist);
     vec2 at=turn*(p.xz*standScale)+warp;
     vec4 upper=texture(canopyMap,at);
     vec2 topGrad=transpose(turn)*(upper.gb-.5);
@@ -378,7 +380,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
       // their normals through the same rotated and scaled texture frames.
       float group=smoothstep(.27,.73,.68*forestPatch+.32*hill);
       mat2 twist=mat2(.53,-.849,.849,.53);
-      float scale=kind==46?mix(.019,.039,group):mix(.034,.071,group);
+      float scale=kind==46?mix(.019,.039,group):(standScale*mix(.79,1.43,group));
       vec2 branch=twist*(p.xz*scale)+vec2(.48,.31)+warp.yx;
       vec4 lower=texture(canopyMap,branch);
       float mixLeaves=(1.-smoothstep(345.,522.,dist))*(.22+.46*group);
@@ -390,8 +392,9 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     if(w.y<.96){
       mat2 across=mat2(.59,.81,-.81,.59);
       mat2 along=mat2(.72,-.69,.69,.72);
-      vec4 a=texture(canopyMap,across*(p.zy*.043)+warp.yx+vec2(.37,.12));
-      vec4 b=texture(canopyMap,along*(p.xy*.047)-warp+vec2(.18,.67));
+      float crossScale=kind==48?standScale:.043;
+      vec4 a=texture(canopyMap,across*(p.zy*crossScale)+warp.yx+vec2(.37,.12));
+      vec4 b=texture(canopyMap,along*(p.xy*crossScale*1.093)-warp+vec2(.18,.67));
       crowns=upper*w.y+a*w.x+b*w.z;
       vec2 dx=transpose(across)*(a.gb-.5),dz=transpose(along)*(b.gb-.5);
       spread+=vec3(0.,dx.y,dx.x)*w.x+vec3(dz.x,dz.y,0.)*w.z;
@@ -418,7 +421,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   trees*=1.+(micro-.52)*textureFade*.66;
   if(kind==48){
     float shoulder=clamp(uv.x,0.,1.);
-    trees*=mix(vec3(.68,.82,.87),vec3(1.13,1.14,1.004),smoothstep(.035,.91,shoulder));
+    trees*=crownRimTone(shoulder);
     trees*=.96+.086*(lightness-.82);
   }
   // A single directional source separates the spine from its leeward
@@ -597,12 +600,13 @@ void main(){
   bool underside=dot(N,dir)>0.;
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
   bool leaf=cutout||kind==19||kind==49||kind==50||kind==54||kind==58;
-  float leafCoverage=1.,crownOptics=1.,fernOptics=.80;
+  float leafCoverage=1.,crownOptics=1.,fernOptics=.80,needleOptics=1.;
   if(cutout){
     vec4 stamp=leafSurface(uv,kind);
     float mask=stamp.a;
     if(kind==6)crownOptics=stamp.b;
     if(kind==5)fernOptics=stamp.b;
+    if(kind==25)needleOptics=stamp.b;
     if(coverageAA>.5){
       float edge=clamp(fwidth(mask)*.77,.048,.147);
       leafCoverage=smoothstep(.375-edge,.375+edge,mask);
@@ -1123,6 +1127,24 @@ void main(){
         N=normalize(N-(t*dxLeaf+b*dyLeaf)*degree*surfaceReliefScale*(1.-smoothstep(3.,7.2,dist)));
       }
     }
+    // Whole-blade pigment variation survives the UV cuticle lookup.
+    // Mature leaves stay deep green; the few new tips remain chartreuse.
+    base*=leafMaturity(lightness,fine.b,coarse);
+    bladeAge=.58*bladeAge+.42*smoothstep(.58,.91,lightness);
+    if(underside){
+      base=mix(base,base*vec3(.96,1.00,.85),.34);
+      gloss*=.83;
+    }
+    if(dist<11.){
+      // Keep this leaf-local: the side veins bend into the tip rather
+      // than inheriting world noise streaks or UV-independent bands.
+      vec2 veins=leafVeinFinish(uv,dist,fine.r);
+      vec3 pale=mix(base*vec3(1.17,1.09,.81),vec3(.23,.34,.095),.32);
+      base=mix(base,pale,veins.x*.55);
+      base*=1.-.113*veins.y;
+      bladeRib=max(bladeRib,veins.x*.63);
+      rough=mix(rough,.58,veins.x*.26);
+    }
     // Glassy film traces short runs along the blade, not white painted
     // dots. When the real highlight is hidden there is no apparent glow.
     if(fineTier>.5&&dist<4.3&&!underside){
@@ -1185,6 +1207,12 @@ void main(){
       vec3 skin=treeLeafTissue(uv.y,age,damp,underside);
       vec3 pigment=canopyFinish(kind,skin.x,damp,underside);
       base=mix(base,base*pigment,tide*.83);
+      if(kind==25){
+        // The 3D bake contains the optical depth of the real woody twig
+        // and its curved needles. In shadow these differ naturally.
+        float tissue=smoothstep(.20,.81,needleOptics);
+        base*=mix(vec3(.68,.73,.63),vec3(1.04,1.035,.98),tissue);
+      }
       if(kind==6){
         float cut=(1.-smoothstep(7.,22.,dist))*smoothstep(.24,.74,1.-crownOptics);
         base=mix(base,base*vec3(.74,.89,.78),cut*.44);
@@ -1494,6 +1522,13 @@ void main(){
   } else if(kind==22){
     base=mix(vec3(.14,.151,.155),vec3(.355,.271,.179),smoothstep(.34,.74,tile.r));
     gloss=.34;
+    if(p.z>54.&&p.z<90.){
+      float grey=smoothstep(.24,.76,.61*tile.r+.39*fine.g);
+      float oxide=smoothstep(.66,.87,.68*tile.b+.32*fine.r);
+      base=mix(vec3(.192,.214,.205),vec3(.292,.327,.318),grey);
+      base=mix(base,vec3(.295,.236,.155),oxide*.28);
+      gloss=.19+.12*grey;wetness=.14+.20*oxide;rough=.58+.18*grey;
+    }
   } else if(kind==7) {
     // Rounded rope strands, not a broad bright tube. The circumferential
     // coordinate is seamed on the mesh; world distance keeps each twisted
@@ -1505,8 +1540,8 @@ void main(){
     float along=abs(tangent.y)>.88?p.y*.98:p.z;
     float strand=uv.x*6.+along*11.36;
     float fibre=uv.x*18.-along*38.14;
-    float roll=.5+.5*cos(6.283185*strand);
-    float trench=1.-smoothstep(.085,.262,abs(fract(strand+.50)-.5));
+    vec2 braid=wireBraidProfile(strand);
+    float roll=braid.x,trench=braid.y;
     float anti=1.-smoothstep(.102,.73,fwidth(strand));
     float hair=cos(6.283185*fibre)*(1.-smoothstep(.086,.56,fwidth(fibre)));
     float zinc=smoothstep(.28,.82,.57*fine.r+.43*tile.r);
@@ -1514,11 +1549,11 @@ void main(){
     float oxide=smoothstep(.65,.86,.40*fine.g+.44*tile.r+.16*coarse);
     vec3 steel=mix(vec3(.105,.136,.142),vec3(.298,.382,.391),zinc*.84+.081);
     steel=mix(steel,vec3(.269,.218,.161),oxide*.44*(.64+.36*damp));
-    base=steel*(.87+.31*roll*anti-.36*trench*anti+.11*fine.b+.057*hair);
+    base=steel*(.80+.36*roll*anti-.43*trench*anti+.12*fine.b+.065*hair);
     wirePatina=weatherBridgeWire(roll,dist,.61*fine.r+.39*tile.b,damp);
-    N=normalize(N+around*sin(strand*6.283185)*anti*(.30-.17*wirePatina));
+    N=normalize(N+(around+tangent*.18)*sin(strand*6.283185)*anti*(.33-.16*wirePatina));
     rough=.40+.19*zinc-.12*roll*anti;wetness=.31+.26*damp*(1.-oxide);
-    gloss=.254+.161*roll*anti;
+    gloss=.210+.165*roll*anti;
     if(wirePatina>.001){
       vec3 coolGrey=mix(vec3(.085,.102,.100),vec3(.224,.267,.258),zinc);
       base=mix(base,coolGrey*(.78+.25*roll*anti+.19*fine.b),wirePatina*.88);
@@ -1637,6 +1672,9 @@ void main(){
       tint*=1.-wetness*.22;
     }
     base=mix(base,tint,scan*alive);
+    if(kind==8&&p.z>129.4&&p.z<138.3&&dist<23.){
+      base*=fordStepGrain(p,uv,fine.r,coarse,wetness,dist);
+    }
     if(kind==44||kind==47)base*=.49+.34*smoothstep(.24,.83,breakup);
     if(kind==44&&dist<22.){
       float skin=boughSkinWeight(p.z,dist,moss);
@@ -1669,6 +1707,20 @@ void main(){
       tactile*.57*smoothstep(.28,.71,1.-mat.rough)*(.44+.56*riverAir)*(1.-.68*moss));
     seamShade=mix(1.,mat.cavity,alive);
     rough=mix(rough,mat.rough,alive);
+  }
+  if(kind==29&&p.z>157.0&&p.z<164.6){
+    // The short worn cedar sleepers are not bridge decking. Their pale
+    // exposed grain runs across the trail; rain and earth darken the lips.
+    float lip=smoothstep(.075,.285,abs(uv.y-.50));
+    float grain=n(vec2(p.x*1.72,p.z*31.0+tile.r*.81));
+    float splits=smoothstep(.63,.82,grain)*smoothstep(.34,.66,fine.r);
+    float worn=(1.-lip)*smoothstep(.27,.66,coarse);
+    vec3 cedar=base*vec3(1.14,1.03,.85);
+    base=mix(base,cedar,.56+.36*worn);
+    base*=1.-.28*splits*(1.-smoothstep(6.,16.,dist));
+    base*=mix(1.,.67,lip*.70+.28*tile.g);
+    wetness=max(wetness,lip*.62+.16*tile.g);
+    rough=mix(rough,.49,worn*.42);
   }
   if((kind==10||kind==23||kind==66)&&p.z>547.){
     // Water tracks start at real seams over the lip; lichen only takes
@@ -2177,7 +2229,8 @@ void main(){
     }else if((kind==6||kind==25||kind==40)&&dist<38.){
       vec3 neutral=vec3(.171,.299,.054);
       vec3 tissue=mix(vec3(.089,.164,.044),vec3(.229,.297,.078),bladeAge);
-      float vein=kind==6?mix(.37+.79*crownOptics,1.,smoothstep(9.,24.,dist)):1.;
+      float vein=kind==6?mix(.37+.79*crownOptics,1.,smoothstep(9.,24.,dist)):
+        kind==25?mix(.32+.68*needleOptics,1.,smoothstep(12.,30.,dist)):1.;
       c+=mix(neutral,tissue,1.-smoothstep(15.,38.,dist))*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top)*vein;
     }else c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top)*(kind==13?.67:1.);
   }
