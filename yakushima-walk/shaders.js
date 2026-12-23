@@ -1,3 +1,4 @@
+import {cedarBarkGLSL} from './cedar-bark-fissures.js?v=20261224.1'
 import {canopySkyGapGLSL} from './canopy-sky-gap.js?v=20261224.1'
 import {mossFiberGLSL} from './moss-fiber-light.js?v=20261224.1'
 import {layeredAirGLSL} from './layered-air.js?v=20261224.1'
@@ -176,6 +177,7 @@ uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDet
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
+${cedarBarkGLSL}
 ${mossFiberGLSL}
 ${layeredAirGLSL}
 ${entryDeckRainGLSL}
@@ -1901,6 +1903,22 @@ void main(){
     base*=mix(vec3(1.),vec3(.661,.723,.705),.42*deckRain.x+.22*deckRain.y);
     wetness=max(wetness,deckRain.x*.77+deckRain.y*.12);
     rough=mix(rough,.29,.59*deckRain.y);
+  }
+  // Long cedar bark fissures continue across more than one texture tile.
+  // The vertical trunk gets readable macro relief; do not tint the moss,
+  // upward-facing roots, landmark wood, or other materials.
+  if((kind==2||kind==38||kind==47)&&moss<.89&&dist<32.){
+    float u=.83*p.x+.557*p.z;
+    float curl=n(vec2(u*.28,p.y*.073)+.033*tile.g);
+    float longitudinal=n(vec2(u*2.87+.39*curl,p.y*.094+.031*coarse));
+    float fiber=n(vec2(u*6.74+.32*curl,p.y*.297+.03*tile.b));
+    vec3 bark=cedarBarkFinish(longitudinal,fiber,coarse,tile.r,moss,abs(original.y),dist);
+    vec3 oldFibre=base*vec3(.58,.62,.59);
+    vec3 raised=base*vec3(1.14,1.10,1.025)+vec3(.065,.054,.041);
+    base=mix(base,oldFibre,.69*bark.x);
+    base=mix(base,raised,(.46*bark.y+.15*bark.z)*(1.-.61*bark.x));
+    seamShade*=1.-.20*bark.x;
+    rough=mix(rough,.86,.28*bark.y);
   }
   float mossResponse=kind==18||kind==28||kind==43||kind==45?1.:moss;
   float dew=.0,mossFiberTexture=.55,mossFiberWeight=.0;
