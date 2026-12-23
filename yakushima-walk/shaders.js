@@ -1,4 +1,5 @@
 import {sevenStoneGLSL} from './seven-tread-stones.js?v=20261224.1'
+import {trunkMossColonyGLSL} from './trunk-moss-colony.js?v=20261224.1'
 import {crownMosaicGLSL} from './summit-crown-mosaic.js?v=20261224.1'
 import {cedarNeedleGLSL} from './cedar-needle-material.js?v=20261224.1'
 import {summitSkyColorGLSL} from './summit-sky-color.js?v=20261224.1'
@@ -208,7 +209,7 @@ uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix;
-${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}${sevenStoneGLSL}
+${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}${sevenStoneGLSL}${trunkMossColonyGLSL}
 
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
@@ -839,6 +840,20 @@ void main(){
           base*=mix(vec3(1.),rootAccent.xyz,nearbyRoot*.56);
           moss=mix(moss,max(moss,rootAccent.a*.62),.59*nearbyRoot);
         }
+      }
+      float trunkMoss=trunkMossWeight(kind,p.z,uv.y,dist)*(1.-smoothstep(2.7,5.0,p.y-eye.y));
+      if(trunkMoss>.003){
+        vec2 furrow=vec2(p.x*.68+p.z*.73,uv.y);
+        float wetStripe=n(furrow*vec2(.36,.054)+vec2(.091*tile.r,.27));
+        float edge=n(furrow*vec2(1.44,.21)+vec2(.022*fine.g,.53));
+        float colony=trunkMossColony(wetStripe,coarse,edge,uv.y);
+        // Soft, low clumps connect the actual little tufts to the basal
+        // root colonies, leaving the long red-brown bark grooves visible.
+        moss=max(moss,colony*.92*trunkMoss);
+        float wetFurrow=smoothstep(.40,.69,wetStripe)*(.49+.51*edge);
+        base*=mix(vec3(1.),vec3(.72,.80,.75),wetFurrow*trunkMoss*.30*(1.-moss));
+        float mineral=smoothstep(.54,.79,.55*fine.g+.45*edge)*(1.-smoothstep(.20,.58,moss));
+        base=mix(base,vec3(.337,.363,.306),mineral*trunkMoss*.12);
       }
       moss*=1.-rockGrove*.22;
       gloss=.15-.09*moss;
