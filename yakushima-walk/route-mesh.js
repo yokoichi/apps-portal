@@ -9,7 +9,7 @@ import {canopyTile} from './forest-sides.js?v=20261221.2'
 export function buildRouteTile(i,flora=null,rooted=null,named=null){
  const original=chunk(i,flora,rooted,named)
  const solid=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?
-   mergeBanks(mergeBanks(original,satsukiBanks(i,SPAN)),satsukiCliff(i,SPAN,{shelfPlants:true})):(i===0||i===4)?mergeBanks(original,satsukiCliff(i,SPAN,{shelfPlants:true})):original
+   mergeBanks(mergeBanks(original,satsukiBanks(i,SPAN)),satsukiCliff(i,SPAN)):(i===0||i===4)?mergeBanks(original,satsukiCliff(i,SPAN)):original
  const sides=[]
  for(const side of [-1,1]){
    const tile=canopyTile(i,side,solid.stems)

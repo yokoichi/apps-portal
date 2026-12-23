@@ -1,8 +1,7 @@
-import {packShelfGarden} from './cliff-shelf-garden.js?v=20261224.1'
 // Broken granite outcrops inside the view cone from the bridge. All meshes
 // overlap the terrain, preserve the river corridor, and live in two tiles.
 import {Mesh,groundY,wetBank,random} from './world.js?v=20261221.2'
-import {path,floor} from './trail.js?v=7'
+import {path} from './trail.js?v=7'
 const cuts=[
   [1.51,-11.96,1.44,1.13,1.03,.13],[4.66,-12.13,2.69,2.14,1.71,-.27],
   [8.01,-11.94,2.28,2.26,1.67,.19],[12.11,-12.53,1.93,1.88,1.05,.08],
@@ -34,8 +33,8 @@ const A=Math.abs,S=Math.sin,C=Math.cos
 const norm=(x,y,z)=>{const d=Math.hypot(x,y,z)||1;return [x/d,y/d,z/d]}
 const allowed=(x,z,ex=.51)=>A(x-path(z))>6.9&&(z>49&&z<109.6||z>0&&z<24)&&!wetBank(x-path(z),z,ex)
 
-export function satsukiCliff(tile,span,{shelfPlants=false}={}){
- const m=new Mesh(40797+tile*77,2750),shelfSites=[]
+export function satsukiCliff(tile,span){
+ const m=new Mesh(40797+tile*77,2750)
  if(tile<0||tile===1||tile>4)return m.pack()
  for(const [zz,d,len,height,wide,lean] of cuts){
    if(Math.floor(zz/span)!==tile)continue
@@ -58,7 +57,7 @@ export function satsukiCliff(tile,span,{shelfPlants=false}={}){
      P.push(row)
    }
    if(!P.every(row=>row.every(p=>allowed(p[0],p[2]))))continue
-   const foliage=[],shelves=[]
+   const foliage=[]
    const at=m.n
    for(let j=0;j<layers.length;j++)for(let i=0;i<sides;i++){
      const p=P[j][i],a=P[j][(i+1)%sides],b=P[j][(i+sides-1)%sides]
@@ -69,22 +68,9 @@ export function satsukiCliff(tile,span,{shelfPlants=false}={}){
      const shade=.64+.19*S(shift+i*.59+zz)+.16*R()+.15*j/layers.length
      const k=m.point(p,n,73,shade,i/sides,j/10)
      if(j)m.cell(k-sides,next-sides,next,k)
-     if(shelfPlants&&tile>=2&&j>=5&&j<=9&&n[1]>.39&&n[0]*side<.30&&
-        p[2]>50&&p[2]<108&&p[1]>floor(p[2])-2.36&&A(p[0]-path(p[2]))>8.2&& !wetBank(p[0]-path(p[2]),p[2],1.05)){
-       const seed=Math.trunc(zz*3571+d*1624+j*987+i*1317)
-       const score=n[1]*.46-n[0]*side*.69-.052*A(p[0]-path(p[2]))+.13*S(seed*.162)+.046*(p[1]-floor(p[2]))
-       shelves.push({p,n,score,seed,size:1.04+.73*(.5+.5*C(seed*.073)),broadleaf:seed%3!==0})
-     }
      if(j>2&&j<10&&n[1]>.37&&R()<.29){
        foliage.push([p,n,R(),R()])
      }
-   }
-   if(shelves.length){
-     shelves.sort((a,b)=>b.score-a.score)
-     const first=shelves[0]
-     shelfSites.push(first)
-     const second=shelves.find(s=>Math.hypot(...s.p.map((v,k)=>v-first.p[k]))>1.56)
-     if(second)shelfSites.push({...second,size:second.size*.83})
    }
    for(const [p,n,k,q] of foliage){
      const span=.124+.16*k
@@ -99,6 +85,5 @@ export function satsukiCliff(tile,span,{shelfPlants=false}={}){
      }
    }
  }
- if(shelfPlants&&tile>=2)packShelfGarden(m,shelfSites,{Mesh,path,groundY,wetBank,random})
  return m.pack()
 }
