@@ -1900,7 +1900,7 @@ void main(){
     rough=mix(rough,.29,.59*deckRain.y);
   }
   float mossResponse=kind==18||kind==28||kind==43||kind==45?1.:moss;
-  float dew=.0;
+  float dew=.0,mossFiberTexture=.55,mossFiberWeight=.0;
   if(mossResponse>.075&&dist<20.&&kind!=9){
     vec2 uv,dx,dy;
     vec3 blend=abs(N);
@@ -1934,6 +1934,8 @@ void main(){
       micro=mix(micro,second,wB*bakedMoss*.77);
     }
     float fineGreen=smoothstep(.32,.66,micro.b);
+    mossFiberTexture=.24+.76*micro.b;
+    mossFiberWeight=.84*rim*bakedMoss;
     vec3 leafDark=vec3(.64,.79,.64),leafVeil=vec3(1.27,1.18,.91);
     tip=mix(tip,mix(leafDark,leafVeil,fineGreen),bakedMoss*.69);
     base*=mix(vec3(1.),tip,(kind==28?.46:.90)*rim);
@@ -2026,7 +2028,7 @@ void main(){
   // Respect actual sun visibility, coarse surface normal and underlying color.
   float carpet=porous?1.:smoothstep(.12,.90,moss);
   if(!leaf&&carpet>.015&&dist<31.&&kind!=52&&kind!=24&&kind!=27&&kind!=4){
-    float textureLight=.57*tile.r+.29*fine.g+.14*coarse;
+    float textureLight=mix(.57*tile.r+.29*fine.g+.14*coarse,mossFiberTexture,mossFiberWeight);
     float macroFacing=max(0.,dot(original,-dir));
     float macroSun=dot(original,sun);
     vec3 fiber=mossFiberResponse(carpet,dist,macroFacing,macroSun,beam,textureLight,max(wetness,.22));

@@ -24,7 +24,7 @@ import {mossBoughSites,mossBoughNear,loadMossBoughs,placeMossBough} from './moss
 import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './evergreen.js?v=20261218.3'
 import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted-rock.js?v=20261218.3'
 import {alphaMipmaps} from './leaf-alpha.js?v=20261220.1'
-import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=20261218.3'
+import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=20261224.2'
 import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=20261221.2'
 import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=20261218.3'
 import {addDuff} from './forest-duff.js?v=20261221.2'
@@ -975,7 +975,7 @@ export function createRenderer(canvas) {
         }catch{gl.deleteTexture(next);gl.bindTexture(T,last);resolve(false)}
         finally{gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,mode)}
       }
-      img.src=new URL('./materials/moss-stems.png?v=20261218.3',import.meta.url)
+      img.src=new URL('./materials/moss-stems.png?v=20261224.2',import.meta.url)
     })
     return mossJob
   }
