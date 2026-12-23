@@ -791,8 +791,22 @@ float lightPools(vec2 p){
   `)}
   return amount;
 }
+`;var cloudBillowGLSL=`
+float cloudBillowDensity(float envelope,float wide,float fold,float grain){
+  float edge=1.-smoothstep(.17,.78,envelope);
+  float erosion=edge*(.12+.25*smoothstep(.36,.72,1.-grain));
+  float shaped=.91*envelope+.60*(wide-.50)+.38*(fold-.50)-erosion;
+  return smoothstep(.025,.57,shaped)*smoothstep(.006,.30,envelope);
+}
+vec3 cloudBillowLighting(float envelope,float altitude,float bulk,float density,float detail,float phase){
+  float shoulder=smoothstep(-.72,.67,altitude+.57*(bulk-.50));
+  float rim=(1.-smoothstep(.10,.58,envelope))*smoothstep(.36,.72,bulk);
+  float transmitted=.29+.43*shoulder+.15*rim*(.50+.50*phase)+.13*detail-.18*density*(1.-shoulder);
+  return mix(vec3(.473,.583,.680),vec3(.985,.988,.978),clamp(transmitted,0.,1.));
+}
 `;var gorgePockets=[{centre:[-127,17,723],radius:[27,7.3,132],angle:1.14,density:.0092,seed:.31},{centre:[-48,20.5,880],radius:[59,6.4,109],angle:.64,density:.0058,seed:.72},{centre:[-61,33,961],radius:[69,7.6,115],angle:.89,density:.0059,seed:.44},{centre:[116,37.5,956],radius:[63,8.4,112],angle:.53,density:.0062,seed:.89}],scalar2=a=>Number.isInteger(a)?a+".0":String(a),glVec2=a=>"vec"+a.length+"("+a.map(scalar2).join(",")+")";var pocket2=p=>[glVec2(p.centre),glVec2(p.radius),glVec2([Math.cos(p.angle),Math.sin(p.angle)].map(v=>Number(v.toFixed(6)))),scalar2(p.density),scalar2(p.seed)].join(","),pocketsGLSL=gorgePockets.map(p=>"gorgePocket(ray, dist, "+pocket2(p)+", air, trans);").join(`
   `),summitAtmosphere=`
+${cloudBillowGLSL}
 vec2 vapourInterval(vec3 ray,float distance,vec3 centre,vec3 extent){
   vec3 q=(eye-centre)/extent,v=ray/extent;
   float a=dot(v,v),b=dot(v,q),c=dot(q,q)-1.;
@@ -868,12 +882,15 @@ vec4 cloudShoulder(vec3 ray,float dist,vec3 centre,vec3 radius,float salt){
     float fold=bankNoise(at*vec3(2.73,2.53,2.89)+vec3(.37,wide*.29,.46));
     float bulk=.69*wide+.31*fold;
     float envelope=1.-dot(local,local);
-    float density=smoothstep(.064,.64,envelope*.86+.76*(bulk-.51))*smoothstep(.012,.38,envelope);
-    float shade=smoothstep(-.77,.65,local.y+.58*(bulk-.49));
-    float edge=1.-smoothstep(.13,.71,envelope);
-    vec3 cool=vec3(.557,.648,.717),rim=vec3(.973,.979,.970);
-    vec3 illuminate=mix(cool,rim,.315+.61*shade+.06*edge);
-    float a=1.-exp(-run*density*.0109);
+    if(envelope<=.006)continue;
+    float grain=bankNoise(at*vec3(4.62,4.14,4.79)+vec3(.58,fold*.43,.13));
+    float sculpted=cloudBillowDensity(envelope,wide,fold,grain);
+    float softBank=smoothstep(.064,.64,envelope*.86+.76*(bulk-.51))*smoothstep(.012,.38,envelope);
+    float density=mix(softBank,sculpted,.62);
+    if(density<.002)continue;
+    float phase=pow(clamp(.50+.50*dot(sun,ray),0.,1.),2.5);
+    vec3 illuminate=cloudBillowLighting(envelope,local.y,bulk,density,grain,phase);
+    float a=1.-exp(-run*density*.0128);
     mixed+=rest*a*illuminate;
     rest*=1.-a;
   }

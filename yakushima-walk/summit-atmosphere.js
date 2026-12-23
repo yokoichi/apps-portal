@@ -1,3 +1,4 @@
+import {cloudBillowGLSL} from './cloud-billow.js?v=20261224.1'
 // Thin gorge humidity follows the landscape. Integrated world-space
 // intervals use the actual terrain depth: a cloud never paints over a
 // nearer ridge and is continuous through the skyline edge.
@@ -29,6 +30,7 @@ const pocket=p=>[
 ].join(',')
 const pocketsGLSL=gorgePockets.map(p=>'gorgePocket(ray, dist, '+pocket(p)+', air, trans);').join('\n  ')
 export const summitAtmosphere=`
+${cloudBillowGLSL}
 vec2 vapourInterval(vec3 ray,float distance,vec3 centre,vec3 extent){
   vec3 q=(eye-centre)/extent,v=ray/extent;
   float a=dot(v,v),b=dot(v,q),c=dot(q,q)-1.;
@@ -104,12 +106,15 @@ vec4 cloudShoulder(vec3 ray,float dist,vec3 centre,vec3 radius,float salt){
     float fold=bankNoise(at*vec3(2.73,2.53,2.89)+vec3(.37,wide*.29,.46));
     float bulk=.69*wide+.31*fold;
     float envelope=1.-dot(local,local);
-    float density=smoothstep(.064,.64,envelope*.86+.76*(bulk-.51))*smoothstep(.012,.38,envelope);
-    float shade=smoothstep(-.77,.65,local.y+.58*(bulk-.49));
-    float edge=1.-smoothstep(.13,.71,envelope);
-    vec3 cool=vec3(.557,.648,.717),rim=vec3(.973,.979,.970);
-    vec3 illuminate=mix(cool,rim,.315+.61*shade+.06*edge);
-    float a=1.-exp(-run*density*.0109);
+    if(envelope<=.006)continue;
+    float grain=bankNoise(at*vec3(4.62,4.14,4.79)+vec3(.58,fold*.43,.13));
+    float sculpted=cloudBillowDensity(envelope,wide,fold,grain);
+    float softBank=smoothstep(.064,.64,envelope*.86+.76*(bulk-.51))*smoothstep(.012,.38,envelope);
+    float density=mix(softBank,sculpted,.62);
+    if(density<.002)continue;
+    float phase=pow(clamp(.50+.50*dot(sun,ray),0.,1.),2.5);
+    vec3 illuminate=cloudBillowLighting(envelope,local.y,bulk,density,grain,phase);
+    float a=1.-exp(-run*density*.0128);
     mixed+=rest*a*illuminate;
     rest*=1.-a;
   }
