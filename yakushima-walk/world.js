@@ -1,4 +1,5 @@
 import {nearBranchOrigin} from './cedar-branch-joints.js?v=20261224.1'
+import {packTreadGravel} from './tread-gravel.js?v=20261224.1'
 import {nearMossBoulder,subdivideMossBoulder} from './moss-boulder-smoothing.js?v=20261224.1'
 import {nearCardSite,actualCardBranches} from './near-branch-lamina.js?v=20261224.1'
 import {packGroveLeafPockets} from './moss-floor-leaf-pockets.js?v=20261224.1'
@@ -1994,5 +1995,6 @@ export function closeDetail(tile,low=false,nativeFlora=null){
     const z=base+i*(rich?.25:.5)
     if(z>=-5&&z<17||z>=55&&z<=89)wetWood(m,z,low)
   }
+  packTreadGravel(m,base,DETAIL_SPAN,{random,path,limit,floor,groundY,wetBank},low)
   return m.pack()
 }
