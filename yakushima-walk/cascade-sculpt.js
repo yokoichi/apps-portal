@@ -1,3 +1,4 @@
+import {relaxHiryuShoulder} from './hiryu-shoulder.js?v=20261224.1'
 // Hiryu Otoshi: a fan of channels cut across the bank, not a ramp down
 // the river. All dimensions belong to the compressed scene, not a survey.
 const {sin,cos,abs,min,max,hypot}=Math
@@ -114,7 +115,7 @@ export function buildHiryu(m,{path,stream,groundY,random}){
     p[1]=top-(1-edge)*max(0,top-ground)
     return [...p,.78-dry*.33+grain*.24,u,t*12]
   }
-  const apronStart=m.m
+  const apronStart=m.m,apronFirst=m.n
   sheet(m,88,52,WET_STONE,apron)
   const apronEnd=m.m,rock=surfaceOf(m,apronStart,apronEnd)
   // Cover the ridge line and split the flow with partially buried masses.
@@ -283,4 +284,5 @@ export function buildHiryu(m,{path,stream,groundY,random}){
       })
     }
   }
+  relaxHiryuShoulder(m,apronFirst,88,52,groundY,hiryuBend,hiryuWidth)
 }

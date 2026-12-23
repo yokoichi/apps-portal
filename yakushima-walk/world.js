@@ -182,6 +182,13 @@ export class Mesh {
       abs(x-path(z))>limit(z)+rx*.56+.42&&
       bed-min(groundY(x-rx*.75,z),groundY(x+rx*.75,z),
         groundY(x,z-rz*.72),groundY(x,z+rz*.72))>.23+ry*.29
+    // The toe-facing bank contains small granite spalls well above
+    // the stream. A spherical underside on the steep downhill face
+    // looks suspended despite a buried uphill centre. Seat all of
+    // that rim directly into the rendered bank, not the water.
+    const smallHiryuFace=seat==='ground'&&kind===ROCK&&rx>.19&&rx<.66&&
+      z>35&&z<50&&x-path(z)<-3.3&&bed>stream(z).h+1.12&&
+      bed-min(groundY(x-rx*.75,z),groundY(x+rx*.75,z),groundY(x,z-rz*.72),groundY(x,z+rz*.72))>max(.25,rx*.48)
     if(bed!==null&&seat!=='outcrop'&&seat!=='ford-step')y=min(y,bed+ry*.72-.026)
     const seed=this.R()*8,rough=kind===STEP?.14:.21
     const a0=this.R()*.72-.36
@@ -236,6 +243,11 @@ export class Mesh {
             const width=(.77+.23*cos(3*a+.52*seed))*crest
             p[1]=min(p[1],g-.136+(.278+.23*ry)*width)
           }
+        }
+        if(smallHiryuFace){
+          const g=groundY(p[0],p[2])
+          if(f<.10)p[1]=min(p[1],g-.063)
+          else p[1]=min(p[1],g+.19+.54*ry*smooth(.10,.83,f))
         }
         if(gradeSeat){
           const g=groundY(p[0],p[2])
@@ -292,7 +304,12 @@ export class Mesh {
       d>2.9&&d<5.6&&p[1]>floor(p[2])+1.60&&length>1.31
     const nearFern=kind===FERN&&d<3.18&&d>1.42&&p[2]>17&&p[2]<425&&
       length>.64&&p[1]<floor(p[2])+1.85
-    const rounded=nearFern||sideBroad||((treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
+    // Only a fraction of the upper side-facing foliage receives a
+    // pronounced three-dimensional folded ridge. Keep neighboring
+    // sprays light; their overlaps fill the new curved silhouette.
+    const ravineFold=(kind===NEEDLE||kind===BROADLEAF)&&p[2]>34&&p[2]<106&&d>8.4&&d<19.4&&
+      p[1]>floor(p[2])+5.5&&length>1.35&&sin(phase*.71)>.57
+    const rounded=nearFern||sideBroad||ravineFold||((treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
       p[1]>floor(p[2])+2.9&&length>1.47&&sin(phase*.71)>-.12)
     // Ravine foliage was previously flat-lit even though its card edges
     // were tilted. A modest 3D droop and roll gives the existing foliage
@@ -302,7 +319,8 @@ export class Mesh {
     const close=rounded||treeFan||ravineFan
     const drape=nearFern?length*.024:close?length*(.043+.037*cos(phase*.56)):0
     const roll=close?(ravineFan?.43:.23)*sin(phase*.89+.71):0
-    const camber=nearFern?width*(.055+.027*cos(phase*1.03+.28)):rounded?width*(.044+.031*cos(phase*1.03+.28)):0
+    const camber=ravineFold?width*(.145+.038*cos(phase*1.03+.28)):
+      nearFern?width*(.055+.027*cos(phase*1.03+.28)):rounded?width*(.044+.031*cos(phase*1.03+.28)):0
     // Reverse a portion of the asymmetric plant imprints while keeping
     // their central twig attached and their world-space normals fixed.
     const facing=(kind===LEAF||kind===NEEDLE||kind===BROADLEAF)&&p[2]>24&&p[2]<432&&d<10&&

@@ -15,11 +15,11 @@ export const surfaceDetailNear=z=>z>=21
 const DETAILS=['surface-hd.webp','relief-hd.webp']
 export function loadMaterials(gl,low) {
   const target=gl.TEXTURE_2D_ARRAY
-  function reserve(tile){
+  function reserve(tile,layers=LAYERS){
     return SHEETS.map((_,i)=>{
       const texture=gl.createTexture()
       gl.activeTexture(gl.TEXTURE0+6+i);gl.bindTexture(target,texture)
-      gl.texStorage3D(target,1+Math.floor(Math.log2(tile)),gl.RGBA8,tile,tile,LAYERS)
+      gl.texStorage3D(target,1+Math.floor(Math.log2(tile)),gl.RGBA8,tile,tile,layers)
       gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
       gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
       gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.REPEAT)
@@ -53,7 +53,7 @@ export function loadMaterials(gl,low) {
     if(!enhanced)enhanced=Promise.all([surfaces,...DETAILS.map(n=>image('./materials/'+n+(n==='relief-hd.webp'?'?v=2':'?v=1')))]).then(result=>{
       if(!result[0]||gl.isContextLost()||result.slice(1).some(img=>img.naturalWidth!==3*surfaceSourceSize||
           img.naturalHeight!==2*surfaceSourceSize))return false
-      const tile=surfaceAtlasSize(low),next=reserve(tile)
+      const tile=surfaceAtlasSize(low),next=reserve(tile,LAYERS+1)
       let ok=false
       try{ok=next.every((_,i)=>mount(result[i+1],i,next,tile,surfaceSourceSize))}
       catch{/* Keep the original on any partially allocated or failed upgrade. */}
@@ -69,6 +69,26 @@ export function loadMaterials(gl,low) {
       return ok
     }).catch(()=>false)
     return enhanced
+  }
+  let humusTask=null
+  function humus(){
+    if(!humusTask)humusTask=Promise.all([details(),image('./materials/humus-original.webp?v=20261224.1')]).then(([ok,img])=>{
+      if(!ok||gl.isContextLost()||img.naturalWidth!==768||img.naturalHeight!==384)return false
+      const tile=surfaceAtlasSize(low),c=document.createElement('canvas')
+      c.width=c.height=tile
+      const ctx=c.getContext('2d',{willReadFrequently:true})
+      if(!ctx)return false
+      ctx.globalCompositeOperation='copy'
+      for(let i=0;i<2;i++){
+        ctx.drawImage(img,i*384,0,384,384,0,0,tile,tile)
+        gl.activeTexture(gl.TEXTURE0+6+i);gl.bindTexture(target,textures[i].tex)
+        gl.texSubImage3D(target,0,0,0,LAYERS,tile,tile,1,gl.RGBA,gl.UNSIGNED_BYTE,ctx.getImageData(0,0,tile,tile).data)
+        gl.generateMipmap(target)
+        if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)return false
+      }
+      return true
+    }).catch(()=>false)
+    return humusTask
   }
   const lighting=gl.createTexture()
   const target2=gl.TEXTURE_2D
@@ -87,5 +107,5 @@ export function loadMaterials(gl,low) {
   }).catch(()=>false):Promise.resolve(false)
   const surfaces=Promise.all(SHEETS.map((name,i)=>image('./materials/'+name)
     .then(img=>mount(img,i,textures,initial,ATLAS_TILE)))).then(v=>v.every(Boolean),()=>false)
-  return {surfaces,probe,details}
+  return {surfaces,probe,details,humus}
 }

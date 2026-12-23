@@ -1,3 +1,4 @@
+import {humusDetailGLSL} from './humus-detail.js?v=20261224.1'
 import {fordStepGLSL} from './ford-step-profile.js?v=20261224.1'
 import {shadowToeGLSL} from './shadow-toe.js?v=20261224.1'
 import {rootSkinGLSL} from './root-skin.js?v=20261224.1'
@@ -180,7 +181,7 @@ uniform float shadowStep, garden, coverageAA;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
-uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix;
+uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix;
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
@@ -195,7 +196,7 @@ ${pebbleContactGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}${rainTrackGLSL}
-${trailEarthGLSL}${rootFinishGLSL}
+${trailEarthGLSL}${humusDetailGLSL}${rootFinishGLSL}
 ${rootSkinGLSL}
 ${fordFinishGLSL}
 ${fordStepGLSL}
@@ -601,13 +602,14 @@ void main(){
   bool underside=dot(N,dir)>0.;
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
   bool leaf=cutout||kind==19||kind==49||kind==50||kind==54||kind==58;
-  float leafCoverage=1.,crownOptics=1.,fernOptics=.80,needleOptics=1.;
+  float leafCoverage=1.,crownOptics=1.,fernOptics=.80,needleOptics=1.,broadleafOptics=1.;
   if(cutout){
     vec4 stamp=leafSurface(uv,kind);
     float mask=stamp.a;
     if(kind==6)crownOptics=stamp.b;
     if(kind==5)fernOptics=stamp.b;
     if(kind==25)needleOptics=stamp.b;
+    if(kind==40)broadleafOptics=stamp.b;
     if(coverageAA>.5){
       float edge=clamp(fwidth(mask)*.77,.048,.147);
       leafCoverage=smoothstep(.375-edge,.375+edge,mask);
@@ -1208,6 +1210,10 @@ void main(){
       vec3 skin=treeLeafTissue(uv.y,age,damp,underside);
       vec3 pigment=canopyFinish(kind,skin.x,damp,underside);
       base=mix(base,base*pigment,tide*.83);
+      if(kind==40){
+        float tissue=smoothstep(.20,.82,broadleafOptics);
+        base*=mix(vec3(.72,.78,.67),vec3(1.05,1.035,.98),tissue);
+      }
       if(kind==25){
         // The 3D bake contains the optical depth of the real woody twig
         // and its curved needles. In shadow these differ naturally.
@@ -1876,6 +1882,24 @@ void main(){
     wetness=max(wetness,weight*groundDamp*.63);
     rough=mix(rough,.48,weight*groundDamp*.44);
     gloss+=.083*weight*groundDamp;
+    if(humusMix>.002&&dist<15.){
+      float w=humusDetailWeight(uv.x,p.z,dist)*humusMix*(1.-.81*moss);
+      if(w>.004){
+        // Physical granular relief authored independently of the scan.
+        // Existing photo soil remains the substrate; the deposited fine
+        // leaf and grit layer is local to the walking tread.
+        vec2 site=p.xz*.94+warp.xz*.49;
+        vec4 sediment=texture(surfaceColor,vec3(site,6.));
+        vec4 grains=texture(surfaceRelief,vec3(site,6.));
+        vec3 earthTint=sediment.rgb*(.78+.28*(1.-groundDamp));
+        base=mix(base,earthTint,w*(.29+.19*groundDamp));
+        vec3 slope=vec3(.5-grains.r,0.,grains.g-.5);
+        slope-=N*dot(slope,N);
+        N=normalize(N+slope*w*.76);
+        rough=mix(rough,grains.b,w*.44);
+        seamShade*=1.-w*.12*(1.-smoothstep(.47,.83,grains.a));
+      }
+    }
   }
   if(dist<34.&&p.z>449.&&p.z<540.){
     float visible=scrambleRain(p.z)*(1.-smoothstep(20.,34.,dist));
@@ -2060,6 +2084,10 @@ void main(){
     mossFiberWeight=.84*rim*bakedMoss;
     vec3 leafDark=vec3(.64,.79,.64),leafVeil=vec3(1.27,1.18,.91);
     tip=mix(tip,mix(leafDark,leafVeil,fineGreen),bakedMoss*.69);
+    // Different colonies age on the wet stone, in the shade, or where
+    // sun reaches the upper edge. Preserve leaf-scale bump and dampness.
+    vec3 colony=mossSpeciesTint(coarse,tile.g,wetness,.5+.5*N.y);
+    tip*=mix(vec3(1.),colony,.67);
     base*=mix(vec3(1.),tip,(kind==28?.46:.90)*rim);
     N=normalize(N+(slope-N*dot(slope,N)));
     dew=mix(micro.a,max(0.,micro.a-.168)*1.36,bakedMoss)*rim;
@@ -2231,7 +2259,8 @@ void main(){
       vec3 neutral=vec3(.171,.299,.054);
       vec3 tissue=mix(vec3(.089,.164,.044),vec3(.229,.297,.078),bladeAge);
       float vein=kind==6?mix(.37+.79*crownOptics,1.,smoothstep(9.,24.,dist)):
-        kind==25?mix(.32+.68*needleOptics,1.,smoothstep(12.,30.,dist)):1.;
+        kind==25?mix(.32+.68*needleOptics,1.,smoothstep(12.,30.,dist)):
+        kind==40?mix(.40+.66*broadleafOptics,1.,smoothstep(12.,30.,dist)):1.;
       c+=mix(neutral,tissue,1.-smoothstep(15.,38.,dist))*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top)*vein;
     }else c+=vec3(.171,.299,.054)*beam*(.13+back*.57)*(.38+.62*through)*(1.-.39*top)*(kind==13?.67:1.);
   }

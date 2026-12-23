@@ -13,7 +13,18 @@ export function mossFiberResponse(coverage,distance,view,sun,beam,textureLight,w
  const tip=W*beam*rim*smooth(-.04,.7,sun)*(.12+.075*wet)*(.6+.4*smooth(.22,.78,textureLight))
  return [shade,scat,tip]
 }
+// Old wet shaded moss and exposed olive growth share the same physical
+// leaf surface but not one identical green pigment. The phase follows
+// broad existing ground fields, not a new texture or camera noise.
+export function mossSpeciesTint(coarse,patch,wet,up){
+ const t=smooth(.28,.77,.58*coarse+.42*patch+.12*up-.18*wet)
+ return [.85+.30*t,1.01+.05*t,.97-.23*t]
+}
 export const mossFiberGLSL=`
+vec3 mossSpeciesTint(float coarse,float pigmentPatch,float wet,float up){
+ float t=smoothstep(.28,.77,.58*coarse+.42*pigmentPatch+.12*up-.18*wet);
+ return vec3(.85,1.01,.97)+vec3(.30,.05,-.23)*t;
+}
 vec3 mossFiberResponse(float coverage,float distance,float view,float sun,float beam,float textureLight,float wetness){
  float W=clamp(coverage,0.,1.)*(1.-smoothstep(14.,31.,distance));
  float rim=pow(1.-clamp(view,0.,1.),1.65);

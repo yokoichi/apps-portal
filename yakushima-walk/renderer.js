@@ -1,3 +1,6 @@
+import {shadowCutVisible} from './shadow-cut-bounds.js?v=20261224.1'
+import {humusDetailNear} from './humus-detail.js?v=20261224.1'
+import {paintBakedBroadleaf} from './broadleaf-baked-stamp.js?v=20261224.1'
 import {paintFernFrond} from './fern-spray.js?v=20261224.1'
 import {addPathLeafDrift} from './path-leaf-drift.js?v=20261224.1'
 import {paintBroadleafCrown} from './broadleaf-crown.js?v=20261224.1'
@@ -183,7 +186,7 @@ function plants() {
   petal(254,435,251,505,.25)
   ctx.restore()
   ctx.save();ctx.translate(512,512)
-  paintTreeSpray(ctx,48317,.68)
+  try{paintBakedBroadleaf(ctx)}catch{paintTreeSpray(ctx,48317,.68)}
   ctx.restore()
   return c
 }
@@ -215,7 +218,7 @@ export function createRenderer(canvas) {
   const edge=phone?1024:2048
   const maxArea=phone?960000:1980000
   const textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE)
-  let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null
+  let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null,humusAt=Infinity,humusJob=null
   const loaded=loadMaterials(gl,phone)
   const surfaces=loaded.surfaces.then(ok=>{
     if(ok)developed=performance.now()
@@ -451,6 +454,18 @@ export function createRenderer(canvas) {
     let first=0,count=0
     for(const cut of mesh.opaqueCuts){
       if(!visibleBounds(cut.bounds,eye,F,R,U,lx,ly))continue
+      if(count&&cut.first===first+count){count+=cut.count;continue}
+      if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*first)
+      first=cut.first;count=cut.count
+    }
+    if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*first)
+  }
+  function paintShadowTerrain(mesh){
+    if(!mesh.opaqueCuts){paint(mesh);return}
+    gl.bindVertexArray(mesh.vao)
+    let first=0,count=0
+    for(const cut of mesh.opaqueCuts){
+      if(!shadowCutVisible(cut.bounds,anchor))continue
       if(count&&cut.first===first+count){count+=cut.count;continue}
       if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*first)
       first=cut.first;count=cut.count
@@ -930,7 +945,7 @@ export function createRenderer(canvas) {
     gl.clear(gl.DEPTH_BUFFER_BIT)
     use(depth,time)
     gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.1,2)
-    for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paint(mesh)
+    for(const [i,mesh] of cache)if(Math.abs(i*SPAN+SPAN/2-local)<46)paintShadowTerrain(mesh)
     for(const [i,tiles] of forest)if(Math.abs(i*SPAN+SPAN/2-local)<32)
       for(const {shadow} of tiles)if(shadow)paint(shadow)
     for(const [i,mesh] of detail)if(mesh&&Math.abs(DETAIL_SPAN*(i+.5)-local)<(lowest?10:17))paint(mesh)
@@ -975,6 +990,10 @@ export function createRenderer(canvas) {
       return ok
     })
     return detailJob
+  }
+  function humusReady(){
+    if(!humusJob)humusJob=loaded.humus().then(ok=>{if(ok)humusAt=performance.now();return ok})
+    return humusJob
   }
   let air=null,airMesh=null,airKey=''
   function drawForestAir(z,eye,low,uniforms){
@@ -1049,6 +1068,7 @@ export function createRenderer(canvas) {
       else jobs.forEach((job,i)=>setTimeout(()=>idle(job.start),i*180))
     }
     if(surfaceDetailNear(z))detailsReady()
+    if(humusDetailNear(z))humusReady()
     if(diffuseNear(z))diffuseReady()
     if(mossBakeNear(z))mossReady()
     if(valleyLandNear(z)&&(summitData||summitIsTerrain))valleyReady()
@@ -1098,6 +1118,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(terrain.u.fineTier,low?0:1)
     gl.uniform1f(terrain.u.bakedMoss,assetFade(mossAt,630))
     gl.uniform1f(terrain.u.surfaceDetail,assetFade(surfaceDetailed,510))
+    gl.uniform1f(terrain.u.humusMix,assetFade(humusAt,620))
     gl.uniform1f(terrain.u.probeMix,assetFade(lit,410))
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
     const water=[]
@@ -1105,7 +1126,7 @@ export function createRenderer(canvas) {
       const dz=i*SPAN+SPAN*.5-z
       if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
       const m=cache.get(i)
-      if(z>224&&z<326)paintVisibleTerrain(m,eye,F,R,U,focal*h/w,focal)
+      if(m.opaqueCuts)paintVisibleTerrain(m,eye,F,R,U,focal*h/w,focal)
       else paint(m)
       if(m.water&&visibleBounds(m.waterBounds,eye,F,R,U,focal*h/w,focal))water.push(m)
       for(const tile of forest.get(i)??[])
@@ -1208,6 +1229,7 @@ export function createRenderer(canvas) {
     // opportunity. The original playable fallback may still be saved.
     const tasks=[]
     if(z>21)tasks.push(detailsReady())
+    if(humusDetailNear(z))tasks.push(humusReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
     if(readyRidge(z)){
       tasks.push(summitReady().then(ok=>ok?valleyReady():false),crownsTask)
@@ -1225,6 +1247,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,mossReady,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

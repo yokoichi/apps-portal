@@ -1,3 +1,4 @@
+import {rearRavineTile} from './rear-ravine.js?v=20261224.1'
 import {partitionSevenRoute} from './seven-route-bins.js?v=20261221.2'
 import {chunk,SPAN,STRIDE} from './world.js?v=20261221.2'
 import {satsukiCliff} from './satsuki-cliff.js?v=20261221.2'
@@ -14,6 +15,8 @@ export function buildRouteTile(i,flora=null,rooted=null,named=null){
  for(const side of [-1,1]){
    const tile=canopyTile(i,side,solid.stems)
    if(tile)sides.push(tile)
+   const rear=rearRavineTile(i,side,solid.stems)
+   if(rear)sides.push(rear)
  }
  return {solid:partitionSevenRoute(solid,i,SPAN,STRIDE),sides}
 }
