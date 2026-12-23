@@ -1,3 +1,4 @@
+import {ravineCrownSkirts,ravineSkirtSite} from './ravine-crown-skirts.js?v=20261224.1'
 import {evergreenDetailSite,addEvergreenSprig} from './hanging-evergreen.js?v=20261220.1'
 import {steepRoot} from './ravine-profile.js?v=20261218.3'
 import {isHighCanopyGap} from './beam-paths.js?v=20261218.3'
@@ -91,6 +92,7 @@ function tree(m,p,r,h,layer,casters,nearShoots){
     m.spray(crown,angle,run,run*.76,rise,kind,tint)
     if(j%2===0&&layer<2)casters.spray(crown,angle,run,run*.76,rise,kind,tint)
   }
+  return {p,bend,fork,r,h,light,leafy,layer}
 }
 
 // Dense low skirts catch the eye across the bank where tall trees only
@@ -124,7 +126,7 @@ function hangingSpray(m,p,bend,a,r,h,light,leafy,primary,nearShoots){
 }
 
 export function canopyTile(i,side,stems=[]){
-  const z0=i*SPAN,trees=[]
+  const z0=i*SPAN,trees=[],ravine=[]
   const casters=new Mesh(i*17+side,2500),nearShoots={count:0}
   if(z0+SPAN<=24||z0>=540)return null
   const m=new Mesh((i*128917)^(side>0?95071:53861),4200),R=random((i*721189)^(side>0?87501:35183))
@@ -143,10 +145,17 @@ export function canopyTile(i,side,stems=[]){
       const a=groundY(x,z)
       const y=min(a,groundY(x-r,z),groundY(x+r,z),groundY(x,z-r),groundY(x,z+r))-.08
       trees.push({x,y,z,r,layer})
-      tree(m,[x,y,z],r,h,layer,casters,nearShoots)
+      const geometry=tree(m,[x,y,z],r,h,layer,casters,nearShoots)
+      if(ravineSkirtSite(z,d,layer))ravine.push(geometry)
     }
   }
   if(trees.length<3)return null
+  for(const geometry of ravine){
+    const part=ravineCrownSkirts(geometry,{path,limit,floor,groundY,random,Mesh})
+    if(!part.mesh.indices.length||m.m+part.mesh.indices.length>6600*3||
+       casters.m+part.shadow.indices.length>1500*3)continue
+    m.append(part.mesh);casters.append(part.shadow)
+  }
   const mesh=m.pack(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
   for(let j=0;j<mesh.vertices.length;j+=STRIDE)for(let k=0;k<3;k++){
     const p=mesh.vertices[j+k]
