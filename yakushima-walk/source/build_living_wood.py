@@ -92,10 +92,22 @@ def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False):
     pts,uv,faces=[],[],[]
     P=[Vector(k) for k in knots]
     run=0.
+    length=max(4.5,sum((P[j]-P[j-1]).length for j in range(1,len(P))))
+    previous=None
     for i,(p,r) in enumerate(zip(P,radii)):
         t=(P[min(i+1,len(P)-1)]-P[max(0,i-1)]).normalized()
-        a=t.cross(Vector((0,0,1)) if abs(t.z)<.89 else Vector((0,1,0))).normalized()
+        # Transport the ring frame along the actual centerline, instead
+        # of reselecting a reference axis at a hard slope threshold.
+        # Adjacent rows cannot jump by a quarter turn at the elbow.
+        if previous is None:
+            a=t.cross(Vector((0,0,1)) if abs(t.z)<.89 else Vector((0,1,0))).normalized()
+        else:
+            a=previous-t*previous.dot(t)
+            if a.length<1e-5:a=t.cross(Vector((0,0,1)) if abs(t.z)<.89 else Vector((0,1,0)))
+            a.normalize()
+            if a.dot(previous)<0:a=-a
         b=t.cross(a).normalized()
+        previous=a.copy()
         if i:run+=(p-P[i-1]).length
         for j in range(sides):
             ang=TAU*j/sides
@@ -107,7 +119,7 @@ def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False):
                 cleft=max(0.,math.cos(ang*1.8-.61))**4
                 end=.104*math.sin(13*ang+seed)+.068*math.sin(6*ang)+.139*math.cos(3*ang)-.26*cleft
             pts.append(tuple(p+delta+t*end))
-            uv.append((j/(sides-1),min(.99,run*.22)))
+            uv.append((j/(sides-1),min(.99,.99*run/length)))
             if i:
                 v=(i-1)*sides+j;u=(i-1)*sides+(j+1)%sides
                 faces.append((v,u,u+sides,v+sides))
@@ -149,6 +161,29 @@ def cushion(group,center,scale,seed,kind=MOSS):
                 l=(k-1)*11+j;m=(k-1)*11+(j+1)%11
                 faces.append((l,m,m+11,l+11))
     return mesh(group,'Moss lobe' if kind==MOSS else 'Micaceous rock edge',pts,faces,kind,uv)
+
+
+def bark_moss_skin(group,skin,hit,normal,width,height,seed):
+    # Morph each vertex onto its actual living tree surface. This keeps
+    # moss as a low carpet of overlapping leaf cushions, not a suspended
+    # horizontal blob glued onto a curved bole.
+    rng=random.Random(seed);N=11
+    n=normal.normalized();a=n.cross(Vector((0,0,1)) if abs(n.z)<.88 else Vector((1,0,0))).normalized()
+    b=n.cross(a).normalized();pts=[];faces=[];uv=[]
+    for j,r in enumerate((1.,.72,.42,.12)):
+        for k in range(N):
+            t=k*TAU/N;shape=1+.14*math.sin(t*4+seed)+.08*math.cos(t*7+seed)
+            q=hit+r*shape*(a*math.cos(t)*width+b*math.sin(t)*height)
+            loc,norm,idx,distance=skin.find_nearest(q)
+            if loc is None or distance>.23:return None
+            if norm.dot(n)<0:return None
+            relief=-.007+.037*(1-r)*(.59+.54*rng.random())
+            pts.append(tuple(loc+norm*relief));uv.append((k/N,.29+.71*(1-r)))
+            if j:
+                l=(j-1)*N+k;m=(j-1)*N+(k+1)%N
+                faces.append((l,m,m+N,l+N))
+    faces.append(tuple(range(3*N,4*N)))
+    return mesh(group,'Moss skin following the living bark',pts,faces,MOSS,uv)
 
 
 def root_flare(group,base,seed,num=6,size=1.):
@@ -245,12 +280,7 @@ def organic_cedar(group,seed,version):
         hit,norm,f,_=skin.ray_cast(src,-r,4.2)
         if hit is None:continue
         v=.125+rng.random()*.16
-        patch=cushion(group,hit-norm*.048,(v*1.4,v*.79,v*.37),seed+j)
-        # Cushion vertices are authored directly in position; turn them
-        # around the embedded centre so their crowns face the bark skin.
-        if patch:
-            turn=Vector((0,0,1)).rotation_difference(norm)
-            for point in patch.data.vertices:point.co=hit+(turn@(point.co-hit))
+        bark_moss_skin(group,skin,hit,norm,v*1.32,v*.79,seed+j)
 for i in range(2):
     cl=collection(('Leaning rooted cryptomeria','Forked moss and rock cedar')[i])
     organic_cedar(cl,737+i*783,i)
@@ -338,9 +368,7 @@ for j in range(13):
     hit,normal,f,dist=skin.ray_cast(start,-D,4.23)
     if hit is None:continue
     w=.077+.129*R.random()
-    moss=cushion(cl,hit-normal*.036,(w*1.24,w*.73,w*.33),39451+j)
-    rot=Vector((0,0,1)).rotation_difference(normal)
-    for v in moss.data.vertices:v.co=hit+(rot@(v.co-hit))
+    bark_moss_skin(cl,skin,hit,normal,w*1.24,w*.73,39451+j)
 
 # Leaf contours are worth preserving; curved wood and recesses take the
 # heavier simplification. The two existing artists' motifs stay unchanged.
