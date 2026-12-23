@@ -13,11 +13,12 @@ test('original trunk joints, radii, top and anchoring ring remain exact with sid
  }
  assert(a.points.every((q,i)=>i===0||q[1]>=a.points[i-1][1]))
 })
-test('only mature side-visible cedar tubes gain extra rings; distant/background, entry and summit do not',()=>{
+test('only mature side-visible cedar tubes gain extra rings; distant/background, opening platform and summit do not',()=>{
  assert(cedarTrunkSite(244,4,.75,16,7))
  assert(!cedarTrunkSite(244,11,.75,16,7))
  assert(!cedarTrunkSite(244,4,.75,7,5))
  assert(!cedarTrunkSite(10,4,.75,16,7))
  assert(!cedarTrunkSite(552,4,.75,16,7))
  assert(!cedarTrunkSite(282,4,.75,16,7))
+ assert(!cedarTrunkSite(328,4,.75,16,7))
 })

@@ -69,7 +69,7 @@ export function placeEvergreen(pack,site,groundY){
 }
 export async function loadEvergreen(){
   try{
-    const r=await fetch(new URL('./flora/evergreen-shrubs.ykb?v=20261218.3',import.meta.url))
+    const r=await fetch(new URL('./flora/evergreen-shrubs.ykb?v=20261224.1',import.meta.url))
     return r.ok?decodeEvergreen(await r.arrayBuffer()):null
   }catch{return null}
 }

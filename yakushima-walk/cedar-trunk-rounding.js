@@ -1,7 +1,8 @@
 // More actual rounded cross-sections on a handful of close, mature
 // trunks; retain all original branch and root attachment centerlines.
 import {limit} from './trail.js?v=7'
-export const cedarTrunkSite=(z,d,r,sides,knots)=>z>230&&z<268&&d>Math.max(2.1,r*1.22+limit(z)+.33)&&d<5.8&&r>.55&&sides===16&&knots>=6
+const visibleBole=z=>(z>16&&z<47)||(z>230&&z<268)
+export const cedarTrunkSite=(z,d,r,sides,knots)=>visibleBole(z)&&d>Math.max(2.1,r*1.22+limit(z)+.33)&&d<5.8&&r>.55&&sides===16&&knots>=6
 const mix=(a,b,t)=>a+(b-a)*t
 export function cedarTrunkRefine(points,radii,sides,phase){
  const result=[],widths=[]

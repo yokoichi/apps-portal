@@ -54,6 +54,13 @@ class Sculpt:
 
     def leaf(self,p,d,l,w,slope,twist,serrate,seed):
         rng=random.Random(seed)
+        variation=random.Random(seed*823+47)
+        edgeSide=-1 if variation.random()<.5 else 1
+        wearing=variation.random()<.25
+        biteAt=variation.uniform(.32,.79)
+        edgeDepth=variation.uniform(.16,.40)
+        skew=variation.uniform(-.18,.19)
+        weather=variation.uniform(.78,1.04)
         b=Vector((-d.y,d.x,0)).normalized()
         if b.length<.1:return
         stem=p+d*(.14*l)
@@ -69,14 +76,31 @@ class Sculpt:
             spot=stem+d*l*t+Vector((0,0,(slope*t+.16*math.sin(math.pi*t)-.24*t**3)*l))
             spot+=b*(.15*w0*t*t*math.sin(seed))
             for j in [-1,0,1]:
-                at=spot+b*(w0*j)
-                at.z+=w0*(-.30*abs(j)+twist*j*(t-.14)+.14*j*math.sin(t*8.3))
+                # Distinct leaf sides develop unevenly. A small insect or
+                # weather-worn notch interrupts the edge on a minority
+                # of blades, never the petiole or terminal tip.
+                envelope=math.sin(math.pi*t)
+                bite=edgeDepth*math.exp(-((t-biteAt)/.126)**2) if wearing and j==edgeSide else 0.
+                sideWidth=w0*(1+skew*j*envelope-bite)
+                at=spot+b*(sideWidth*j)
+                curl=.11*math.sin(t*9.1+seed*.071)*abs(j)*envelope
+                at.z+=w0*(-.30*abs(j)+twist*j*(t-.14)+.14*j*math.sin(t*8.3)+curl)
                 verts.append(at);uv.append(((j+1)*.5,t))
             if i:
                 a=(i-1)*3
                 for k in [0,1]:
                     faces.append((a+k,a+k+3,a+k+4,a+k+1))
-        self.add(58 if serrate else 54,verts,faces,uv,rng.uniform(.61,.94))
+        kind=58 if serrate else 54
+        tone=rng.uniform(.61,.94)
+        self.add(kind,verts,faces,uv,tone)
+        tones=self.geometry[kind][3]
+        for i,(u,t) in enumerate(uv):
+            # Persistent maturity and tissue is authored per blade, not
+            # uniform glossy lime. The vein remains a dimmer ridge.
+            edge=abs(u-.5)*2
+            freckles=.5+.5*math.sin(seed*.117+t*15.2+u*8.7)
+            patina=(.97+.055*freckles)*(.94+.07*t)*(.97+.045*edge)
+            tones[len(tones)-len(uv)+i]=max(.41,min(.98,tone*patina*weather))
 
 def design(model,seed,wide):
     rng=random.Random(seed)
