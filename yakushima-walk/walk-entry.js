@@ -35,7 +35,7 @@ vec3 diffuseField(vec3 p,vec3 N,float age){
   vec3 fill=warmth*(.66+.54*view);
   return mix(vec3(1.),fill,diffuseMix);
 }
-`;var GROUND_W=64,GROUND_H=1309;var GROUND_BYTES=GROUND_W*GROUND_H*4,groundContactNear=z=>z>5&&z<541;function combineGroundContact(sky,ground){if(sky.length!==70912||ground.length!==GROUND_BYTES)throw Error("Contact atlas size");let out=new Uint8Array(sky.length+ground.length);return out.set(sky),out.set(ground,sky.length),out}async function decodeGroundContact(buffer){if(buffer.byteLength<20||buffer.byteLength>39e4||typeof DecompressionStream!="function")throw Error("Contact field bounds");let h=new DataView(buffer);if(h.getUint32(0)!==1497842481||h.getUint16(4)!==GROUND_W||h.getUint16(6)!==GROUND_H||h.getUint32(8)!==GROUND_BYTES)throw Error("Contact header");let reader=new Blob([new Uint8Array(buffer,12)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader(),result=new Uint8Array(GROUND_BYTES),off=0;try{for(;;){let{value,done}=await reader.read();if(done)break;if(off+value.length>result.length)throw await reader.cancel(),Error("Contact overflow");result.set(value,off),off+=value.length}}finally{reader.releaseLock()}if(off!==result.length)throw Error("Contact size");return result}async function loadGroundContact(){try{let r=await fetch(new URL("./materials/forest-ground-contact.ygc?v=20261224.2",import.meta.url));return r.ok?await decodeGroundContact(await r.arrayBuffer()):null}catch{return null}}var groundContactGLSL=`
+`;var GROUND_W=64,GROUND_H=1309;var GROUND_BYTES=GROUND_W*GROUND_H*4,groundContactNear=z=>z>5&&z<541;function combineGroundContact(sky,ground){if(sky.length!==70912||ground.length!==GROUND_BYTES)throw Error("Contact atlas size");let out=new Uint8Array(sky.length+ground.length);return out.set(sky),out.set(ground,sky.length),out}async function decodeGroundContact(buffer){if(buffer.byteLength<20||buffer.byteLength>39e4||typeof DecompressionStream!="function")throw Error("Contact field bounds");let h=new DataView(buffer);if(h.getUint32(0)!==1497842481||h.getUint16(4)!==GROUND_W||h.getUint16(6)!==GROUND_H||h.getUint32(8)!==GROUND_BYTES)throw Error("Contact header");let reader=new Blob([new Uint8Array(buffer,12)]).stream().pipeThrough(new DecompressionStream("deflate")).getReader(),result=new Uint8Array(GROUND_BYTES),off=0;try{for(;;){let{value,done}=await reader.read();if(done)break;if(off+value.length>result.length)throw await reader.cancel(),Error("Contact overflow");result.set(value,off),off+=value.length}}finally{reader.releaseLock()}if(off!==result.length)throw Error("Contact size");return result}async function loadGroundContact(){try{let r=await fetch(new URL("./materials/forest-ground-contact.ygc?v=20261224.3",import.meta.url));return r.ok?await decodeGroundContact(await r.arrayBuffer()):null}catch{return null}}var groundContactGLSL=`
 uniform float contactMix;
 vec2 groundContact(vec3 p,float offset){
  float w=contactMix*smoothstep(12.,20.,p.z)*(1.-smoothstep(529.,536.,p.z))*(1.-smoothstep(5.1,6.25,abs(offset)));
@@ -44,6 +44,13 @@ vec2 groundContact(vec3 p,float offset){
  vec2 uv=vec2((32.+offset*5.)/64.,(277.5+row)/float(textureSize(skyAccess,0).y));
  vec4 baked=texture(skyAccess,uv);
  return vec2(mix(1.,baked.r,w),w*baked.g*(1.-baked.r));
+}
+float contactMoisture(vec3 p,float offset,float dist){
+  float w=contactMix*(1.-smoothstep(1.10,1.42,abs(offset)))*(1.-smoothstep(16.,29.,dist));
+  if(w<.003||p.z<145.||p.z>411.)return 0.;
+  float row=p.z<210.?(p.z-12.)*2.:p.z<340.?396.+(p.z-210.)*4.:916.+(p.z-340.)*2.;
+  vec2 uv=vec2((32.+offset*5.)/64.,(277.5+row)/float(textureSize(skyAccess,0).y));
+  return (1.-texture(skyAccess,uv).a)*w;
 }
 `;var barkDetailNear=z=>z>141&&z<428;var barkDetailGLSL=`
 float barkDetailWeight(float z,float dist,float up,float moss){
@@ -4017,6 +4024,21 @@ void main(){
       }
     }
   }
+  float soilFilm=0.;
+  if(kind==0&&p.z>145.&&p.z<411.&&dist<29.&&abs(uv.x)<1.42){
+    float moisture=contactMoisture(p,uv.x,dist)*(1.-.83*moss);
+    float pressed=smoothstep(.28,.82,original.y);
+    float slick=smoothstep(.25,.66,moisture)*pressed;
+    // Rain follows the sampled local basin and actual downhill flow.
+    // At exposed grains the shallow wet film breaks rather than looking
+    // like an opaque puddle decal spanning a root or boulder.
+    float interruption=smoothstep(.21,.82,.56*fine.r+.44*tile.g);
+    base*=mix(vec3(1.),vec3(.60,.70,.67),moisture*(.57+.24*interruption));
+    wetness=max(wetness,moisture*.92);
+    rough=mix(rough,.28,slick*.72);
+    gloss=max(gloss,.36*slick);
+    soilFilm=slick*(.64+.36*interruption);
+  }
   if(dist<34.&&p.z>449.&&p.z<540.){
     float visible=scrambleRain(p.z)*(1.-smoothstep(20.,34.,dist));
     if(kind==0){
@@ -4459,6 +4481,12 @@ void main(){
     c+=dew*glisten*beam*vec3(.19,.251,.221);
   }
   c+=exposed*schlick(f0,facingView)*incoming*(.48+.52*canopy)*(1.-r*.56)*.90;
+  if(soilFilm>.006){
+    float glance=pow(1.-facingView,3.2);
+    // Tiny dark wet pockets reflect the current canopy probe only at a
+    // grazing view, not a white or self-luminous painted strip.
+    c=mix(c,c*.70+incoming*(.15+.11*canopy),soilFilm*glance*.48);
+  }
   if(deckRain.y>.004||deckRain.z>.01){
     float glance=pow(1.-facingView,2.55);
     float lacquer=.27+.73*glance;

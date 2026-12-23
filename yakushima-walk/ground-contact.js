@@ -28,7 +28,7 @@ export async function decodeGroundContact(buffer){
 }
 export async function loadGroundContact(){
  try{
-  const r=await fetch(new URL('./materials/forest-ground-contact.ygc?v=20261224.2',import.meta.url))
+  const r=await fetch(new URL('./materials/forest-ground-contact.ygc?v=20261224.3',import.meta.url))
   return r.ok?await decodeGroundContact(await r.arrayBuffer()):null
  }catch{return null}
 }
@@ -41,5 +41,12 @@ vec2 groundContact(vec3 p,float offset){
  vec2 uv=vec2((32.+offset*5.)/64.,(277.5+row)/float(textureSize(skyAccess,0).y));
  vec4 baked=texture(skyAccess,uv);
  return vec2(mix(1.,baked.r,w),w*baked.g*(1.-baked.r));
+}
+float contactMoisture(vec3 p,float offset,float dist){
+  float w=contactMix*(1.-smoothstep(1.10,1.42,abs(offset)))*(1.-smoothstep(16.,29.,dist));
+  if(w<.003||p.z<145.||p.z>411.)return 0.;
+  float row=p.z<210.?(p.z-12.)*2.:p.z<340.?396.+(p.z-210.)*4.:916.+(p.z-340.)*2.;
+  vec2 uv=vec2((32.+offset*5.)/64.,(277.5+row)/float(textureSize(skyAccess,0).y));
+  return (1.-texture(skyAccess,uv).a)*w;
 }
 `

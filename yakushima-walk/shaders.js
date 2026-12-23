@@ -2054,6 +2054,21 @@ void main(){
       }
     }
   }
+  float soilFilm=0.;
+  if(kind==0&&p.z>145.&&p.z<411.&&dist<29.&&abs(uv.x)<1.42){
+    float moisture=contactMoisture(p,uv.x,dist)*(1.-.83*moss);
+    float pressed=smoothstep(.28,.82,original.y);
+    float slick=smoothstep(.25,.66,moisture)*pressed;
+    // Rain follows the sampled local basin and actual downhill flow.
+    // At exposed grains the shallow wet film breaks rather than looking
+    // like an opaque puddle decal spanning a root or boulder.
+    float interruption=smoothstep(.21,.82,.56*fine.r+.44*tile.g);
+    base*=mix(vec3(1.),vec3(.60,.70,.67),moisture*(.57+.24*interruption));
+    wetness=max(wetness,moisture*.92);
+    rough=mix(rough,.28,slick*.72);
+    gloss=max(gloss,.36*slick);
+    soilFilm=slick*(.64+.36*interruption);
+  }
   if(dist<34.&&p.z>449.&&p.z<540.){
     float visible=scrambleRain(p.z)*(1.-smoothstep(20.,34.,dist));
     if(kind==0){
@@ -2496,6 +2511,12 @@ void main(){
     c+=dew*glisten*beam*vec3(.19,.251,.221);
   }
   c+=exposed*schlick(f0,facingView)*incoming*(.48+.52*canopy)*(1.-r*.56)*.90;
+  if(soilFilm>.006){
+    float glance=pow(1.-facingView,3.2);
+    // Tiny dark wet pockets reflect the current canopy probe only at a
+    // grazing view, not a white or self-luminous painted strip.
+    c=mix(c,c*.70+incoming*(.15+.11*canopy),soilFilm*glance*.48);
+  }
   if(deckRain.y>.004||deckRain.z>.01){
     float glance=pow(1.-facingView,2.55);
     float lacquer=.27+.73*glance;
