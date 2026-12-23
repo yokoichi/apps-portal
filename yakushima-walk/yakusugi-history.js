@@ -74,7 +74,7 @@ export async function unpackYakusugi(buffer){
 export async function loadYakusugi(){
   try{
     if(typeof DecompressionStream!=='function')return null
-    const r=await fetch(new URL('./flora/yakusugi-history.ykz?v=20261220.1',import.meta.url))
+    const r=await fetch(new URL('./flora/yakusugi-history.ykz?v=20261224.1',import.meta.url))
     return r.ok?await unpackYakusugi(await r.arrayBuffer()):null
   }catch{return null}
 }

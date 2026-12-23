@@ -65,11 +65,29 @@ def tube(G,name,P,R,seed,n=16,blocks=3,oval=1.0,tear=0.0,phase=.41):
                 if tear>.01 and edge>.73+.16*math.sin(t*14.2) and .16<t<.825:
                     strip.append(f)
                 else:faces.append(f)
+    # Bark and split heartwood are distinct runtime materials, but a
+    # carved stripe must not create a razor-like normal seam. Compute
+    # the smooth side normals before separating the material patches.
+    # The two UV seam columns at 0 and 1 share the same geometric normal.
+    smooth=[Vector((0,0,0)) for _ in verts]
+    def weld(k):
+        return k- n if k%(n+1)==n else k
+    for f in faces+strip:
+        q0,q1,q2,q3=(verts[j] for j in f)
+        N=(q1-q0).cross(q2-q0)+(q2-q0).cross(q3-q0)
+        for i in f:smooth[weld(i)]+=N
+    def skin(o,ids):
+        attr=o.data.attributes.new('Continuous cedar skin','FLOAT_VECTOR','POINT')
+        for slot,i in enumerate(ids):
+            N=smooth[weld(i)]
+            attr.data[slot].vector=N.normalized() if N.length>1e-11 else o.data.vertices[slot].normal
     mesh=separate(G,name,verts,faces,uv,.90,BARK)
+    skin(mesh,range(len(verts)))
     if strip:
         use=sorted({i for f in strip for i in f});ids={a:j for j,a in enumerate(use)}
-        separate(G,name+' / weathered exposed heartwood',[verts[i] for i in use],
+        scar=separate(G,name+' / weathered exposed heartwood',[verts[i] for i in use],
                  [tuple(ids[a] for a in f) for f in strip],[uv[i] for i in use],.90,EXPOSED)
+        skin(scar,use)
     return mesh
 
 def foliage(G,knots,seed):
@@ -281,6 +299,8 @@ for index,(label,build) in enumerate([('Kuguri cedar: roots and riven arch',kugu
         for l in d.loops:uvs.setdefault(l.vertex_index,d.uv_layers.active.data[l.index].uv)
         for k in actual:
             v=d.vertices[k];n=v.normal.normalized();p=v.co;u,w=uvs[k]
+            if 'Continuous cedar skin' in d.attributes:
+                n=d.attributes['Continuous cedar skin'].data[k].vector.normalized()
             light=float(o['tone'])
             if kind==LEAF and 'Needle age and illumination' in d.attributes:
                 light=d.attributes['Needle age and illumination'].data[k].value
