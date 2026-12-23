@@ -1,3 +1,4 @@
+import {conformMossCushion} from './moss-cushion-contact.js?v=20261224.1'
 import {cedarTrunkRefine,cedarTrunkSite} from './cedar-trunk-rounding.js?v=20261224.1'
 import {hiryuWallPlates} from './hiryu-wall-plates.js?v=20261224.1'
 import {hiryuWallPebble,seatWallPebble} from './hiryu-wall-contact.js?v=20261224.1'
@@ -1796,11 +1797,26 @@ function mossMat(m,p,rx,rz,strength,rich){
     const q=shift(p,rx*cos(a)*r,0,rz*sin(a)*r)
     const d=q[0]-path(q[2])
     const s=(.045+R()**1.46*.16)*strength
-    q[1]=surface(d,q[2])+s*.04
-    m.rock(q,s,s*(.31+R()*.54),s*(.7+R()*.52),MOSS,.74+.54*R(),5)
-    if(rich&&j%3===0)m.tuft(shift(q,0,s*.57,0),up,s*.44,.76+.58*R(),Math.floor(R()*11243731))
+    // Preserve the earlier waterfall and its independently verified
+    // wall contact. This edit is for the visible old-growth grove.
+    if(q[2]<213||q[2]>321){
+      q[1]=surface(d,q[2])+s*.04
+      m.rock(q,s,s*(.31+R()*.54),s*(.7+R()*.52),MOSS,.74+.54*R(),5)
+      if(rich&&j%3===0)m.tuft(shift(q,0,s*.57,0),up,s*.44,.76+.58*R(),Math.floor(R()*11243731))
+      if(rich&&j%3===0){
+        const plant=shift(q,0,s*.51,0)
+        leafBlade(m,plant,a+.7,s*1.15,s*.17,s*.62,MOSS,1.14)
+      }
+      continue
+    }
+    q[1]=groundY(q[0],q[2])+s*.04
+    const ry=s*(.31+R()*.54),rockRz=s*(.7+R()*.52),tone=.74+.54*R(),start=m.n
+    const center=m.rock(q,s,ry,rockRz,MOSS,tone,5)
+    const fitted=conformMossCushion(m,start,m.n,q,s,ry,rockRz,groundY)
+    const crown=mix(center+ry*.67,groundY(q[0],q[2])+ry*.53,fitted)
+    const plant=[q[0],crown,q[2]]
+    if(rich&&j%3===0)m.tuft(plant,up,s*.44,.76+.58*R(),Math.floor(R()*11243731))
     if(rich&&j%3===0){
-      const plant=shift(q,0,s*.51,0)
       leafBlade(m,plant,a+.7,s*1.15,s*.17,s*.62,MOSS,1.14)
     }
   }
