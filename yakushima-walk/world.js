@@ -1,3 +1,4 @@
+import {refineRockRings} from './rock-contours.js?v=20261224.1'
 import {mainCedarRavineBoughs,mainCedarSite} from './ravine-crown-skirts.js?v=20261224.2'
 import {mossStoneWeight,seatMossStone,treadStonePose} from './moss-stone-seat.js?v=20261221.0'
 import {closeTreeTips,packBranchTips} from './branch-tips.js?v=20261220.1'
@@ -182,7 +183,7 @@ export class Mesh {
     // rather than end in hard, dark wedges cutting into the path.
     const softened=kind===ROCK&&(seat==='ground'||seat==='rockbank')
       ?mossStoneWeight(x-path(z),z,rx):0
-    const etched=[]
+    const etched=[],rockStart=this.n,rockFirst=this.m
     for(let k=0;k<=levels;k++){
       const angle=(k/levels-.5)*PI
       const f=sin(angle),width=pow(max(cos(angle),0),.65),base=this.n
@@ -244,6 +245,13 @@ export class Mesh {
         if(rim&&f>.24&&f<.99&&sin(a*3.7+k/2+seed)>-.38)etched.push([p,n])
         if(k){const p=base+i,q=base+(i+1)%detail;this.cell(p-detail,q-detail,q,p)}
       }
+    }
+    // Limit geometry work to eye-level dry route stones; river, grade
+    // seats, route steps and every named outcrop keep the original mesh.
+    if(seat==='ground'&&!rim&&detail<=8&&z>17&&z<425&&
+        abs(x-path(z))<(z<150?3.78:3.22)&&!wetBank(x-path(z),z,.30)&&
+        ((kind===ROCK&&rx>.28&&rx<1.42)||(kind===STEP&&rx<.19&&ry<.15))){
+      refineRockRings(this,rockStart,rockFirst,levels,detail,rx,ry,rz,groundY)
     }
     if(etched.length){
       const R=random(Math.floor(seed*723131)^Math.round(x*19837)^Math.round(z*1071))
