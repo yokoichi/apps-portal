@@ -1,3 +1,4 @@
+import {barkDetailNear} from './bark-detail.js?v=20261224.1'
 import {loadYoungFern,placeYoungFern,youngFernNear,youngFernSites} from './young-fern.js?v=20261224.1'
 import {shadowCutVisible} from './shadow-cut-bounds.js?v=20261224.1'
 import {humusDetailNear} from './humus-detail.js?v=20261224.1'
@@ -219,7 +220,7 @@ export function createRenderer(canvas) {
   const edge=phone?1024:2048
   const maxArea=phone?960000:1980000
   const textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE)
-  let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null,humusAt=Infinity,humusJob=null
+  let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null,humusAt=Infinity,humusJob=null,barkAt=Infinity,barkJob=null
   const loaded=loadMaterials(gl,phone)
   const surfaces=loaded.surfaces.then(ok=>{
     if(ok)developed=performance.now()
@@ -993,6 +994,10 @@ export function createRenderer(canvas) {
     })
     return detailJob
   }
+  function barkReady(){
+    if(!barkJob)barkJob=loaded.bark().then(ok=>{if(ok)barkAt=performance.now();return ok})
+    return barkJob
+  }
   function humusReady(){
     if(!humusJob)humusJob=loaded.humus().then(ok=>{if(ok)humusAt=performance.now();return ok})
     return humusJob
@@ -1071,6 +1076,7 @@ export function createRenderer(canvas) {
     }
     if(surfaceDetailNear(z))detailsReady()
     if(humusDetailNear(z))humusReady()
+    if(barkDetailNear(z))barkReady()
     if(diffuseNear(z))diffuseReady()
     if(mossBakeNear(z))mossReady()
     if(valleyLandNear(z)&&(summitData||summitIsTerrain))valleyReady()
@@ -1121,6 +1127,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(terrain.u.bakedMoss,assetFade(mossAt,630))
     gl.uniform1f(terrain.u.surfaceDetail,assetFade(surfaceDetailed,510))
     gl.uniform1f(terrain.u.humusMix,assetFade(humusAt,620))
+    gl.uniform1f(terrain.u.barkMix,assetFade(barkAt,680))
     gl.uniform1f(terrain.u.probeMix,assetFade(lit,410))
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
     const water=[]
@@ -1232,6 +1239,7 @@ export function createRenderer(canvas) {
     const tasks=[]
     if(z>21)tasks.push(detailsReady())
     if(humusDetailNear(z))tasks.push(humusReady())
+    if(barkDetailNear(z))tasks.push(barkReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
     if(readyRidge(z)){
       tasks.push(summitReady().then(ok=>ok?valleyReady():false),crownsTask)
@@ -1249,6 +1257,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

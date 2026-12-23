@@ -1,3 +1,4 @@
+import {barkDetailGLSL} from './bark-detail.js?v=20261224.1'
 import {needlePigmentGLSL} from './needle-pigment.js?v=20261224.1'
 import {hiryuWallMaterialGLSL} from './hiryu-wall-material.js?v=20261224.1'
 import {summitNearBounceGLSL} from './summit-near-bounce.js?v=20261224.1'
@@ -184,7 +185,7 @@ uniform float shadowStep, garden, coverageAA;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
-uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix;
+uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix;
 ${camera}${light}${leaves}${needlePigmentGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
@@ -199,7 +200,7 @@ ${pebbleContactGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}${rainTrackGLSL}
-${trailEarthGLSL}${humusDetailGLSL}${rootFinishGLSL}
+${trailEarthGLSL}${humusDetailGLSL}${barkDetailGLSL}${rootFinishGLSL}
 ${rootSkinGLSL}
 ${fordFinishGLSL}
 ${fordStepGLSL}
@@ -2111,6 +2112,35 @@ void main(){
     base*=mix(vec3(1.),tip,(kind==28?.46:.90)*rim);
     N=normalize(N+(slope-N*dot(slope,N)));
     dew=mix(micro.a,max(0.,micro.a-.168)*1.36,bakedMoss)*rim;
+  }
+  if(barkMix>.002&&dist<21.&&(kind==2||kind==14||kind==38||kind==42||kind==44||kind==47||kind==79)){
+    float barkWeight=barkMix*barkDetailWeight(p.z,dist,original.y,moss);
+    if(barkWeight>.003){
+      // Follow the actual limb's longitudinal UV, not world up: a
+      // horizontal or leaning bough must never acquire vertical pinstripes.
+      float packed=kind==42||kind==44||kind==47||kind==79?1.:0.;
+      vec2 scaleBark=mix(vec2(1.52,.69),vec2(4.3,5.2),packed);
+      vec2 grainUV=uv*scaleBark;
+      vec2 gx=du*scaleBark,gy=dv*scaleBark;
+      float determinant=gx.x*gy.y-gy.x*gx.y;
+      vec3 across=dpdx*gy.y-dpdy*gx.y,along=dpdy*gx.x-dpdx*gy.x;
+      float valid=smoothstep(1e-11,2e-9,abs(determinant));
+      float handed=sign(determinant);
+      across*=handed*inversesqrt(max(1e-12,dot(across,across)));
+      along*=handed*inversesqrt(max(1e-12,dot(along,along)));
+      barkWeight*=valid;
+      vec4 ink=textureGrad(surfaceColor,vec3(grainUV,7.),gx,gy);
+      vec4 relief=textureGrad(surfaceRelief,vec3(grainUV,7.),gx,gy);
+      vec3 pigment=ink.rgb;
+      vec3 ratio=clamp(pigment/vec3(.196,.142,.100),vec3(.64),vec3(1.45));
+      base*=mix(vec3(1.),ratio,barkWeight*.47);
+      base=mix(base,pigment,barkWeight*.17);
+      vec3 slope=across*(.5-relief.r)+along*(relief.g-.5);
+      slope-=N*dot(slope,N);
+      N=normalize(N+slope*barkWeight*1.05);
+      rough=mix(rough,relief.b,barkWeight*.51);
+      seamShade*=1.-barkWeight*.15*(1.-smoothstep(.54,.83,relief.a));
+    }
   }
   if(underside&&(kind==49||kind==50||kind==54||kind==58)){
     base*=vec3(.91,1.02,.88);

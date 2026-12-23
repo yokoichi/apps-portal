@@ -48,16 +48,23 @@ export function loadMaterials(gl,low) {
     gl.generateMipmap(target)
     return !gl.isContextLost()&&gl.getError()===gl.NO_ERROR
   }
-  let enhanced=null
+  let enhanced=null,barkSlot=false
   function details(){
     if(!enhanced)enhanced=Promise.all([surfaces,...DETAILS.map(n=>image('./materials/'+n+(n==='relief-hd.webp'?'?v=2':'?v=1')))]).then(result=>{
       if(!result[0]||gl.isContextLost()||result.slice(1).some(img=>img.naturalWidth!==3*surfaceSourceSize||
           img.naturalHeight!==2*surfaceSourceSize))return false
-      const tile=surfaceAtlasSize(low),next=reserve(tile,LAYERS+1)
-      let ok=false
+      const tile=surfaceAtlasSize(low)
+      let next=reserve(tile,LAYERS+2),ok=false,withBark=true
       try{ok=next.every((_,i)=>mount(result[i+1],i,next,tile,surfaceSourceSize))}
-      catch{/* Keep the original on any partially allocated or failed upgrade. */}
+      catch{/* Fall back to the original enhanced size if a device is constrained. */}
+      if(!ok){
+        for(const entry of next)gl.deleteTexture(entry.tex)
+        next=reserve(tile,LAYERS+1);withBark=false
+        try{ok=next.every((_,i)=>mount(result[i+1],i,next,tile,surfaceSourceSize))}
+        catch{/* Keep the original on any partially allocated or failed upgrade. */}
+      }
       if(ok){
+        barkSlot=withBark
         for(const entry of textures)gl.deleteTexture(entry.tex)
         textures=next
       }else {
@@ -90,6 +97,26 @@ export function loadMaterials(gl,low) {
     }).catch(()=>false)
     return humusTask
   }
+  let barkTask=null
+  function bark(){
+    if(!barkTask)barkTask=Promise.all([details(),image('./materials/cedar-bark-original.webp?v=20261224.1')]).then(([ok,img])=>{
+      if(!ok||!barkSlot||gl.isContextLost()||img.naturalWidth!==768||img.naturalHeight!==384)return false
+      const tile=surfaceAtlasSize(low),c=document.createElement('canvas')
+      c.width=c.height=tile
+      const ctx=c.getContext('2d',{willReadFrequently:true})
+      if(!ctx)return false
+      ctx.globalCompositeOperation='copy'
+      for(let i=0;i<2;i++){
+        ctx.drawImage(img,i*384,0,384,384,0,0,tile,tile)
+        gl.activeTexture(gl.TEXTURE0+6+i);gl.bindTexture(target,textures[i].tex)
+        gl.texSubImage3D(target,0,0,0,LAYERS+1,tile,tile,1,gl.RGBA,gl.UNSIGNED_BYTE,ctx.getImageData(0,0,tile,tile).data)
+        gl.generateMipmap(target)
+        if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)return false
+      }
+      return true
+    }).catch(()=>false)
+    return barkTask
+  }
   const lighting=gl.createTexture()
   const target2=gl.TEXTURE_2D
   gl.activeTexture(gl.TEXTURE8);gl.bindTexture(target2,lighting)
@@ -107,5 +134,5 @@ export function loadMaterials(gl,low) {
   }).catch(()=>false):Promise.resolve(false)
   const surfaces=Promise.all(SHEETS.map((name,i)=>image('./materials/'+name)
     .then(img=>mount(img,i,textures,initial,ATLAS_TILE)))).then(v=>v.every(Boolean),()=>false)
-  return {surfaces,probe,details,humus}
+  return {surfaces,probe,details,humus,bark}
 }
