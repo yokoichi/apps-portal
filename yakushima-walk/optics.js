@@ -1,3 +1,4 @@
+import {rillWhitewaterGLSL} from './rill-whitewater.js?v=20261224.1'
 import {hiryuWhiteCoreGLSL} from './hiryu-white-core.js?v=20261224.1'
 import {streamClearwaterGLSL} from './stream-clearwater.js?v=20261224.1'
 import {streamReflectionGLSL} from './stream-reflection-finish.js?v=20261224.1'
@@ -26,6 +27,7 @@ ${streamClearwaterGLSL}
 ${laceGLSL}
 ${rippleFieldGLSL}
 ${seepOpticsGLSL}
+${rillWhitewaterGLSL}
 ${rillDropGLSL}
 ${hiryuPlungeGLSL}
 float sceneDepth(vec2 p){return .059995/max(.000021,1.000021-texture(beforeDepth,p).r);}
@@ -340,6 +342,11 @@ void main(){
     float arm=seepSplit(world.xz);
     float ledge=smoothstep(.032,.21,1.-normal0.y);
     foam=foam*.09+seepMovement(uv,clear,ledge)+arm*clear*(.18+.22*ledge);
+    float ribbon=rillWhitewater(world.z,uv.x,1.-normal0.y);
+    float streak=smoothstep(.32,.77,n(vec2(uv.x*3.6+.09*sin(uv.y*.58),uv.y*.49+time*.63)));
+    // Thin divided cascades stand out against the adjacent dark rounded
+    // moss boulders, but smooth pools stay clear enough to see stones.
+    foam=max(foam,ribbon*clear*(.24+.63*streak));
   }
   if(!cascade&&edgeCurl>.015){
     float shape=.63*shortFoam+.37*sweep;
