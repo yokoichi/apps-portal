@@ -1,3 +1,4 @@
+import {summitClearGLSL} from './summit-clear-window.js?v=20261224.1'
 import {crownClusterGLSL} from './dense-crown-cluster.js?v=20261224.1'
 import {ravineAirDepthGLSL} from './ravine-air-depth.js?v=20261224.1'
 import {summitCrownTissueGLSL} from './summit-crown-tissue.js?v=20261224.1'
@@ -94,7 +95,7 @@ ${canopySkyGapGLSL}
 vec3 skyColor(vec3 dir){
   float facing=max(0.,dot(dir,sun));
   float blue=smoothstep(-.04,.55,dir.y);
-  vec3 sky=mix(vec3(.84,.9,.96),vec3(.20,.46,.77),blue);
+  vec3 sky=mix(vec3(.81,.90,.96),vec3(.165,.508,.754),blue);
   vec2 p=dir.xz/(max(.016,dir.y+.042))*vec2(.014,.024)+vec2(time*.00018,0.);
   float cloud=.6*n(p)+.27*n(p*2.6+.0003*time)+.13*n(p*5.8);
   float clouds=smoothstep(.49,.664,cloud)*smoothstep(-.025,.08,dir.y);
@@ -373,6 +374,7 @@ ${summitNearBounceGLSL}
 ${summitStoneGLSL}
 ${crownReliefGLSL}
 ${summitCrownTissueGLSL}
+${summitClearGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
 vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
@@ -547,6 +549,16 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     float exposure=.45+.55*smoothstep(.14,.77,slope.y);
     vec3 shadeTint=mix(vec3(.017,.035,.028),vec3(.036,.065,.043),forestPatch);
     trees+=shadeTint*bounce*exposure*(.72+.28*micro);
+  }
+  // Clear sky fills the actual foreground woodland on the left and
+  // the middle exposed slopes. Keep the dark gullies and blue ridge
+  // silhouette; cloud visibility still limits every sunlit patch.
+  float clearing=summitClearWindow(p,dist,slope.y,cloudShade,strike,openAnbo,aboveTree);
+  if(clearing>.002){
+    float opening=clearing*(.62+.38*reliefLight);
+    float litCrown=smoothstep(.24,.74,.49*canopyShape.r+.31*canopyShape.a+.20*micro);
+    vec3 leafBounce=mix(vec3(.043,.083,.054),vec3(.116,.16,.075),litCrown);
+    trees=trees*mix(vec3(1.),vec3(1.47,1.56,1.36),opening)+leafBounce*opening;
   }
   float aerial=1.-exp(-dist*.00106);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
