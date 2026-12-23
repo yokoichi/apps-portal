@@ -1,3 +1,4 @@
+import {mossFiberGLSL} from './moss-fiber-light.js?v=20261224.1'
 import {layeredAirGLSL} from './layered-air.js?v=20261224.1'
 import {pebbleContactGLSL} from './pebble-contact.js?v=20261221.1'
 import {groveLeafGLSL} from './grove-leaf-shade.js?v=20261221.1'
@@ -172,6 +173,7 @@ uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDet
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
+${mossFiberGLSL}
 ${layeredAirGLSL}
 ${entryDeckRainGLSL}
 ${satsukiDeckGLSL}
@@ -2020,6 +2022,19 @@ void main(){
   float gradeLight=kind==24&&lightness>1.10?.99:lightness;
   vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*gradeLight*gradeLight+windowReflection;
   bool porous=kind==18||kind==28||kind==43||kind==45||kind==69;
+  // Porous moss: an optical fiber layer, not wet plastic or self-luminous paint.
+  // Respect actual sun visibility, coarse surface normal and underlying color.
+  float carpet=porous?1.:smoothstep(.12,.90,moss);
+  if(!leaf&&carpet>.015&&dist<31.&&kind!=52&&kind!=24&&kind!=27&&kind!=4){
+    float textureLight=.57*tile.r+.29*fine.g+.14*coarse;
+    float macroFacing=max(0.,dot(original,-dir));
+    float macroSun=dot(original,sun);
+    vec3 fiber=mossFiberResponse(carpet,dist,macroFacing,macroSun,beam,textureLight,max(wetness,.22));
+    vec3 pigment=base*base*gradeLight*gradeLight;
+    c=(c-windowReflection)*fiber.x+windowReflection;
+    c+=pigment*(daylight*vec3(.78,1.14,.65)*fiber.y+
+                vec3(1.51,1.66,.67)*fiber.z);
+  }
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
