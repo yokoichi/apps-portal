@@ -1,3 +1,4 @@
+import {seepRockAllowance,roundedRillBoulderWeight} from './moss-rill-rock.js?v=20261224.1'
 import {seatFallenTwig,slopeMossSite} from './ground-twig-seat.js?v=20261224.1'
 import {denseCrownSite,clusterUV} from './dense-crown-cluster.js?v=20261224.1'
 import {needsRootSeat} from './steep-root-seat.js?v=20261224.1'
@@ -289,6 +290,10 @@ export class Mesh {
         abs(x-path(z))<(z<150?3.78:3.22)&&!wetBank(x-path(z),z,.30)&&
         ((kind===ROCK&&rx>.28&&rx<1.42)||(kind===STEP&&rx<.19&&ry<.15))){
       refineRockRings(this,rockStart,rockFirst,levels,detail,rx,ry,rz,groundY)
+    }
+    if(kind===WET_STONE&&seepRockAllowance(z,x-path(z),rx,detail,seat,rim)){
+      refineRockRings(this,rockStart,rockFirst,levels,detail,rx,ry,rz,groundY,
+        (xx,y,zz)=>roundedRillBoulderWeight(zz,y))
     }
     if(etched.length){
       const R=random(Math.floor(seed*723131)^Math.round(x*19837)^Math.round(z*1071))

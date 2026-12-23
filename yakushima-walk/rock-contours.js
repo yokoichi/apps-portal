@@ -2,7 +2,7 @@
 // sculpted ring points and random sequence are retained. Added half-ring
 // points cut the obvious straight polygon sides between weathered corners.
 const {hypot,min,max}=Math
-export function refineRockRings(mesh,start,first,levels,sides,rx,ry,rz,groundY){
+export function refineRockRings(mesh,start,first,levels,sides,rx,ry,rz,groundY,allow=null){
  const stride=10,count=(levels+1)*sides,extra=mesh.n
  const at=(k,i)=>(start+k*sides+(i+sides)%sides)*stride
  const bowLimit=.062*min(rx,rz),yLimit=.048*ry
@@ -11,10 +11,11 @@ export function refineRockRings(mesh,start,first,levels,sides,rx,ry,rz,groundY){
  for(let k=0;k<=levels;k++)for(let i=0;i<sides;i++){
    const v=mesh.v,A=at(k,i),B=at(k,i+1),P=at(k,i-1),Q=at(k,i+2)
    const delta=j=>(v[A+j]+v[B+j]-v[P+j]-v[Q+j])*.0625
-   const dx=delta(0),dz=delta(2),len=hypot(dx,dz)
+   const weight=allow?Math.min(allow(v[A],v[A+1],v[A+2]),allow(v[B],v[B+1],v[B+2])):1
+   const dx=delta(0)*weight,dz=delta(2)*weight,len=hypot(dx,dz)
    const taper=len>bowLimit?bowLimit/len:1
    const x=(v[A]+v[B])*.5+dx*taper,z=(v[A+2]+v[B+2])*.5+dz*taper
-   let y=(v[A+1]+v[B+1])*.5+min(yLimit,max(-yLimit,delta(1)))
+   let y=(v[A+1]+v[B+1])*.5+min(yLimit,max(-yLimit,delta(1)*weight))
    // Do not round an underground sill out of the actual terrain.
    if(v[A+1]<groundY(v[A],v[A+2])-.018&&v[B+1]<groundY(v[B],v[B+2])-.018)
      y=min(y,groundY(x,z)-.018)

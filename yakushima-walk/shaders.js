@@ -1,3 +1,4 @@
+import {rillGraniteGLSL} from './moss-rill-rock.js?v=20261224.1'
 import {summitInterlockGLSL} from './summit-interlock.js?v=20261224.1'
 import {summitClearGLSL} from './summit-clear-window.js?v=20261224.1'
 import {crownClusterGLSL} from './dense-crown-cluster.js?v=20261224.1'
@@ -214,7 +215,7 @@ ${groveLeafGLSL}
 ${pebbleContactGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
-${mossTreadGLSL}${rainTrackGLSL}
+${mossTreadGLSL}${rainTrackGLSL}${rillGraniteGLSL}
 ${trailEarthGLSL}${humusDetailGLSL}${barkDetailGLSL}${mossFeltGLSL}${rootFinishGLSL}
 ${rootSkinGLSL}
 ${fordFinishGLSL}
@@ -987,7 +988,21 @@ void main(){
       if(kind==8)cover-=.22;
       if(kind==20||kind==30)cover-=.19;
       if(kind==52)cover-=.34;
-      if(kind==26)cover-=.079;
+      if(kind==26){
+        cover-=.079;
+        float rill=rillGraniteBand(p,p.x-(4.*sin(p.z*.071)-1.65*sin(p.z*.139)+6.*sin(p.z*.034)));
+        // Moss creeps along the damp shoulder above the local water,
+        // not onto the constantly swept submerged granite.
+        if(rill>.005){
+          float low=p.y-rillGraniteLevel(p.z);
+          float cap=smoothstep(.065,.245,low)*smoothstep(.12,.69,N.y);
+          float growth=smoothstep(.28,.72,.59*coarse+.26*tile.g+.15*fine.r);
+          cover+=rill*(.20*cap*growth+.072*cap-.11*(1.-smoothstep(-.085,.11,low)));
+          float damp=1.-smoothstep(.07,.41,abs(low));
+          base*=mix(vec3(1.),vec3(.66,.83,.78),rill*damp*.57);
+          wetness=max(wetness,rill*damp*.70);
+        }
+      }
       if(kind==36)cover+=.08*uv.y-.077;
       if(kind==76){
         float rain=n(vec2(p.x*.22+p.z*.35,p.y*.057)+vec2(.15,.09));
