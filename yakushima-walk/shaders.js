@@ -1,3 +1,4 @@
+import {layeredAirGLSL} from './layered-air.js?v=20261224.1'
 import {pebbleContactGLSL} from './pebble-contact.js?v=20261221.1'
 import {groveLeafGLSL} from './grove-leaf-shade.js?v=20261221.1'
 import {summitStoneGLSL} from './summit-stone-skin.js?v=20261221.0'
@@ -171,6 +172,7 @@ uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDet
 ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
+${layeredAirGLSL}
 ${entryDeckRainGLSL}
 ${satsukiDeckGLSL}
 ${groveLeafGLSL}
@@ -2114,6 +2116,7 @@ void main(){
   float fogScale=(.0168+.0085*garden)*(.68+.43*humid)*(1.-.92*openness);
   fogScale*=1.-ravineAir*(.24-.075*lee);
   fogScale*=mix(1.,.88,forestMood);
+  fogScale*=layeredAirScale(dist,p.y-eye.y,ravineAir,lee,openness);
   // Give the near trunks true contrast; light from gaps is visible only
   // across the middle of the forest, not as a milky camera overlay.
   fogScale*=1.+pocketLight*.37*smoothstep(7.,19.,dist);
