@@ -99,7 +99,7 @@ export function loadMaterials(gl,low) {
   }
   let barkTask=null
   function bark(){
-    if(!barkTask)barkTask=Promise.all([details(),image('./materials/cedar-bark-original.webp?v=20261224.1')]).then(([ok,img])=>{
+    if(!barkTask)barkTask=Promise.all([details(),image('./materials/cedar-bark-original.webp?v=20261224.3')]).then(([ok,img])=>{
       if(!ok||!barkSlot||gl.isContextLost()||img.naturalWidth!==768||img.naturalHeight!==384)return false
       const tile=surfaceAtlasSize(low),c=document.createElement('canvas')
       c.width=c.height=tile

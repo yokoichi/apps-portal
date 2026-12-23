@@ -2268,16 +2268,33 @@ void main(){
       float handed=sign(determinant);
       across*=handed*inversesqrt(max(1e-12,dot(across,across)));
       along*=handed*inversesqrt(max(1e-12,dot(along,along)));
-      barkWeight*=valid;
+      // A vertical cedar's old circumference UV can collapse at its
+      // silhouette. Keep a world-projected, still longitudinal strip
+      // there instead of losing all the freshly authored physical bark.
+      float alternate=kind==2?(1.-valid):0.;
+      barkWeight*=max(valid,alternate*.76);
       vec4 ink=textureGrad(surfaceColor,vec3(grainUV,7.),gx,gy);
       vec4 relief=textureGrad(surfaceRelief,vec3(grainUV,7.),gx,gy);
+      if(alternate>.003){
+        bool side=abs(original.x)>abs(original.z);
+        vec2 uv2=side?p.zy*scaleBark:p.xy*scaleBark;
+        vec2 dx2=side?dpdx.zy*scaleBark:dpdx.xy*scaleBark;
+        vec2 dy2=side?dpdy.zy*scaleBark:dpdy.xy*scaleBark;
+        vec3 worldAcross=side?vec3(0.,0.,1.):vec3(1.,0.,0.);
+        worldAcross=normalize(worldAcross-N*dot(worldAcross,N)+vec3(.00001));
+        vec3 worldAlong=normalize(vec3(0.,1.,0.)-N*N.y+vec3(.00001));
+        ink=mix(ink,textureGrad(surfaceColor,vec3(uv2,7.),dx2,dy2),alternate);
+        relief=mix(relief,textureGrad(surfaceRelief,vec3(uv2,7.),dx2,dy2),alternate);
+        across=mix(across,worldAcross,alternate);along=mix(along,worldAlong,alternate);
+      }
       vec3 pigment=ink.rgb;
-      vec3 ratio=clamp(pigment/vec3(.196,.142,.100),vec3(.64),vec3(1.45));
-      base*=mix(vec3(1.),ratio,barkWeight*.47);
-      base=mix(base,pigment,barkWeight*.17);
+      vec3 ratio=clamp(pigment/vec3(.212,.152,.108),vec3(.57),vec3(1.58));
+      float nearPlate=1.-smoothstep(3.2,8.8,dist);
+      base*=mix(vec3(1.),ratio,barkWeight*(.47+.12*nearPlate));
+      base=mix(base,pigment,barkWeight*(.17+.07*nearPlate));
       vec3 slope=across*(.5-relief.r)+along*(relief.g-.5);
       slope-=N*dot(slope,N);
-      N=normalize(N+slope*barkWeight*1.05);
+      N=normalize(N+slope*barkWeight*(1.05+.13*nearPlate));
       rough=mix(rough,relief.b,barkWeight*.51);
       seamShade*=1.-barkWeight*.15*(1.-smoothstep(.54,.83,relief.a));
     }

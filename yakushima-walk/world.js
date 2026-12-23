@@ -1,3 +1,4 @@
+import {packEpiphyteFerns} from './epiphyte-fern.js?v=20261224.1'
 import {sevenStoneWeight,shapeSevenStone,sevenStoneNormal} from './seven-tread-stones.js?v=20261224.1'
 import {visibleCanopyTarget,anchorCanopyBranch,actualCedarCard} from './visible-canopy.js?v=20261224.1'
 import {nearBranchOrigin} from './cedar-branch-joints.js?v=20261224.1'
@@ -1727,6 +1728,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
   packEntryRaincourse(m,base,SPAN,{path,groundY,stream})
   packCreekGarden(m,base,SPAN,{path,limit,groundY,wetBank,random})
   packEntryBankPlants(m,base,SPAN,{path,limit,groundY,wetBank})
+  packEpiphyteFerns(m,base,SPAN,{path,limit,groundY,wetBank,random})
   return {...m.pack(),stems:m.stems}
 }
 
