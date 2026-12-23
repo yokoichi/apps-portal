@@ -1,4 +1,4 @@
-import {visibleCanopyTier,actualCedarCard} from './visible-canopy.js?v=20261224.1'
+import {visibleCanopyTarget,anchorCanopyBranch,actualCedarCard} from './visible-canopy.js?v=20261224.1'
 import {nearBranchOrigin} from './cedar-branch-joints.js?v=20261224.1'
 import {packTreadGravel} from './tread-gravel.js?v=20261224.1'
 import {nearMossBoulder,subdivideMossBoulder} from './moss-boulder-smoothing.js?v=20261224.1'
@@ -327,13 +327,15 @@ export class Mesh {
   // Extra transverse curvature near the trail breaks the sheet-flat
   // silhouette at the angle where a walker sees the understory from below.
   spray(p,angle,length,width,rise,kind,shade,bend=0) {
-    const visibleTier=(this.visibleCanopyCount||0)<6?visibleCanopyTier(p,angle,length,kind,path,floor):0
-    if(visibleTier){
+    const visibleTarget=(this.visibleCanopyCount||0)<6?visibleCanopyTarget(p,angle,length,kind,path,floor):null
+    if(visibleTarget){
+      const visibleTier=visibleTarget[6]??2
       const temp=new Mesh(728131,800),env={path,floor,limit,groundY}
       const needles=kind===NEEDLE
       const count=needles?actualCedarCard(temp,p,angle,length,width,rise,shade,bend,env,visibleTier===1):
         actualCardBranches(temp,p,angle,length,width,rise,shade,bend,env,visibleTier===1)
-      if(count>=(needles?100:34)&&temp.m/3<=(needles?2650:2600)){
+      if(count>=(needles?100:34)&&
+        anchorCanopyBranch(temp,p,visibleTarget[7],length,shade,env)&&temp.m/3<=(needles?2710:2600)){
         this.append(temp.pack());this.visibleCanopyCount=(this.visibleCanopyCount||0)+1;return
       }
     }

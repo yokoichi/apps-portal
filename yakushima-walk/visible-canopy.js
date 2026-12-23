@@ -9,14 +9,38 @@ for(const r of visibleCanopyTargets){
  const k=Math.floor(r[0]*10)
  const q=byZ.get(k)??[];q.push(r);byZ.set(k,q)
 }
-export function visibleCanopyTier(p,a,L,k,path,floor){
+export function visibleCanopyTarget(p,a,L,k,path,floor){
  const z=p[2],cell=Math.floor(z*10),d=p[0]-path(z),h=p[1]-floor(z)
- for(let i=cell-1;i<=cell+1;i++)for(const [Z,D,H,A,X,K,tier=2] of byZ.get(i)??[]){
-   if(k===K&&abs(z-Z)<.025&&abs(d-D)<.03&&abs(h-H)<.03&&abs(a-A)<.03&&abs(L-X)<.04)return tier
+ for(let i=cell-1;i<=cell+1;i++)for(const row of byZ.get(i)??[]){
+   const [Z,D,H,A,X,K]=row
+   if(k===K&&abs(z-Z)<.025&&abs(d-D)<.03&&abs(h-H)<.03&&abs(a-A)<.03&&abs(L-X)<.04)return row
  }
- return 0
+ return null
 }
-export const visibleCanopySite=(...args)=>visibleCanopyTier(...args)>0
+export const visibleCanopyTier=(...args)=>visibleCanopyTarget(...args)?.[6]??0
+export const visibleCanopySite=(...args)=>!!visibleCanopyTarget(...args)
+// Where an old painted fan floated at a crown centroid, extend a
+// small living branch to its actual nearest original woody surface.
+export function anchorCanopyBranch(m,p,anchor,L,shade,{path,floor,limit,groundY}){
+ if(!anchor)return true
+ const diff=p.map((v,i)=>v-anchor[i]),distance=Math.hypot(...diff)
+ if(distance<.05||distance>1.53)return false
+ const d=diff.map(v=>v/distance),flat=Math.hypot(d[0],d[2])||1
+ const side=[-d[2]/flat,0,d[0]/flat],curve=distance*.066*sin(p[2]*1.71+p[0])
+ const first=m.n,faces=m.m
+ const start=anchor.map((v,i)=>v-d[i]*.032),end=p.map((v,i)=>v+d[i]*.022)
+ const at=t=>anchor.map((v,i)=>v+diff[i]*t+
+   (side[i]*curve+(i===1?distance*.056:0))*sin(t*PI))
+ const width=min(.058,.029+.016*distance),tip=min(.030,.012+.007*L)
+ m.tube([start,at(.34),at(.69),end],[width,width*.82,tip*1.14,tip],44,6,shade*.88,0,p[2])
+ for(let i=first*10;i<m.n*10;i+=10){
+  const [x,y,z]=m.v.subarray(i,i+3)
+  if(y<=groundY(x,z)+.04||!(y>floor(z)+2.65||abs(x-path(z))>limit(z)+.40)){
+   m.n=first;m.m=faces;return false
+  }
+ }
+ return true
+}
 export function actualCedarCard(m,p,angle,L,W,rise,shade,bend,env,compact=false){
  const {path,floor,limit,groundY}=env
  const free=([x,y,z])=>y>floor(z)+2.69||abs(x-path(z))>limit(z)+.43
