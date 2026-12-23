@@ -2,6 +2,7 @@ import {nearBranchOrigin} from './cedar-branch-joints.js?v=20261224.1'
 import {packTreadGravel} from './tread-gravel.js?v=20261224.1'
 import {nearMossBoulder,subdivideMossBoulder} from './moss-boulder-smoothing.js?v=20261224.1'
 import {nearCardSite,actualCardBranches} from './near-branch-lamina.js?v=20261224.1'
+import {climbMossMatSite,packClimbMossMat} from './climb-moss-mat.js?v=20261224.1'
 import {packGroveLeafPockets} from './moss-floor-leaf-pockets.js?v=20261224.1'
 import {seepRockAllowance,roundedRillBoulderWeight} from './moss-rill-rock.js?v=20261224.1'
 import {seatFallenTwig,slopeMossSite} from './ground-twig-seat.js?v=20261224.1'
@@ -1838,6 +1839,20 @@ function mossMat(m,p,rx,rz,strength,rich){
     const s=(.045+R()**1.46*.16)*strength
     // Preserve the earlier waterfall and its independently verified
     // wall contact. This edit is for the visible old-growth grove.
+    if(climbMossMatSite(q[2],d,s)&&!wetBank(d,q[2],.30)&&(m.climbMossMatCount||0)<28){
+      // Consume the same original rock's random sequence, then replace
+      // its low-sided cube-like visible mass with the actual slope mat.
+      q[1]=groundY(q[0],q[2])+s*.04
+      const ry=s*(.31+R()*.54),rockRz=s*(.7+R()*.52),tone=.74+.54*R(),before=m.n,faces=m.m
+      m.rock(q,s,ry,rockRz,MOSS,tone,5)
+      m.n=before;m.m=faces
+      const crown=packClimbMossMat(m,q,s,ry,rockRz,tone,a,groundY)
+      const plant=[q[0],crown,q[2]]
+      if(rich&&j%3===0)m.tuft(plant,up,s*.44,.76+.58*R(),Math.floor(R()*11243731))
+      if(rich&&j%3===0)leafBlade(m,plant,a+.7,s*1.15,s*.17,s*.62,MOSS,1.14)
+      m.climbMossMatCount=(m.climbMossMatCount||0)+1
+      continue
+    }
     if((q[2]<213||q[2]>321)&&!slopeMossSite(q,s,path,groundY)){
       q[1]=surface(d,q[2])+s*.04
       m.rock(q,s,s*(.31+R()*.54),s*(.7+R()*.52),MOSS,.74+.54*R(),5)
