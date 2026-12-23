@@ -2,7 +2,7 @@
 // pairs. Neighboring shoots have irregular gaps rather than parallel ribs.
 const clamp=(x)=>Math.min(.984,Math.max(.016,x))
 const point=(x,y)=>[clamp(x),clamp(y)]
-export function broadleafCrown(seed){
+export function broadleafCrown(seed,fullness=0){
   const r=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const center=t=>point(.50+.033*Math.sin(t*6.1)-.021*Math.sin(t*12.),.017+.955*t)
   const stem=Array.from({length:19},(_,i)=>center(i/18)),axes=[]
@@ -17,18 +17,22 @@ export function broadleafCrown(seed){
       const u=.1+.84*(j+.36+.32*r())/count,v=1-u
       const root=[v*v*a[0]+2*u*v*b[0]+u*u*c[0],v*v*a[1]+2*u*v*b[1]+u*u*c[1]]
       const sin=j%2?-1:1
-      const length=(.087+.077*r())*(.94-.40*u),dx=s*length*(.39+.77*r())
+      // Some shoots are densely stocked while others leave open air.
+      // Keep every attachment and random draw; expand laminae only.
+      const cluster=.5+.5*Math.sin(i*.83+j*.69+.85)
+      const length=(.087+.077*r())*(.94-.40*u)*(1+fullness*(.088+.195*cluster))
+      const dx=s*length*(.39+.77*r())
       const tip=point(root[0]+dx,root[1]+sin*length*(.39+.51*r()))
-      const width=.174+.156*r(),kink=(r()-.5)*.54
+      const width=(.174+.156*r())*(1+fullness*(.055+.16*cluster)),kink=(r()-.5)*.54
       leaves.push({root,tip,width,kink,u})
     }
     axes.push({a,b,c,leaves,width:.0087-.0041*t})
   }
   return {stem,axes}
 }
-export function paintBroadleafCrown(g,seed){
+export function paintBroadleafCrown(g,seed,fullness=0){
   const cv=([x,y])=>[256*x,256*y]
-  const {stem,axes}=broadleafCrown(seed)
+  const {stem,axes}=broadleafCrown(seed,fullness)
   g.beginPath();g.moveTo(...cv(stem[0]))
   for(const at of stem.slice(1))g.lineTo(...cv(at))
   g.lineWidth=2.9;g.stroke()

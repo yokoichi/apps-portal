@@ -1,5 +1,5 @@
 import {addPathLeafDrift} from './path-leaf-drift.js?v=20261224.1'
-import {paintBroadleafCrown} from './broadleaf-crown.js?v=20261220.1'
+import {paintBroadleafCrown} from './broadleaf-crown.js?v=20261224.1'
 import {paintCedarNeedles} from './cedar-needles.js?v=20261220.1'
 import {paintTreeSpray} from './tree-silhouettes.js?v=20261220.1'
 import {loadSnag,snagNear,snagSites,placeSnag} from './taikoiwa-snag.js?v=20261219.3'
@@ -204,7 +204,7 @@ function crownPattern(){
   const g=c.getContext('2d')
   g.fillStyle=g.strokeStyle='#fff'
   g.lineCap='round'
-  paintBroadleafCrown(g,798152)
+  paintBroadleafCrown(g,798152,1)
   return c
 }
 
