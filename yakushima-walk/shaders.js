@@ -1,3 +1,4 @@
+import {summitInterlockGLSL} from './summit-interlock.js?v=20261224.1'
 import {summitClearGLSL} from './summit-clear-window.js?v=20261224.1'
 import {crownClusterGLSL} from './dense-crown-cluster.js?v=20261224.1'
 import {ravineAirDepthGLSL} from './ravine-air-depth.js?v=20261224.1'
@@ -374,6 +375,7 @@ ${summitNearBounceGLSL}
 ${summitStoneGLSL}
 ${crownReliefGLSL}
 ${summitCrownTissueGLSL}
+${summitInterlockGLSL}
 ${summitClearGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
@@ -390,6 +392,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   float altitude=kind==46?uv.x:(1050.+(p.y-69.6)/.19075)*.0005;
   float aboveTree=smoothstep(.723,.962,altitude+.056*(forestPatch-.5));
   float canopyDetail=0.,nearCrown=0.,nearRidge=0.;vec4 canopyShape=vec4(.5);
+  float interlock=kind==46?canopyReliefStrength(dist,aboveTree,vegetation):0.;
   if(canopyAvailable>.5&&dist<730.&&aboveTree<.91){
     vec2 warp=vec2(hill+forestPatch*.4,forestPatch-hill*.28)*.21;
     mat2 turn=mat2(.83,.55,-.55,.83);
@@ -407,6 +410,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
       vec2 branch=twist*(p.xz*scale)+vec2(.48,.31)+warp.yx;
       vec4 lower=texture(canopyMap,branch);
       float mixLeaves=(1.-smoothstep(345.,522.,dist))*(.22+.46*group);
+      mixLeaves=interlockWeight(upper.r,lower.r,mixLeaves,interlock*.94);
       upper=mix(upper,lower,mixLeaves);
       topGrad=mix(topGrad,transpose(twist)*(lower.gb-.5)*(scale/standScale),mixLeaves);
     }
@@ -427,7 +431,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     canopyDetail=kind==46?crownReliefWeight(dist,aboveTree,vegetation):0.;
     nearCrown=kind==48?nearCrownTissue(dist,aboveTree):0.;
     nearRidge=kind==46?nearRidgeTissue(dist,aboveTree,vegetation):0.;
-    N=normalize(N-spread*textureFade*(1.-aboveTree)*(1.05+1.04*canopyDetail+nearCrown*.62+nearRidge*.34));
+    N=normalize(N-spread*textureFade*(1.-aboveTree)*(1.05+1.04*canopyDetail+nearCrown*.62+nearRidge*.34+interlock*1.76));
     crown=mix(crown,crowns.a*.76+crowns.r*.24,textureFade);
     micro=mix(micro,crowns.r,textureFade*.94);
   }
@@ -531,6 +535,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   // Original modelled leaf-crown recesses remain discernible across
   // the middle slopes. No extra trees, no height-map or river change.
   trees*=crownRelief(canopyShape,canopyDetail*(1.-openAnbo),strike);
+  trees*=interlockedCanopy(canopyShape,interlock*(1.-openAnbo)*canopyAvailable,strike);
   // Close clustered crowns read as many individual leaf-scale pockets,
   // not plain green polygonal mounds. Keep the blue ridges untouched.
   trees*=canopyFoliageTissue(canopyShape,(nearCrown+nearRidge)*(1.-openAnbo),strike);
