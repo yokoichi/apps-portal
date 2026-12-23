@@ -1138,6 +1138,14 @@ void main(){
       vec3 old=mix(vec3(.037,.127,.061),vec3(.204,.361,.137),flush);
       vec3 young=mix(vec3(.092,.225,.084),vec3(.421,.508,.173),flush);
       base=mix(old,young,smoothstep(.47,.81,coarse)*smoothstep(.15,.73,uv.y));
+    }else if(kind==5){
+      // A mature fern has a more subdued leathery green and an
+      // irregular midrib, not repeated bright bars along the card.
+      float bud=smoothstep(.33,.78,.41*tile.r+.33*fine.r+.26*coarse);
+      base=mix(vec3(.042,.135,.065),vec3(.282,.434,.154),bud);
+      float rachis=(1.-smoothstep(.015,.049,abs(uv.x-.5)))*(1.-.62*uv.y);
+      base=mix(base,vec3(.204,.281,.096),rachis*.44);
+      base*=.93+.13*fine.g;
     }else if(kind==6||kind==25)base*=vec3(.73,.81,.88);
     else if(kind==19){
       float rib=(1.-smoothstep(.0,.096,abs(uv.x-.48)))*(1.-smoothstep(.15,1.,uv.y));

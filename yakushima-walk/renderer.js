@@ -1,3 +1,4 @@
+import {paintFernFrond} from './fern-spray.js?v=20261224.1'
 import {addPathLeafDrift} from './path-leaf-drift.js?v=20261224.1'
 import {paintBroadleafCrown} from './broadleaf-crown.js?v=20261224.1'
 import {paintCedarNeedles} from './cedar-needles.js?v=20261220.1'
@@ -144,21 +145,9 @@ function plants() {
     ctx.quadraticCurveTo(x+dx*.38+w*dy,y+dy*.38-w*dx,x,y)
     ctx.fill()
   }
-  stroke(256,0,256,497,4)
-  for(let j=0;j<25;j++){
-    for(let s of [-1,1]){
-      const y=33+j*17.8+(s+1)*3,k=(1-(j/27)**2)*(.8+.2*R())
-      const x=256+s*245*k
-      stroke(256,y,x,y+57*k,2)
-      for(let i=0;i<18;i++){
-        const t=i/18
-        petal(256+t*(x-256),y+t*57*k,256+(t+.10)*(x-256),
-          y+t*57*k+(i%2?11:-11)*(.55+k*.45),.33)
-      }
-      petal(256,y,256+s*73*k,y+11,.09)
-    }
-  }
-  petal(256,460,256,509,.19)
+  // Fewer, shaped pinnae replace the repeated net-like old stamp.
+  paintFernFrond(ctx,304)
+  for(let i=0;i<50;i++)R()
   ctx.save();ctx.translate(512,0)
   paintCedarNeedles(ctx,73819)
   ctx.restore()
