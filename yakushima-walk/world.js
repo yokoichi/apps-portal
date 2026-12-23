@@ -1,3 +1,4 @@
+import {hiryuWallPebble,seatWallPebble} from './hiryu-wall-contact.js?v=20261224.1'
 import {soilStainedStone} from './moss-stone-palette.js?v=20261224.1'
 import {cedarGrowthWarp} from './cedar-bark-fissures.js?v=20261224.1'
 import {fordStepContour} from './ford-step-profile.js?v=20261224.1'
@@ -1876,7 +1877,14 @@ export function closeDetail(tile,low=false,nativeFlora=null){
     if(touchRock&&(!nearRiver||bridge<.78)){
       const a=.038+R()**2*.27
       const p=byTrail(d,z,a*.08)
-      m.rock(p,a,a*(.42+R()*.66),a*(.64+R()*.72),PEBBLE,.78+R()*.39,rich?7:6)
+      const ry=a*(.42+R()*.66),rz=a*(.64+R()*.72),shade=.78+R()*.39,v=m.n,faces=m.m
+      m.rock(p,a,ry,rz,PEBBLE,shade,rich?7:6)
+      const contact=hiryuWallPebble(p,a,rz,groundY,stream(z).h)
+      if(contact==='omit'){m.n=v;m.m=faces}
+      else if(contact==='seat')for(let j=v*STRIDE;j<m.n*STRIDE;j+=STRIDE){
+        const q=m.v.subarray(j,j+3)
+        m.v[j+1]=seatWallPebble(q,m.v[j+9],a,groundY)
+      }
     }
     if(nearRiver)continue
     if(habitat+.245*garden>.605&&abs(d)>1.43&&i%2===0){

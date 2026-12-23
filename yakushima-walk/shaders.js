@@ -1,3 +1,4 @@
+import {hiryuWallMaterialGLSL} from './hiryu-wall-material.js?v=20261224.1'
 import {summitNearBounceGLSL} from './summit-near-bounce.js?v=20261224.1'
 import {humusDetailGLSL} from './humus-detail.js?v=20261224.1'
 import {fordStepGLSL} from './ford-step-profile.js?v=20261224.1'
@@ -183,7 +184,7 @@ uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix;
-${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${sevenLoamGLSL}
+${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
@@ -891,7 +892,8 @@ void main(){
         vec3 soil=mix(vec3(.128,.084,.06),vec3(.57,.405,.265),smoothstep(.18,.83,breakup));
         base=mix(granite*.84,soil,.72);
         layer=(wear>.3)?3.:4.;scan=wear>.3?.85:.76;scale=wear>.3?.83:.68;
-        float cliff=gorgeGranite(p,uv.x,N);
+        float wall=hiryuRockWallWeight(p,uv.x,N);
+        float cliff=max(gorgeGranite(p,uv.x,N),wall*.93);
         if(cliff>.04){
           float pulse=p.y*1.96+p.z*.08+.25*sin(p.z*1.71+p.x*.93);
           float split=(1.-smoothstep(.023,.142,abs(fract(pulse)-.315)))*(.32+.68*coarse);
@@ -904,6 +906,13 @@ void main(){
           graniteSeam=1.-(1.-smoothstep(.018,.244,abs(cliffRock-.42)))
             *smoothstep(.08,.34,cliff)*.88;
           wetness=max(wetness,.38*cliff+.21*cliff*split);
+          if(wall>.002){
+            float humid,plant;
+            vec3 bank=hiryuRockWall(p,tile,fine,breakup,humid,plant);
+            base=mix(base,bank,.72*wall);
+            wetness=max(wetness,wall*humid*.66);
+            moss=max(moss,wall*plant*.48);
+          }
         }
         if(forestTread>.002){
           float edge=1.-smoothstep(.64,1.65,abs(uv.x-offset));

@@ -24,7 +24,9 @@ test('the local bins keep every original triangle without changing the transpare
  }
  assert.equal(n,B.cutOpaque)
  assert(B.opaqueCuts.length<=15)
- assert(partitionSevenRoute(A,4,SPAN,STRIDE)===A)
+ const entrance=chunk(0)
+ assert(partitionSevenRoute(entrance,0,SPAN,STRIDE)===entrance)
+ assert(partitionSevenRoute(chunk(4),4,SPAN,STRIDE).opaqueCuts.length>0)
 })
 
 import {visibleBounds} from '../yakushima-walk/mesh-bounds.js'
