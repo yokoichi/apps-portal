@@ -1,3 +1,4 @@
+import {NEEDLE_KIND} from './cedar-needle-material.js?v=20261224.1'
 // Three-dimensional cedar tips only on hand-authored near boughs.
 // A little tapered woody axis carries spiraled, keeled needles.
 const {cos,sin,abs,hypot}=Math
@@ -5,7 +6,7 @@ const plus=(a,b,k=1)=>a.map((x,i)=>x+b[i]*k)
 const vec=(a,h)=>[cos(a),h,sin(a)]
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const unit=(a)=>{const n=hypot(...a)||1;return a.map(x=>x/n)}
-export function addCedarShoot(m,origin,az,s,shade,seed,{path,floor,limit}){
+export function addCedarShoot(m,origin,az,s,shade,seed,{path,floor,limit},kind=NEEDLE_KIND){
   const handy=([x,y,z])=>y>floor(z)+2.69||abs(x-path(z))>limit(z)+.43
   if(!handy(origin))return 0
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -34,11 +35,11 @@ export function addCedarShoot(m,origin,az,s,shade,seed,{path,floor,limit}){
       const crest=plus(shoulder,n,wid*.47)
       if(![center,left,right,crest,point].every(handy))continue
       const c=shade*(.73+.26*random()+.13*t),v=m.n
-      m.point(center,n,54,c*.79,.50,0)
-      m.point(left,unit(plus(n,side,-.30)),54,c,0,.48)
-      m.point(crest,n,54,c*1.05,.50,.48)
-      m.point(right,unit(plus(n,side,.30)),54,c*.94,1,.48)
-      m.point(point,n,54,c*.98,.50,1)
+      m.point(center,n,kind,c*.79,.50,0)
+      m.point(left,unit(plus(n,side,-.30)),kind,c,0,.48)
+      m.point(crest,n,kind,c*1.05,.50,.48)
+      m.point(right,unit(plus(n,side,.30)),kind,c*.94,1,.48)
+      m.point(point,n,kind,c*.98,.50,1)
       m.tri(v,v+1,v+2);m.tri(v,v+2,v+3)
       m.tri(v+1,v+4,v+2);m.tri(v+2,v+4,v+3)
       added++
