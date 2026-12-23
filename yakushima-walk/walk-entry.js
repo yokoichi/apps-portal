@@ -1311,6 +1311,19 @@ vec3 ridgeClouds(vec3 color,vec3 dir,float dist){
   color=mix(color,west.rgb+color*(1.-west.a),bank);
   return mix(color,east.rgb+color*(1.-east.a),bank*.85);
 }
+`;var waves=[[1,0,18.4,4.06,1.18,.42],[.43,.902828,24.2,4.68,-1.37,1.83],[-.808736,.588435,13.5,2.72,.81,3.11],[.207912,-.978148,29.1,4.19,1.62,2.52]];var causticFocusGLSL=`
+float refractedCaustic(vec2 p,float t,float depth){
+ float xx=0.,yy=0.,xy=0.;
+ ${waves.map(([x,z,k,C3,w,phase2],i)=>`{
+    vec2 d=vec2(${x.toFixed(7)},${z.toFixed(7)});
+    float c=${C3.toFixed(4)}*cos(${k.toFixed(4)}*dot(d,p)+(${w.toFixed(4)})*t+${phase2.toFixed(4)});
+    xx+=c*d.x*d.x;yy+=c*d.y*d.y;xy+=c*d.x*d.y;
+ }`).join(`
+ `)}
+ float q=clamp(depth,0.,.92)*.247;
+ float determinant=(1.+q*xx)*(1.+q*yy)-q*q*xy*xy;
+ return smoothstep(1.10,3.12,1./(.13+abs(determinant)))*smoothstep(.025,.10,depth);
+}
 `;var bands=[[270.04,270.27,270.72,271.03],[277.97,278.17,278.65,278.85],[279.93,280.15,280.63,280.84]];var rillWhitewaterGLSL=`
 float rillWhitewater(float z,float u,float slope){
  float bank=1.-smoothstep(.37,.91,abs(u));
@@ -1475,6 +1488,7 @@ ${localWaterProbeGLSL}
 ${currentGLSL}
 ${hiryuWhiteCoreGLSL}
 ${bedLightGLSL}
+${causticFocusGLSL}
 ${streamFinishGLSL}
 ${streamReflectionGLSL}
 ${streamClearwaterGLSL}
@@ -1708,8 +1722,11 @@ void main(){
     float reproject=sceneDepth(bedUV);
     vec3 hit=eye+eyeRay(bedUV)*reproject;
     vec2 advection=direction*(.11*sin(time*.72)+.17*cos(time*.28));
-    fineBed=bladeWeb(hit.xz-advection,time,
-      .041+.044*smoothstep(.23,1.1,thickness))*webWeight;
+    float oldWeb=bladeWeb(hit.xz-advection,time,.041+.044*smoothstep(.23,1.1,thickness));
+    float focus=refractedCaustic(hit.xz-direction*time*.079,time,thickness);
+    // The wave lenses collect light only in an accepted shallow bed,
+    // with the original soft web retaining a little fine-scale texture.
+    fineBed=mix(oldWeb,focus,.74)*webWeight*(.43+.57*accept);
   }
   float spread=.98+caustic*mix(.26,.38,solved)+.12*quiet;
   vec3 paleBed=bed*spread*(1.+vec3(.85,.94,.78)*fineBed*.82)

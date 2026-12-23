@@ -1,3 +1,4 @@
+import {causticFocusGLSL} from './caustic-focus.js?v=20261224.1'
 import {localWaterProbeGLSL} from './local-water-probe.js?v=20261224.1'
 import {rillWhitewaterGLSL} from './rill-whitewater.js?v=20261224.1'
 import {hiryuWhiteCoreGLSL} from './hiryu-white-core.js?v=20261224.1'
@@ -23,6 +24,7 @@ ${localWaterProbeGLSL}
 ${currentGLSL}
 ${hiryuWhiteCoreGLSL}
 ${bedLightGLSL}
+${causticFocusGLSL}
 ${streamFinishGLSL}
 ${streamReflectionGLSL}
 ${streamClearwaterGLSL}
@@ -256,8 +258,11 @@ void main(){
     float reproject=sceneDepth(bedUV);
     vec3 hit=eye+eyeRay(bedUV)*reproject;
     vec2 advection=direction*(.11*sin(time*.72)+.17*cos(time*.28));
-    fineBed=bladeWeb(hit.xz-advection,time,
-      .041+.044*smoothstep(.23,1.1,thickness))*webWeight;
+    float oldWeb=bladeWeb(hit.xz-advection,time,.041+.044*smoothstep(.23,1.1,thickness));
+    float focus=refractedCaustic(hit.xz-direction*time*.079,time,thickness);
+    // The wave lenses collect light only in an accepted shallow bed,
+    // with the original soft web retaining a little fine-scale texture.
+    fineBed=mix(oldWeb,focus,.74)*webWeight*(.43+.57*accept);
   }
   float spread=.98+caustic*mix(.26,.38,solved)+.12*quiet;
   vec3 paleBed=bed*spread*(1.+vec3(.85,.94,.78)*fineBed*.82)
