@@ -8,7 +8,7 @@ export const decodeSnag=decodeWindTree
 export const placeSnag=placeWindTree
 export async function loadSnag(){
   try{
-    const r=await fetch(new URL('./flora/taikoiwa-snag.ykd?v=20261219.3',import.meta.url))
+    const r=await fetch(new URL('./flora/taikoiwa-snag.ykd?v=20261224.1',import.meta.url))
     return r.ok?decodeSnag(await r.arrayBuffer()):null
   }catch{return null}
 }

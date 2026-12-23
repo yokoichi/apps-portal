@@ -23,11 +23,22 @@ def tube(label,loc,radii,steps,sides,kind,gray,split=0):
     P=[Vector(p) for p in loc]
     phase=R.uniform(-math.pi,math.pi)
     v=[];faces=[]; tex=[]
+    previous=None
     for j in range(steps+1):
         t=j/steps; O=spline(P,t)
         direction=(spline(P,t+.003)-spline(P,t-.003)).normalized()
-        X=direction.cross(zaxis if abs(direction.z)<.87 else Vector((0,1,0))).normalized()
+        # Parallel-transport the last ring around the curved snag.
+        # Switching the reference axis at a threshold used to twist
+        # the entire weathered trunk by almost 180 degrees.
+        if previous is None:
+            X=direction.cross(zaxis if abs(direction.z)<.87 else Vector((0,1,0))).normalized()
+        else:
+            X=previous-direction*previous.dot(direction)
+            if X.length<.00001:X=direction.cross(zaxis if abs(direction.z)<.87 else Vector((0,1,0)))
+            X.normalize()
+            if X.dot(previous)<0:X=-X
         Y=direction.cross(X).normalized()
+        previous=X.copy()
         q=t*(len(radii)-1);k=min(len(radii)-2,int(q));f=q-k
         radius=radii[k]*(1-f)+radii[k+1]*f
         for i in range(sides):
