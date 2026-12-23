@@ -1,3 +1,4 @@
+import {summitSkyColorGLSL} from './summit-sky-color.js?v=20261224.1'
 import {distantForestSilhouetteGLSL} from './distant-forest-silhouette.js?v=20261224.1'
 import {summitSideGraniteGLSL} from './summit-side-granite.js?v=20261224.1'
 import {rillGraniteGLSL} from './moss-rill-rock.js?v=20261224.1'
@@ -133,12 +134,12 @@ export const skyFragment = `#version 300 es
 precision highp float;
 in vec2 xy;
 out vec4 pixel;
-${camera}${textureFunctions}${cloudFormation}${cloudVolume}${summitAtmosphere}
+${camera}${textureFunctions}${cloudFormation}${cloudVolume}${summitAtmosphere}${summitSkyColorGLSL}
 void main(){
   vec3 ray=normalize(forward+xy.x*rightDir/lens.x+xy.y*upDir/lens.y);
   vec3 atmosphere=mix(vec3(.680,.851,.926),vec3(.062,.448,.677),smoothstep(-.059,.45,ray.y));
   atmosphere+=vec3(.36,.288,.159)*pow(max(0.,dot(ray,sun)),14.);
-  vec3 sky=cloudSky(ray,mix(skyColor(ray),atmosphere,smoothstep(.29,.95,openness)*.63));
+  vec3 sky=cloudSky(ray,summitSkyColor(mix(skyColor(ray),atmosphere,smoothstep(.29,.95,openness)*.63),ray,openness));
   pixel=vec4(ridgeClouds(sky,ray,2280.),1.);
 }`
 export function vertex(depth=false) {
