@@ -134,3 +134,29 @@ export function groundGroveRunner(points,widths,groundY){
  }
  return {points:p,widths:w,joins}
 }
+
+// Cedar fingers exposed near the compressed path are narrower and
+// interrupted by earth. Preserve the trunk flare, joins and route; vary
+// the exposed section's buried radius rather than applying a dark decal.
+export function finishedGroveRunner(points,widths,groundY){
+ const r=groundGroveRunner(points,widths,groundY)
+ const long=Math.hypot(points[0][0]-points.at(-1)[0],points[0][2]-points.at(-1)[2])
+ if(long<2.8)return r
+ const phase=points[0][0]*.83+points[0][2]*1.19
+ for(let j=2;j<r.points.length-1;j++){
+   const p=r.points[j],d=Math.abs(p[0]-path(p[2]))
+   const corridor=(1-smooth(.83,1.92,d))*smooth(1.8,4.7,j)
+   if(corridor<.001)continue
+   const wav=.5+.5*Math.sin(j*.91+phase)
+   const radius=r.widths[j]*(1-corridor*(.17+.19*wav))
+   r.widths[j]=radius
+   const g=groundY(p[0],p[2])
+   const inset=.012+.012*wav
+   const top=(radius*.73+.012)*(1-.21*wav)
+   const center=Math.min(p[1],g+top-radius-inset,
+       floor(p[2])+.115-radius)
+   p[1]=p[1]*(1-corridor)+center*corridor
+   if(d<limit(p[2])+.02)p[1]=Math.min(p[1],g+radius-.018,floor(p[2])+.115-radius)
+ }
+ return r
+}

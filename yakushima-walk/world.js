@@ -13,7 +13,7 @@ import {packCreekGarden,packEntryBankPlants} from './entry-creek-garden.js?v=202
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
 import {dressFordBank} from './ford-bedrock.js?v=20261219.1'
-import {treadRoots,compactCedarRib,groundGroveRunner} from './forest-tread.js?v=20261219.3'
+import {treadRoots,compactCedarRib,finishedGroveRunner} from './forest-tread.js?v=20261219.3'
 import {carveSeep,seepDepth,mossSeep} from './moss-seep.js?v=20261219.1'
 import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261219.1'
 
@@ -848,7 +848,7 @@ function cedar(m,p,radius,height,near) {
       const radii=(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k=>k*radius)
       if(p[2]>276&&p[2]<316&&radius>=.44&&root[0][2]>274&&
          root.slice(2).some(q=>abs(q[0]-path(q[2]))<2.48)){
-        const runner=groundGroveRunner(root,radii,groundY)
+        const runner=finishedGroveRunner(root,radii,groundY)
         m.tube(runner.points,runner.widths,ROOT,8,bright)
         root[2]=runner.joins[2]
       }else m.tube(root,radii,ROOT,near?8:6,bright)
