@@ -1,3 +1,4 @@
+import {pathNeedleLitter} from './path-needle-litter.js?v=20261224.1'
 // Scattered, flattened broad leaves in the damp trail margins. Grouped
 // along drainage edges, not sprinkled uniformly over the walking lane.
 // Keep the same actual terrain triangles, route geometry and shared material.
@@ -51,8 +52,7 @@ export function pathLeafDrift(tile,lite){
  }
  return {vertices:new Float32Array(v),indices:new Uint32Array(ix)}
 }
-export function addPathLeafDrift(old,tile,lite){
- const leaves=pathLeafDrift(tile,lite)
+function appendDetail(old,leaves){
  if(!leaves.indices.length)return old
  const vertices=new Float32Array(old.vertices.length+leaves.vertices.length)
  vertices.set(old.vertices);vertices.set(leaves.vertices,old.vertices.length)
@@ -62,3 +62,5 @@ export function addPathLeafDrift(old,tile,lite){
  for(let j=0;j<leaves.indices.length;j++)indices[old.indices.length+j]=leaves.indices[j]+off
  return {vertices,indices}
 }
+
+export function addPathLeafDrift(old,tile,lite){return appendDetail(appendDetail(old,pathLeafDrift(tile,lite)),pathNeedleLitter(tile,lite))}

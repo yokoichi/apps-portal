@@ -1,3 +1,4 @@
+import {cedarGrowthWarp} from './cedar-bark-fissures.js?v=20261224.1'
 import {fordStepContour} from './ford-step-profile.js?v=20261224.1'
 import {ravineDepthCanopy,ravineDepthSite,ravineCedarLeader,ravineLeaderSite,ravineCrownPose} from './ravine-depth-canopy.js?v=20261224.1'
 import {refineRockRings} from './rock-contours.js?v=20261224.1'
@@ -126,6 +127,8 @@ export class Mesh {
     const aged=kind===OLD_CEDAR||kind===SNAG||kind===47
     const fluted=kind===BARK||kind===LOG||kind===ROOT||aged
     const period=max(1,Math.round(TAU*radii[0]*1.25)),ringSize=sides+(wrap?1:0)
+    const woodAge=kind===BARK&&rooted&&radii[0]>.28&&
+      abs(points[0][0]-path(points[0][2]))<10.4&&points[0][2]>24&&points[0][2]<425
     const samples=[]
     for(let k=0;k<points.length;k++){
       const end=points[min(k+1,points.length-1)],start=points[max(k-1,0)]
@@ -141,7 +144,9 @@ export class Mesh {
         const grad=(radii[max(0,k-1)]-radii[min(radii.length-1,k+1)])/Math.max(.24,hypot(...sub(end,start)))
         const surfaceNormal=unit(...n.map((v,j)=>v+tangent[j]*grad*.7))
         const groove=fluted?1+(aged?.19:.11)*sin(j*12.2+offset)*cos(j*5.3)+(aged?.22:.14)*cos(j*3.14)/(k+1):1
-        const r=radii[k]*groove
+        // Older visible stems flare and subtly twist between their roots
+        // and crowns. No radius change to the ground ring or tree tip.
+        const r=radii[k]*groove*(woodAge?cedarGrowthWarp(j,k,points.length,offset):1)
         const p=shift(points[k],n[0]*r,n[1]*r,n[2]*r)
         if(rooted&&k===0)p[1]=min(p[1],groundY(p[0],p[2])-.24)
         this.point(p,surfaceNormal,kind,shade*groove*(k||!fluted||colony?1:.57),

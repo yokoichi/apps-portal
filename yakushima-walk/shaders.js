@@ -95,6 +95,7 @@ vec3 skyColor(vec3 dir){
   sky+=vec3(1.,.80,.48)*(.16*pow(facing,11.)+1.15*pow(facing,480.));
   vec3 canopy=mix(vec3(.66,.8,.8),vec3(.466,.589,.499),max(forestMood,riverAir*.49));
   canopy=canopySkyGap(canopy,dir.y,forestMood,clouds);
+  canopy=ravineHorizon(canopy,dir.y,forestMood,riverAir,openness);
   canopy+=mix(vec3(.87,.72,.43),vec3(.93,.81,.45),forestMood)*pow(facing,9.);
   return mix(canopy,sky,openness);
 }
