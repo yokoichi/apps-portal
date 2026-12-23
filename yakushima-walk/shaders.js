@@ -1,3 +1,4 @@
+import {ravineAirDepthGLSL} from './ravine-air-depth.js?v=20261224.1'
 import {summitCrownTissueGLSL} from './summit-crown-tissue.js?v=20261224.1'
 import {groundContactGLSL} from './ground-contact.js?v=20261224.1'
 import {mossFeltGLSL} from './moss-felt.js?v=20261224.1'
@@ -196,6 +197,7 @@ ${cedarBarkGLSL}
 ${boughSkinGLSL}
 ${mossFiberGLSL}
 ${layeredAirGLSL}
+${ravineAirDepthGLSL}
 ${entryDeckRainGLSL}
 ${satsukiDeckGLSL}
 ${groveLeafGLSL}
@@ -2410,6 +2412,7 @@ void main(){
   fogScale*=1.-ravineAir*(.24-.075*lee);
   fogScale*=mix(1.,.88,forestMood);
   fogScale*=layeredAirScale(dist,p.y-eye.y,ravineAir,lee,openness);
+  fogScale*=ravineAirDepth(eye.z,dist,riverAir,openness);
   // Give the near trunks true contrast; light from gaps is visible only
   // across the middle of the forest, not as a milky camera overlay.
   fogScale*=1.+pocketLight*.37*smoothstep(7.,19.,dist);
