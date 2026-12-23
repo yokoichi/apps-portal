@@ -1,3 +1,7 @@
+import {shadowToeGLSL} from './shadow-toe.js?v=20261224.1'
+import {rootSkinGLSL} from './root-skin.js?v=20261224.1'
+import {trailEarthGLSL} from './trail-earth.js?v=20261224.1'
+import {boughSkinGLSL} from './bough-skin.js?v=20261224.1'
 import {crownReliefGLSL} from './summit-canopy-relief.js?v=20261224.1'
 import {cedarBarkGLSL} from './cedar-bark-fissures.js?v=20261224.1'
 import {canopySkyGapGLSL} from './canopy-sky-gap.js?v=20261224.1'
@@ -179,6 +183,7 @@ ${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${
 
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
+${boughSkinGLSL}
 ${mossFiberGLSL}
 ${layeredAirGLSL}
 ${entryDeckRainGLSL}
@@ -187,7 +192,9 @@ ${groveLeafGLSL}
 ${pebbleContactGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
-${mossTreadGLSL}${rainTrackGLSL}${rootFinishGLSL}
+${mossTreadGLSL}${rainTrackGLSL}
+${trailEarthGLSL}${rootFinishGLSL}
+${rootSkinGLSL}
 ${fordFinishGLSL}
 ${glassInterior}
 float visibleSun(vec3 p,vec3 normal,float soft){
@@ -1631,6 +1638,14 @@ void main(){
     }
     base=mix(base,tint,scan*alive);
     if(kind==44||kind==47)base*=.49+.34*smoothstep(.24,.83,breakup);
+    if(kind==44&&dist<22.){
+      float skin=boughSkinWeight(p.z,dist,moss);
+      vec3 fibres=boughBarkFibre(uv,tile,fine);
+      // The raised bark receives broad diffuse light through crevices;
+      // the original baked occlusion still darkens where branches join.
+      base=mix(base,max(base*1.23,fibres+vec3(.083,.063,.039)),skin*.72);
+      rough=mix(rough,.76,skin*.39);
+    }
     if(kind==31||kind==38)base*=mix(1.,.81+.13*smoothstep(.28,.73,tile.r),rockGrove);
     if(kind==0){
       vec3 sediment=vec3(.282,.337,.319)*(1.+.42*(fine.b-.54));
@@ -1795,6 +1810,19 @@ void main(){
       gloss+=.14*wash;
       rough=mix(rough,.43,wash*.53);
     }
+  }
+  if(kind==0&&p.z>250.&&p.z<335.&&dist<27.&&abs(uv.x)<1.82){
+    float weight=treadEarthWeight(uv.x,p.z,dist)*(1.-.78*moss);
+    float groundDamp,mossTongue;
+    vec3 earth=wetForestEarth(p,uv.x,tile,fine,coarse,groundDamp,mossTongue);
+    base=mix(base,base*vec3(.76,.78,.70),weight*groundDamp*.46);
+    base=mix(base,earth,weight*(.15+.49*groundDamp));
+    vec3 mossDust=mix(vec3(.096,.181,.087),vec3(.262,.299,.151),fine.b);
+    base=mix(base,mossDust,weight*mossTongue*.74);
+    moss=max(moss,weight*mossTongue*.60);
+    wetness=max(wetness,weight*groundDamp*.63);
+    rough=mix(rough,.48,weight*groundDamp*.44);
+    gloss+=.083*weight*groundDamp;
   }
   if(dist<34.&&p.z>449.&&p.z<540.){
     float visible=scrambleRain(p.z)*(1.-smoothstep(20.,34.,dist));
@@ -2062,6 +2090,15 @@ void main(){
     vec3 reflectedWood=mix(vec3(.31,.26,.19),vec3(.47,.42,.32),ash);
     base=mix(base,reflectedWood,graphite*side*(.18+.25*rockGrove)*(1.-smoothstep(17.,29.,dist)));
   }
+  // In contact shadow, ambient bounce from the real earth is still
+  // present on the exposed wooden crown. Avoid a pitch-black ribbon.
+  if(kind==31&&dist<16.){
+    float crown=rootSkinWeight(p.z,dist,original.y,moss);
+    vec3 wood=wornRootSkin(uv,fine.r,coarse,tile.g);
+    base=mix(base,max(wood,base*.97),crown*.81);
+    fill+=vec3(.184,.156,.120)*crown*(.70+.30*top)*(1.-.45*beam);
+    rough=mix(rough,.78,crown*.44);
+  }
   float gradeLight=kind==24&&lightness>1.10?.99:lightness;
   vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*gradeLight*gradeLight+windowReflection;
   bool porous=kind==18||kind==28||kind==43||kind==45||kind==69;
@@ -2227,7 +2264,7 @@ uniform highp sampler2D zBuffer;
 uniform sampler2DShadow shade;
 uniform vec2 texel;
 uniform float garden, lowCost;
-${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}${beamIntegrationGLSL}${fieldGradeGLSL}${riverMistGLSL}${forestVolumeGLSL}${volumeUpsampleGLSL}
+${camera}${light}${contactLight}${sceneLight}${silhouetteGLSL}${beamPathGLSL}${beamIntegrationGLSL}${fieldGradeGLSL}${shadowToeGLSL}${riverMistGLSL}${forestVolumeGLSL}${volumeUpsampleGLSL}
 void main(){
   vec2 p=.5+.5*xy;
   vec3 centre=texture(colorBuffer,p).rgb;
@@ -2259,7 +2296,7 @@ void main(){
   c+=glow*glow*vec3(.170,.121,.064);
   // Soft rolloff protects sky and wet-rock highlights; the black
   // point stays low rather than adding a green haze across the picture.
-  c=max(vec3(0.),(c-.224)*(1.081+.033*forestMood)+.224);
+  c=forestShadowToe(c,forestMood,openness);
   vec3 shoulder=max(vec3(0.),c-.69);
   c-=.19*shoulder*shoulder;
   float photographic=clamp(.16+.51*forestMood+.257*riverAir+.18*garden,0.,.81)*(1.-openness);

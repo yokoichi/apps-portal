@@ -1,3 +1,4 @@
+import {ravineCedarLeader,ravineLeaderSite} from './ravine-depth-canopy.js?v=20261224.1'
 import {ravineCrownSkirts,ravineSkirtSite} from './ravine-crown-skirts.js?v=20261224.1'
 import {evergreenDetailSite,addEvergreenSprig} from './hanging-evergreen.js?v=20261220.1'
 import {steepRoot} from './ravine-profile.js?v=20261218.3'
@@ -92,7 +93,8 @@ function tree(m,p,r,h,layer,casters,nearShoots){
     m.spray(crown,angle,run,run*.76,rise,kind,tint)
     if(j%2===0&&layer<2)casters.spray(crown,angle,run,run*.76,rise,kind,tint)
   }
-  return {p,bend,fork,r,h,light,leafy,layer}
+  return {p,bend,fork,r,h,light,leafy,layer,crown,tip}
+
 }
 
 // Dense low skirts catch the eye across the bank where tall trees only
@@ -126,7 +128,7 @@ function hangingSpray(m,p,bend,a,r,h,light,leafy,primary,nearShoots){
 }
 
 export function canopyTile(i,side,stems=[]){
-  const z0=i*SPAN,trees=[],ravine=[]
+  const z0=i*SPAN,trees=[],ravine=[],leaders=[]
   const casters=new Mesh(i*17+side,2500),nearShoots={count:0}
   if(z0+SPAN<=24||z0>=540)return null
   const m=new Mesh((i*128917)^(side>0?95071:53861),4200),R=random((i*721189)^(side>0?87501:35183))
@@ -147,6 +149,7 @@ export function canopyTile(i,side,stems=[]){
       trees.push({x,y,z,r,layer})
       const geometry=tree(m,[x,y,z],r,h,layer,casters,nearShoots)
       if(ravineSkirtSite(z,d,layer))ravine.push(geometry)
+      if(layer>=1&&ravineLeaderSite(z,d,r,layer))leaders.push(geometry)
     }
   }
   if(trees.length<3)return null
@@ -155,6 +158,20 @@ export function canopyTile(i,side,stems=[]){
     if(!part.mesh.indices.length||m.m+part.mesh.indices.length>6600*3||
        casters.m+part.shadow.indices.length>1500*3)continue
     m.append(part.mesh);casters.append(part.shadow)
+  }
+  // Preserve the established visible tile/shadow budget. Leaders use
+  // only slots left after the prior foreground and ravine skirt passes.
+  for(const {p,r,h,light,layer,crown,tip} of leaders){
+    const leader=ravineCedarLeader({p,lower:crown,tip,r,h,light,layer},{Mesh,path,floor,limit,groundY,random})
+    if(!leader.indices.length||m.m+leader.indices.length>6600*3)continue
+    const sparse=[]
+    for(let j=0;j<leader.indices.length;j+=3){
+      const k=leader.vertices[leader.indices[j]*STRIDE+6]
+      if((k===25||k===40)&&Math.floor(j/3)%4<2)sparse.push(...leader.indices.subarray(j,j+3))
+    }
+    if(casters.m+sparse.length>1500*3)continue
+    m.append(leader)
+    if(sparse.length)casters.append({vertices:leader.vertices,indices:new Uint32Array(sparse)})
   }
   const mesh=m.pack(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
   for(let j=0;j<mesh.vertices.length;j+=STRIDE)for(let k=0;k<3;k++){

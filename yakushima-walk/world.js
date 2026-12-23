@@ -1,3 +1,4 @@
+import {ravineDepthCanopy,ravineDepthSite,ravineCedarLeader,ravineLeaderSite} from './ravine-depth-canopy.js?v=20261224.1'
 import {refineRockRings} from './rock-contours.js?v=20261224.1'
 import {mainCedarRavineBoughs,mainCedarSite} from './ravine-crown-skirts.js?v=20261224.2'
 import {mossStoneWeight,seatMossStone,treadStonePose} from './moss-stone-seat.js?v=20261221.0'
@@ -923,6 +924,20 @@ function cedar(m,p,radius,height,near) {
     const boughs=mainCedarRavineBoughs({p,axis,r:radius,h:height,light:bright},{Mesh,path,limit,floor,groundY,random})
     if(boughs.indices.length&&used+boughs.indices.length/3<=5100){
       m.append(boughs);m.ravineBoughTriangles=used+boughs.indices.length/3
+    }
+  }
+  if(ravineDepthSite(p[2],p[0]-path(p[2]),radius)){
+    const used=m.ravineDepthTriangles||0
+    const packet=ravineDepthCanopy({p,axis,r:radius,h:height,light:bright},{Mesh,path,floor,limit,groundY,random,wetBank})
+    if(packet.indices.length&&used+packet.indices.length/3<=2200){
+      m.append(packet);m.ravineDepthTriangles=used+packet.indices.length/3
+    }
+  }
+  if(ravineLeaderSite(p[2],p[0]-path(p[2]),radius)){
+    const used=m.ravineLeaderTriangles||0
+    const crown=ravineCedarLeader({p,lower:axis[5],tip:axis[6],r:radius,h:height,light:bright},{Mesh,path,floor,limit,groundY,random})
+    if(crown.indices.length&&used+crown.indices.length/3<=2900){
+      m.append(crown);m.ravineLeaderTriangles=used+crown.indices.length/3
     }
   }
 }
