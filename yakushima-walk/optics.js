@@ -1,3 +1,5 @@
+import {streamClearwaterGLSL} from './stream-clearwater.js?v=20261224.1'
+import {streamReflectionGLSL} from './stream-reflection-finish.js?v=20261224.1'
 import {laceGLSL} from './cascade-lace.js?v=20261221.0'
 import {streamFinishGLSL} from './stream-finish.js?v=20261221.0'
 import {rillDropGLSL} from './rill-drops.js?v=20261219.2'
@@ -17,6 +19,8 @@ uniform float probeMix, reflectionTier;
 ${currentGLSL}
 ${bedLightGLSL}
 ${streamFinishGLSL}
+${streamReflectionGLSL}
+${streamClearwaterGLSL}
 ${laceGLSL}
 ${rippleFieldGLSL}
 ${seepOpticsGLSL}
@@ -224,10 +228,15 @@ void main(){
   float plungeEdge=plunge.y*smoothstep(.052,.171,thickness)*(1.-smoothstep(.47,1.03,thickness));
   attenuation=mix(attenuation,vec3(1.53,.395,.291),.92*plungeDeep);
   if(seep)attenuation=mix(vec3(1.18,.856,.709),vec3(1.02,.728,.665),rillStill);
+  float clarity=cascade||seep?0.:clearStreamWindow(thickness,aeration,distanceToWater,accept,solved,quiet,plungeDeep);
+  // clear rock shelf is low suspension: soften extinction, not alpha;
+  // optical path length and deep pools still preserve their color.
+  attenuation=mix(attenuation,vec3(.49,.23,.16),clarity*.75);
   vec3 extinction=exp(-attenuation*underwaterRay);
   vec3 scattered=mix(vec3(.035,.108,.098),vec3(.024,.080,.063),solved*.79)*(1.+.20*n(flow*.73));
   scattered=mix(scattered,vec3(.021,.150,.131),.87*plungeDeep);
   if(seep)scattered*=vec3(.65,.61,.48);
+  scattered*=1.-.42*clarity;
   float shadeValue=sunlight(world,N);
   float shiver=mix(n(crossflow*vec2(2.37,1.35)+slope*.24),surge,solved*.88);
   float caustic=(1.-smoothstep(.011,.074,abs(shiver-.519)))*smoothstep(.18,.83,shadeValue)
@@ -278,10 +287,12 @@ void main(){
     transmitted*=mix(vec3(1.),vec3(.87,.79,.77),.51*quietShade);
   }
   vec3 reflectRay=reflect(dir,N);
-  vec3 reflected=reflectionProbe(reflectRay,cascade?2.9:1.5);
+  vec3 surfaceLook=cascade||seep?vec3(cascade?2.9:1.5,1.,cascade?65.:96.):
+    streamReflectionFinish(speed,aeration,quiet,length(slope),distanceToWater,solved);
+  vec3 reflected=reflectionProbe(reflectRay,surfaceLook.x);
   float fresnel=.0204+.9796*pow(1.-vFacing,5.);
   if(reflectionTier>.5&&distanceToWater<30.&&fresnel>.073&&reflectRay.y>.037&&!cascade)
-    reflected=geometryReflection(world+N*.038,reflectRay,N,reflected);
+    reflected=mix(reflected,geometryReflection(world+N*.038,reflectRay,N,reflected),surfaceLook.y);
   float rippled=smoothstep(.30,.86,.72*surge+.28*n(crossflow*.94));
   reflected*=mix(vec3(1.),vec3(.64,.783,.76)+.20*rippled,canyon*(.27+.59*(1.-shadeValue)));
   vec3 c=mix(transmitted,reflected,fresnel*(cascade?.67:.90-.12*quiet));
@@ -372,7 +383,8 @@ void main(){
     foam=mix(.30*foam,.18*foam+.36*streak,shoulder*.61);
     shallowSpill=.38+.37*shoulder*streak+.12*pow(fresnel,1.55);
   }
-  float solar=pow(max(0.,dot(reflectRay,sun)),cascade?65.:96.)*(seep?.48:1.);
+  float solar=pow(max(0.,dot(reflectRay,sun)),surfaceLook.z)*(seep?.48:1.)
+    *clamp(sqrt(surfaceLook.z/(cascade?65.:96.)),.72,1.15);
   c+=solar*vec3(.79,.68,.54)*shadeValue*(sideFall?.64:1.)*(.22+.88*mix(n(crossflow),surge,solved*.76));
   c+=vec3(.13,.19,.24)*smoothstep(.615,.78,mix(sweep,surge,solved*.74))*fresnel*(.38+.62*shadeValue);
   c=mix(c,vec3(.71,.78,.744)*(.72+.28*shadeValue),clamp(foam,.0,.84));
