@@ -1,3 +1,4 @@
+import {seatFallenTwig,slopeMossSite} from './ground-twig-seat.js?v=20261224.1'
 import {denseCrownSite,clusterUV} from './dense-crown-cluster.js?v=20261224.1'
 import {needsRootSeat} from './steep-root-seat.js?v=20261224.1'
 import {conformMossCushion} from './moss-cushion-contact.js?v=20261224.1'
@@ -1808,7 +1809,7 @@ function mossMat(m,p,rx,rz,strength,rich){
     const s=(.045+R()**1.46*.16)*strength
     // Preserve the earlier waterfall and its independently verified
     // wall contact. This edit is for the visible old-growth grove.
-    if(q[2]<213||q[2]>321){
+    if((q[2]<213||q[2]>321)&&!slopeMossSite(q,s,path,groundY)){
       q[1]=surface(d,q[2])+s*.04
       m.rock(q,s,s*(.31+R()*.54),s*(.7+R()*.52),MOSS,.74+.54*R(),5)
       if(rich&&j%3===0)m.tuft(shift(q,0,s*.57,0),up,s*.44,.76+.58*R(),Math.floor(R()*11243731))
@@ -1955,7 +1956,10 @@ export function closeDetail(tile,low=false,nativeFlora=null){
         if(abs(w)<limit(x[2]))x[1]=min(x[1],floor(x[2])+.02)
         return x
       }
-      m.tube([p,conform(r),conform(q)],[.065,.042,.01],PEBBLE,5,.75)
+      if(z>150){
+        const twig=seatFallenTwig([p,r,q],{groundY,path,floor,limit})
+        m.tube(twig.points,twig.radii,LOG,5,.69)
+      }else m.tube([p,conform(r),conform(q)],[.065,.042,.01],PEBBLE,5,.75)
     }
   }
   for(let i=0;i<DETAIL_SPAN*(rich?4:2);i++){
