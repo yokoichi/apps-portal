@@ -1,3 +1,4 @@
+import {realFernCandidate,packRealFern} from './real-fern.js?v=20261224.1'
 import {packEpiphyteFerns} from './epiphyte-fern.js?v=20261224.1'
 import {sevenStoneWeight,shapeSevenStone,sevenStoneNormal} from './seven-tread-stones.js?v=20261224.1'
 import {visibleCanopyTarget,anchorCanopyBranch,actualCedarCard} from './visible-canopy.js?v=20261224.1'
@@ -335,6 +336,13 @@ export class Mesh {
   // Extra transverse curvature near the trail breaks the sheet-flat
   // silhouette at the angle where a walker sees the understory from below.
   spray(p,angle,length,width,rise,kind,shade,bend=0) {
+    if((this.realFernCount||0)<8&&realFernCandidate(p,angle,length,width,kind,path,floor,limit)){
+      const temp=new Mesh(241224,600)
+      const count=packRealFern(temp,p,angle,length,width,rise,shade,bend,{path,limit,groundY,floor})
+      if(count>=26&&temp.m/3<1700){
+        this.append(temp.pack());this.realFernCount=(this.realFernCount||0)+1;return
+      }
+    }
     const visibleTarget=(this.visibleCanopyCount||0)<6?visibleCanopyTarget(p,angle,length,kind,path,floor):null
     if(visibleTarget){
       const visibleTier=visibleTarget[6]??2
