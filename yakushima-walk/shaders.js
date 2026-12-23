@@ -580,11 +580,12 @@ void main(){
   bool underside=dot(N,dir)>0.;
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
   bool leaf=cutout||kind==19||kind==49||kind==50||kind==54||kind==58;
-  float leafCoverage=1.,crownOptics=1.;
+  float leafCoverage=1.,crownOptics=1.,fernOptics=.80;
   if(cutout){
     vec4 stamp=leafSurface(uv,kind);
     float mask=stamp.a;
     if(kind==6)crownOptics=stamp.b;
+    if(kind==5)fernOptics=stamp.b;
     if(coverageAA>.5){
       float edge=clamp(fwidth(mask)*.77,.048,.147);
       leafCoverage=smoothstep(.375-edge,.375+edge,mask);
@@ -1145,7 +1146,8 @@ void main(){
       base=mix(vec3(.042,.135,.065),vec3(.282,.434,.154),bud);
       float rachis=(1.-smoothstep(.015,.049,abs(uv.x-.5)))*(1.-.62*uv.y);
       base=mix(base,vec3(.204,.281,.096),rachis*.44);
-      base*=.93+.13*fine.g;
+      float tissue=smoothstep(.55,.93,fernOptics);
+      base*=mix(vec3(.79,.89,.79),vec3(1.17,1.13,1.06),tissue)*(.93+.13*fine.g);
     }else if(kind==6||kind==25)base*=vec3(.73,.81,.88);
     else if(kind==19){
       float rib=(1.-smoothstep(.0,.096,abs(uv.x-.48)))*(1.-smoothstep(.15,1.,uv.y));

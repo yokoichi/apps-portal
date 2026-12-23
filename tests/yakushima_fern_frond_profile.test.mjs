@@ -19,3 +19,14 @@ test('the real browser foliage atlas uses the pinned fern frond artist pass',asy
  const renderer=await readFile(new URL('../yakushima-walk/renderer.js',import.meta.url),'utf8')
  assert.ok(renderer.includes('paintFernFrond(ctx,304)'))
 })
+test('close fern cards carry a raised center strip without changing their attached root',async()=>{
+ const {Mesh,groundY,STRIDE}=await import('../yakushima-walk/world.js')
+ const {path}=await import('../yakushima-walk/trail.js')
+ const z=343.4,x=path(z)+2.1,y=groundY(x,z)+.18,m=new Mesh(11)
+ m.spray([x,y,z],.48,.95,.48,.28,5,1,.19)
+ const vertices=m.v.subarray(0,m.n*STRIDE)
+ assert.equal(m.n,12);assert.equal(m.m,36)
+ const center=[vertices[10],vertices[11],vertices[12]]
+ assert.ok(Math.hypot(center[0]-x,center[1]-y,center[2]-z)<.00001)
+ assert.ok(vertices[40+1]>(vertices[30+1]+vertices[50+1])*.5+.003)
+})

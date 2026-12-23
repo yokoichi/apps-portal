@@ -279,12 +279,14 @@ export class Mesh {
     const landmark=(p[2]>151&&p[2]<169)||(p[2]>236&&p[2]<251)
     const sideBroad=kind===BROADLEAF&&p[2]>343&&p[2]<374&&
       d>2.9&&d<5.6&&p[1]>floor(p[2])+1.60&&length>1.31
-    const rounded=sideBroad||((treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
+    const nearFern=kind===FERN&&d<3.18&&d>1.42&&p[2]>17&&p[2]<425&&
+      length>.64&&p[1]<floor(p[2])+1.85
+    const rounded=nearFern||sideBroad||((treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
       p[1]>floor(p[2])+2.9&&length>1.47&&sin(phase*.71)>-.12)
     const close=rounded||treeFan
-    const drape=close?length*(.043+.037*cos(phase*.56)):0
+    const drape=nearFern?length*.024:close?length*(.043+.037*cos(phase*.56)):0
     const roll=close?.23*sin(phase*.89+.71):0
-    const camber=rounded?width*(.044+.031*cos(phase*1.03+.28)):0
+    const camber=nearFern?width*(.055+.027*cos(phase*1.03+.28)):rounded?width*(.044+.031*cos(phase*1.03+.28)):0
     // Reverse a portion of the asymmetric plant imprints while keeping
     // their central twig attached and their world-space normals fixed.
     const facing=(kind===LEAF||kind===NEEDLE||kind===BROADLEAF)&&p[2]>24&&p[2]<432&&d<10&&

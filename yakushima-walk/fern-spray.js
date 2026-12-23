@@ -27,11 +27,15 @@ export function fernFrondProfile(seed=304){
          outline.push([max(7,min(505,x-tangent[1]/len*edge)),max(4,min(506,y+tangent[0]/len*edge))])
        }
      }
-     blades.push({outline,base,length})
+     const spine=Array.from({length:13},(_,i)=>{
+       const q=i/12
+       return [base[0]+dx*q,base[1]+dy*q+9*sin(q*PI)]
+     })
+     blades.push({outline,base,length,spine})
    }
  }
  const tip=root(.91)
- blades.push({base:tip,length:49,outline:[[tip[0],tip[1]],[tip[0]-8,tip[1]+18],[252,507],[tip[0]+7,tip[1]+17]]})
+ blades.push({base:tip,length:49,spine:[tip,[252,507]],outline:[[tip[0],tip[1]],[tip[0]-8,tip[1]+18],[252,507],[tip[0]+7,tip[1]+17]]})
  return {stem,blades}
 }
 export function paintFernFrond(ctx,seed=304){
@@ -39,11 +43,27 @@ export function paintFernFrond(ctx,seed=304){
  ctx.save()
  ctx.fillStyle=ctx.strokeStyle='#fff'
  ctx.lineCap='round';ctx.lineJoin='round'
- for(const {outline} of blades){
+ for(let k=0;k<blades.length;k++){
+   const {outline,spine}=blades[k]
+   const a=spine[0],b=spine.at(-1)
+   const wax=ctx.createLinearGradient(a[0],a[1],b[0],b[1])
+   const shade=174+Math.round(17*sin(k*2.17+.6))
+   wax.addColorStop(0,'rgb('+[shade,shade,shade].join(',')+')')
+   wax.addColorStop(.44,'rgb('+[219,219,219].join(',')+')')
+   wax.addColorStop(.83,'rgb('+[192,192,192].join(',')+')')
+   wax.addColorStop(1,'rgb('+[165,165,165].join(',')+')')
+   ctx.fillStyle=wax
    ctx.beginPath();ctx.moveTo(...outline[0])
    for(const p of outline.slice(1))ctx.lineTo(...p)
    ctx.closePath();ctx.fill()
+   // Blue encodes tissue and the slender raised midrib. Alpha remains
+   // actual lamina coverage (the atlas uploader preserves it in mips).
+   ctx.strokeStyle='#ededed';ctx.lineWidth=1.15
+   ctx.beginPath();ctx.moveTo(...spine[0])
+   for(const p of spine.slice(1))ctx.lineTo(...p)
+   ctx.stroke()
  }
+ ctx.strokeStyle='#e6e6e6'
  for(let i=1;i<stem.length;i++){
    ctx.beginPath();ctx.moveTo(...stem[i-1]);ctx.lineTo(...stem[i])
    ctx.lineWidth=4.8*(1-i/24);ctx.stroke()
