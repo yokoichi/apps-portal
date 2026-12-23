@@ -47,3 +47,23 @@ export function ravineCrownSkirts({p,bend,fork,r,h,light,leafy,layer},{path,limi
  }
  return {mesh:m.pack(),shadow:sh.pack()}
 }
+
+// The primary cedars are taller than the supplemental side saplings.
+// Fill the visible lower/middle bands from real adjacent trunk rings;
+// old upper crowns and their RNG sequence remain exactly as authored.
+export const mainCedarSite=(z,d,r)=>z>28&&z<108&&Math.abs(d)>4.4&&Math.abs(d)<19.4&&r>.22
+export function mainCedarRavineBoughs({p,axis,r,h,light},env){
+ const {Mesh,path}=env,m=new Mesh(Math.trunc(p[2]*4191+p[0]*721),700)
+ const d=p[0]-path(p[2])
+ if(!mainCedarSite(p[2],d,r))return m.pack()
+ const leafy=Math.sin(1.59*p[2]+1.37*p[0])>.36
+ const bands=[
+  {bend:axis[2],fork:axis[3],h:h*.76,light:light*.86,leafy,layer:0},
+  {bend:axis[3],fork:axis[4],h:h*.88,light:light*.94,leafy:!leafy,layer:1}
+ ]
+ for(const part of bands){
+  const mesh=ravineCrownSkirts({p,r,...part},env).mesh
+  if(mesh.indices.length+m.m<=1480)m.append(mesh)
+ }
+ return m.pack()
+}

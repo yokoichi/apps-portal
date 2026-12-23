@@ -1,3 +1,4 @@
+import {mainCedarRavineBoughs,mainCedarSite} from './ravine-crown-skirts.js?v=20261224.2'
 import {mossStoneWeight,seatMossStone,treadStonePose} from './moss-stone-seat.js?v=20261221.0'
 import {closeTreeTips,packBranchTips} from './branch-tips.js?v=20261220.1'
 import {roundFordHorizon} from './ford-horizon.js?v=20261219.3'
@@ -906,6 +907,13 @@ function cedar(m,p,radius,height,near) {
   }
   for(let j=0;j<7;j++){
     m.spray(axis[5],twist+2.4*j,2.6+R(),3.1,(R()-.44)*5,LEAF,.9+R()*.32)
+  }
+  if(mainCedarSite(p[2],p[0]-path(p[2]),radius)){
+    const used=m.ravineBoughTriangles||0
+    const boughs=mainCedarRavineBoughs({p,axis,r:radius,h:height,light:bright},{Mesh,path,limit,floor,groundY,random})
+    if(boughs.indices.length&&used+boughs.indices.length/3<=5100){
+      m.append(boughs);m.ravineBoughTriangles=used+boughs.indices.length/3
+    }
   }
 }
 function forest(m,base) {
