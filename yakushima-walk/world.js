@@ -1,3 +1,4 @@
+import {packGroveLeafPockets} from './moss-floor-leaf-pockets.js?v=20261224.1'
 import {seepRockAllowance,roundedRillBoulderWeight} from './moss-rill-rock.js?v=20261224.1'
 import {seatFallenTwig,slopeMossSite} from './ground-twig-seat.js?v=20261224.1'
 import {denseCrownSite,clusterUV} from './dense-crown-cluster.js?v=20261224.1'
@@ -1669,6 +1670,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
     scrambleRibs(m,base,SPAN,{path,floor,limit,groundY,random})
     forest(m,base)
     litter(m,base)
+    packGroveLeafPockets(m,base,SPAN,{path,limit,groundY,wetBank,random})
     waterways(m,base)
     shelterSprigs(m,base)
     dressFordBank(m,base,SPAN,{path,groundY,wetBank,random})

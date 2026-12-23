@@ -1977,7 +1977,13 @@ void main(){
     float groundDamp,mossTongue;
     vec3 earth=wetForestEarth(p,uv.x,tile,fine,coarse,groundDamp,mossTongue);
     base=mix(base,base*vec3(.76,.78,.70),weight*groundDamp*.46);
-    base=mix(base,earth,weight*(.15+.49*groundDamp));
+    float pressed=1.-smoothstep(.18,.75,abs(uv.x));
+    float fragments=smoothstep(.25,.74,.61*coarse+.25*fine.g+.14*tile.r);
+    // Brown humus pockets collect near the wetter edges; pale gravel
+    // is still visible at the compressed center, not a smooth clay road.
+    float organic=weight*(.22+.41*groundDamp+.16*(1.-pressed)*fragments);
+    base=mix(base,earth,organic);
+    base*=mix(vec3(1.),vec3(.84,.86,.78),(1.-pressed)*fragments*weight*.36);
     vec3 mossDust=mix(vec3(.096,.181,.087),vec3(.262,.299,.151),fine.b);
     base=mix(base,mossDust,weight*mossTongue*.74);
     moss=max(moss,weight*mossTongue*.60);
@@ -1994,11 +2000,11 @@ void main(){
         vec4 sediment=texture(surfaceColor,vec3(site,6.));
         vec4 grains=texture(surfaceRelief,vec3(site,6.));
         vec3 earthTint=sediment.rgb*(.78+.28*(1.-groundDamp));
-        base=mix(base,earthTint,w*(.29+.19*groundDamp));
+        base=mix(base,earthTint,w*(.36+.24*groundDamp));
         vec3 slope=vec3(.5-grains.r,0.,grains.g-.5);
         slope-=N*dot(slope,N);
-        N=normalize(N+slope*w*.76);
-        rough=mix(rough,grains.b,w*.44);
+        N=normalize(N+slope*w*1.16);
+        rough=mix(rough,grains.b,w*.57);
         seamShade*=1.-w*.12*(1.-smoothstep(.47,.83,grains.a));
       }
     }
