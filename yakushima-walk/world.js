@@ -1,3 +1,4 @@
+import {nearBranchOrigin} from './cedar-branch-joints.js?v=20261224.1'
 import {nearMossBoulder,subdivideMossBoulder} from './moss-boulder-smoothing.js?v=20261224.1'
 import {nearCardSite,actualCardBranches} from './near-branch-lamina.js?v=20261224.1'
 import {packGroveLeafPockets} from './moss-floor-leaf-pockets.js?v=20261224.1'
@@ -956,11 +957,15 @@ function cedar(m,p,radius,height,near) {
   for(let i=0;i<b;i++){
     const a=twist+2.4*i,mid=i<2?3:4
     const primary=axis[mid],len=(.125+.15*R())*height
-    const start=shift(primary,0,(R()-.5)*.245*height,0)
-    const elbow=ring(start,a+.2,len*.39,len*(R()-.25)*.65)
+    const oldStart=shift(primary,0,(R()-.5)*.245*height,0)
+    const elbow=ring(oldStart,a+.2,len*.39,len*(R()-.25)*.65)
     const tip=ring(elbow,a,len*.61,len*(R()-.46)*.56)
     const thick=radius*(.16+.26*R())
-    const routeClear=()=>!branchCrossesClimb(start,elbow,thick)&&!branchCrossesClimb(elbow,tip,thick*.64)
+    // Hold the authored foliage tips and old seeded positioning exactly;
+    // only the branch's insertion slides back onto the actual bole.
+    const candidate=nearBranchOrigin(axis,oldStart,near,p[2],p[0]-path(p[2]),radius)
+    const start=branchCrossesClimb(candidate,elbow,thick)?oldStart:candidate
+    const routeClear=()=>!branchCrossesClimb(oldStart,elbow,thick)&&!branchCrossesClimb(elbow,tip,thick*.64)
     // Keep mossy lateral branches, but arch any low bough that would put
     // the walker inside solid wood now that the terrain climbs more steeply.
     if(!routeClear()){
