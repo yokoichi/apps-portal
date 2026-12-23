@@ -1,3 +1,4 @@
+import {mossFeltGLSL} from './moss-felt.js?v=20261224.1'
 import {barkDetailGLSL} from './bark-detail.js?v=20261224.1'
 import {needlePigmentGLSL} from './needle-pigment.js?v=20261224.1'
 import {hiryuWallMaterialGLSL} from './hiryu-wall-material.js?v=20261224.1'
@@ -200,7 +201,7 @@ ${pebbleContactGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}${rainTrackGLSL}
-${trailEarthGLSL}${humusDetailGLSL}${barkDetailGLSL}${rootFinishGLSL}
+${trailEarthGLSL}${humusDetailGLSL}${barkDetailGLSL}${mossFeltGLSL}${rootFinishGLSL}
 ${rootSkinGLSL}
 ${fordFinishGLSL}
 ${fordStepGLSL}
@@ -2141,6 +2142,26 @@ void main(){
       rough=mix(rough,relief.b,barkWeight*.51);
       seamShade*=1.-barkWeight*.15*(1.-smoothstep(.54,.83,relief.a));
     }
+  }
+  // Moss colonies retain their collective cushion form even in deep
+  // diffuse shade. A thin organic frontier blends against damp mineral
+  // surfaces; high-frequency contrast is lower than the granular stone.
+  float felt=mossFeltWeight(p.z,dist);
+  if(felt>.003&&(kind==0||kind==1||kind==18||kind==28||kind==43||kind==45||kind==41||kind==36||kind==73)){
+    bool fiberMat=kind==18||kind==28||kind==43||kind==45;
+    float colony=fiberMat?1.:moss;
+    float boundary=fiberMat?0.:mossSoilBoundary(colony,.67*coarse+.33*tile.g);
+    float leafLight=.51*mossFiberTexture+.31*tile.g+.18*fine.r;
+    float fresh=smoothstep(.29,.74,.58*coarse+.42*tile.g);
+    vec3 loam=mix(vec3(.126,.154,.103),vec3(.249,.268,.170),fresh);
+    base=mix(base,loam,boundary*felt*.33);
+    float pile=smoothstep(.47,.94,colony)*felt*(fiberMat?.72:.88);
+    vec3 shaded=mix(vec3(.048,.158,.095),vec3(.123,.249,.119),fresh);
+    vec3 tips=mix(vec3(.193,.353,.136),vec3(.34,.438,.174),fresh);
+    vec3 velvet=mix(shaded,tips,smoothstep(.26,.78,leafLight));
+    base=mix(base,max(velvet,base*.88),pile*.40);
+    rough=mix(rough,.86,pile*.41);
+    seamShade*=1.-boundary*felt*.13;
   }
   if(underside&&(kind==49||kind==50||kind==54||kind==58)){
     base*=vec3(.91,1.02,.88);
