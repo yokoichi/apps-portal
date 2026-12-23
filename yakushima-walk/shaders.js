@@ -1,3 +1,4 @@
+import {canopySkyGapGLSL} from './canopy-sky-gap.js?v=20261224.1'
 import {mossFiberGLSL} from './moss-fiber-light.js?v=20261224.1'
 import {layeredAirGLSL} from './layered-air.js?v=20261224.1'
 import {pebbleContactGLSL} from './pebble-contact.js?v=20261221.1'
@@ -65,6 +66,7 @@ float leafMask(vec2 uv,int k){return leafSurface(uv,k).a;}
 const textureFunctions = `
 uniform sampler2D grain;
 float n(vec2 p){return texture(grain,p).r;}
+${canopySkyGapGLSL}
 vec3 skyColor(vec3 dir){
   float facing=max(0.,dot(dir,sun));
   float blue=smoothstep(-.04,.55,dir.y);
@@ -85,6 +87,7 @@ vec3 skyColor(vec3 dir){
   }
   sky+=vec3(1.,.80,.48)*(.16*pow(facing,11.)+1.15*pow(facing,480.));
   vec3 canopy=mix(vec3(.66,.8,.8),vec3(.466,.589,.499),max(forestMood,riverAir*.49));
+  canopy=canopySkyGap(canopy,dir.y,forestMood,clouds);
   canopy+=mix(vec3(.87,.72,.43),vec3(.93,.81,.45),forestMood)*pow(facing,9.);
   return mix(canopy,sky,openness);
 }
