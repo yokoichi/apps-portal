@@ -1,3 +1,4 @@
+import {crownMosaicGLSL} from './summit-crown-mosaic.js?v=20261224.1'
 import {summitSkyColorGLSL} from './summit-sky-color.js?v=20261224.1'
 import {cardGlareGLSL} from './card-glare.js?v=20261224.1'
 import {distantForestSilhouetteGLSL} from './distant-forest-silhouette.js?v=20261224.1'
@@ -382,6 +383,7 @@ ${summitStoneGLSL}
 ${summitSideGraniteGLSL}
 ${crownReliefGLSL}
 ${summitCrownTissueGLSL}
+${crownMosaicGLSL}
 ${summitInterlockGLSL}
 ${summitClearGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
@@ -555,6 +557,20 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     trees=ridgeReliefTint(trees,midAir*shadedSlope,gorge,standPatch,incident);
   }
   if(kind==48){
+    float mosaic=crownMosaicWeight(kind,dist,aboveTree)*canopyAvailable*(1.-openAnbo);
+    if(mosaic>.003){
+      // A second, wider scale separates leafy branch clumps from the
+      // tiny grain of the existing crown material. Keep projection
+      // continuous across sloping sides instead of vertical stripes.
+      vec2 seed=vec2(uv.y*.19,uv.y*.38);
+      mat2 turn=mat2(.705,.709,-.709,.705);
+      vec4 cluster=texture(canopyMap,turn*(p.xz*.117)+seed)*w.y;
+      if(w.y<.98){
+        cluster+=texture(canopyMap,turn*(p.zy*.121)+seed+vec2(.31,.12))*w.x;
+        cluster+=texture(canopyMap,turn*(p.xy*.114)+seed+vec2(.07,.56))*w.z;
+      }
+      trees*=crownMosaic(cluster,canopyShape,strike,mosaic);
+    }
     // Low near-canopy lobes must feel illuminated by the valley's
     // diffuse sky, even when their direct face is in deep shade.
     float bounce=summitNearBounce(dist,strike,aboveTree,openAnbo);
