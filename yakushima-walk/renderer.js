@@ -34,7 +34,7 @@ import {evergreenSites,evergreenNear,loadEvergreen,placeEvergreen} from './everg
 import {rockSites,rockNear,loadSculptedRocks,placeSculptedRock} from './sculpted-rock.js?v=20261218.3'
 import {alphaMipmaps} from './leaf-alpha.js?v=20261220.1'
 import {MOSS_RES,mossBakeNear} from './moss-bake.js?v=20261224.2'
-import {sprayFragment,sprayVertex,cascadeSpray,nearCascadeSpray} from './fall-spray.js?v=20261221.2'
+import {sprayFragment,sprayVertex,cascadeSprayWithVapour,nearCascadeSpray} from './fall-spray.js?v=20261221.2'
 import {LAND_SIZE,valleyLandNear} from './valley-land.js?v=20261218.3'
 import {addDuff} from './forest-duff.js?v=20261221.2'
 import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wood.js?v=20261219.1'
@@ -1293,7 +1293,7 @@ export function createRenderer(canvas) {
       if(spray){
         if(!drops||coatTier!==low){
           if(drops)dispose(drops)
-          drops=upload(cascadeSpray(!low));coatTier=low
+          drops=upload(cascadeSprayWithVapour(!low));coatTier=low
         }
         viewUniforms(spray);gl.uniform3fv(spray.u.eye,eye)
         gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
