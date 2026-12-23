@@ -1,3 +1,4 @@
+import {heroGroveAxis,roundedHeroBole,heroGroveSite} from './ancient-grove-silhouette.js?v=20261224.1'
 import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261220.1'
 // Original composition for the moss valley. Each buttress is a flared
 // sheet of bark with both edges in the earth, not a cylinder laid on top.
@@ -103,12 +104,17 @@ function greenBough(m,axis,widths,start,length,a,rise,R,env){
 function cedar(m,[z,d,w,height,lx,lz,angles],env) {
   const {groundY,path,random,fern}=env
   const x=path(z)+d,p=[x,groundY(x,z),z],R=random(853143+Math.round(z*583))
-  const axis=[shift(p,0,-w*.68,0),shift(p,-.12*w,.17*w,.12*w),
+  let axis=[shift(p,0,-w*.68,0),shift(p,-.12*w,.17*w,.12*w),
     shift(p,lx*.14,2.1*w,lz*.17),shift(p,lx*.32,height*.32,lz*.28),
     shift(p,lx*.73,height*.57,lz*.53),shift(p,lx*.9,height*.78,lz*.89),
     shift(p,lx*1.23,height,lz*1.11)]
   const widths=[1.09,1.06,.65,.52,.43,.23,.047].map(t=>t*w)
-  m.tube(axis,widths,BARK,19,.81+.11*R(),.54,R()*12)
+  if(heroGroveSite(z)){
+    axis=heroGroveAxis(axis,p,z,height)
+    const shade=.81+.11*R(),phase=R()*12
+    const sculpt=roundedHeroBole(axis,widths,phase)
+    m.tube(sculpt.points,sculpt.radii,BARK,23,shade,.48,phase)
+  }else m.tube(axis,widths,BARK,19,.81+.11*R(),.54,R()*12)
   const twist=R()*TAU
   for(let j=0;j<6;j++){
     const rad=twist+TAU*j/6+R()*.39
