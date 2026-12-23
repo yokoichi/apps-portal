@@ -1,3 +1,4 @@
+import {cloudLobeGLSL} from './cloud-lobes.js?v=20261224.1'
 import {cloudBillowGLSL} from './cloud-billow.js?v=20261224.1'
 // Thin gorge humidity follows the landscape. Integrated world-space
 // intervals use the actual terrain depth: a cloud never paints over a
@@ -31,6 +32,7 @@ const pocket=p=>[
 const pocketsGLSL=gorgePockets.map(p=>'gorgePocket(ray, dist, '+pocket(p)+', air, trans);').join('\n  ')
 export const summitAtmosphere=`
 ${cloudBillowGLSL}
+${cloudLobeGLSL}
 vec2 vapourInterval(vec3 ray,float distance,vec3 centre,vec3 extent){
   vec3 q=(eye-centre)/extent,v=ray/extent;
   float a=dot(v,v),b=dot(v,q),c=dot(q,q)-1.;
@@ -102,10 +104,13 @@ vec4 cloudShoulder(vec3 ray,float dist,vec3 centre,vec3 radius,float salt){
     vec3 p=eye+ray*(hit.x+(float(i)+.50)*run);
     vec3 local=(p-centre)/radius;
     vec3 at=p*vec3(.0048,.0068,.0044)+vec3(time*.00051,salt*.44,salt);
+    // Rotate the noise coordinates so the columnar slices cannot line
+    // up as streaks along world vertical. Still use the existing grain.
+    at=mat3(.879,-.376,.293,.457,.847,-.269,-.147,.370,.918)*at;
     float wide=bankNoise(at);
     float fold=bankNoise(at*vec3(2.73,2.53,2.89)+vec3(.37,wide*.29,.46));
     float bulk=.69*wide+.31*fold;
-    float envelope=1.-dot(local,local);
+    float envelope=cloudLobeEnvelope(local,salt);
     if(envelope<=.006)continue;
     float grain=bankNoise(at*vec3(4.62,4.14,4.79)+vec3(.58,fold*.43,.13));
     float sculpted=cloudBillowDensity(envelope,wide,fold,grain);
