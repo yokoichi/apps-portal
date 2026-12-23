@@ -1,3 +1,4 @@
+import {localWaterProbeGLSL} from './local-water-probe.js?v=20261224.1'
 import {rillWhitewaterGLSL} from './rill-whitewater.js?v=20261224.1'
 import {hiryuWhiteCoreGLSL} from './hiryu-white-core.js?v=20261224.1'
 import {streamClearwaterGLSL} from './stream-clearwater.js?v=20261224.1'
@@ -18,6 +19,7 @@ uniform highp sampler2D beforeDepth;
 uniform sampler2D probeMap;
 uniform highp sampler2DShadow shade;
 uniform float probeMix, reflectionTier;
+${localWaterProbeGLSL}
 ${currentGLSL}
 ${hiryuWhiteCoreGLSL}
 ${bedLightGLSL}
@@ -294,6 +296,7 @@ void main(){
   vec3 surfaceLook=cascade||seep?vec3(cascade?2.9:1.5,1.,cascade?65.:96.):
     streamReflectionFinish(speed,aeration,quiet,length(slope),distanceToWater,solved);
   vec3 reflected=reflectionProbe(reflectRay,surfaceLook.x);
+  if(!cascade)reflected=localReflection(world,reflectRay,surfaceLook.x,reflected);
   float fresnel=.0204+.9796*pow(1.-vFacing,5.);
   if(reflectionTier>.5&&distanceToWater<30.&&fresnel>.073&&reflectRay.y>.037&&!cascade)
     reflected=mix(reflected,geometryReflection(world+N*.038,reflectRay,N,reflected),surfaceLook.y);

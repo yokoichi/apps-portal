@@ -1,3 +1,4 @@
+import {localWaterProbes} from './local-water-probe.js?v=20261224.1'
 import {farPreviewRange,farPreviewMesh} from './ravine-far-preview.js?v=20261224.1'
 import {GROUND_H,groundContactNear,loadGroundContact,combineGroundContact} from './ground-contact.js?v=20261224.1'
 import {barkDetailNear} from './bark-detail.js?v=20261224.1'
@@ -224,6 +225,7 @@ export function createRenderer(canvas) {
   const textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE)
   let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null,humusAt=Infinity,humusJob=null,barkAt=Infinity,barkJob=null
   const loaded=loadMaterials(gl,phone)
+  const localProbes=localWaterProbes(gl)
   const surfaces=loaded.surfaces.then(ok=>{
     if(ok)developed=performance.now()
     return ok
@@ -999,7 +1001,7 @@ export function createRenderer(canvas) {
     ['colorBuffer',4],['zBuffer',5],['surfaceColor',6],['surfaceRelief',7],
     ['probeMap',8],['beforeColor',9],['cuticleMap',9],['volumeMap',9],
     ['beforeDepth',10],['valleyLand',10],['mossMicro',11],
-    ['crownAlpha',12],['canopyMap',13],['leafAtlas',14],
+    ['crownAlpha',12],['canopyMap',13],['localWaterProbe',13],['leafAtlas',14],
     ['skyAccess',15],['motionMap',15]
   ]
   function use({p,u},time,still=false) {
@@ -1149,6 +1151,7 @@ export function createRenderer(canvas) {
       else jobs.forEach((job,i)=>setTimeout(()=>idle(job.start),i*180))
     }
     if(surfaceDetailNear(z))detailsReady()
+    localProbes.prepare(z)
     if(humusDetailNear(z))humusReady()
     if(barkDetailNear(z))barkReady()
     if(diffuseNear(z))diffuseReady()
@@ -1280,6 +1283,7 @@ export function createRenderer(canvas) {
         gl.activeTexture(gl.TEXTURE15);gl.bindTexture(T,motion)
         gl.uniform1f(optics.u.motionMix,assetFade(riverAt,220,clockGL()))
         gl.uniform1f(optics.u.probeMix,assetFade(lit,410))
+        localProbes.bind();gl.uniform4fv(optics.u.localWaterMix,localProbes.weights(still))
       }else {gl.useProgram(terrain.p);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(T,cuticleTexture)}
       gl.enable(gl.BLEND)
       gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
@@ -1321,7 +1325,7 @@ export function createRenderer(canvas) {
     // reaches them. A direct route jump can still make the first
     // photograph race their network fetch, so give them one bounded
     // opportunity. The original playable fallback may still be saved.
-    const tasks=[]
+    const tasks=[localProbes.ready(z)]
     if(z>21)tasks.push(detailsReady())
     if(humusDetailNear(z))tasks.push(humusReady())
     if(barkDetailNear(z))tasks.push(barkReady())
@@ -1344,6 +1348,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,localWaterReady:localProbes.ready,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
