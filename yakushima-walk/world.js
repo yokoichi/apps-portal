@@ -1,3 +1,4 @@
+import {needsRootSeat} from './steep-root-seat.js?v=20261224.1'
 import {conformMossCushion} from './moss-cushion-contact.js?v=20261224.1'
 import {cedarTrunkRefine,cedarTrunkSite} from './cedar-trunk-rounding.js?v=20261224.1'
 import {hiryuWallPlates} from './hiryu-wall-plates.js?v=20261224.1'
@@ -23,7 +24,7 @@ import {packCreekGarden,packEntryBankPlants} from './entry-creek-garden.js?v=202
 import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
 import {dressFordBank} from './ford-bedrock.js?v=20261219.1'
-import {treadRoots,compactCedarRib,finishedGroveRunner} from './forest-tread.js?v=20261219.3'
+import {treadRoots,compactCedarRib,finishedGroveRunner,groundGroveRunner} from './forest-tread.js?v=20261219.3'
 import {carveSeep,seepDepth,mossSeep} from './moss-seep.js?v=20261219.1'
 import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261219.1'
 
@@ -910,6 +911,10 @@ function cedar(m,p,radius,height,near) {
          root.slice(2).some(q=>abs(q[0]-path(q[2]))<2.48)){
         const runner=finishedGroveRunner(root,radii,groundY)
         m.tube(runner.points,runner.widths,ROOT,8,bright)
+        root[2]=runner.joins[2]
+      }else if(p[2]>93&&p[2]<425&&radius>.36&&abs(p[0]-path(p[2]))<6.4&&needsRootSeat(root,radii,groundY)){
+        const runner=groundGroveRunner(root,radii,groundY,.26)
+        m.tube(runner.points,runner.widths,ROOT,7,bright)
         root[2]=runner.joins[2]
       }else m.tube(root,radii,ROOT,near?8:6,bright)
     }

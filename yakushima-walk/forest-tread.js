@@ -117,11 +117,11 @@ export function treadRoots(m,base,span,env,isWet){
 
 // Keep the buttress where it joins the trunk. Past the first bend, fit
 // the narrower runner to actual terrain samples, including below hollows.
-export function groundGroveRunner(points,widths,groundY){
+export function groundGroveRunner(points,widths,groundY,spacing=.15){
  const p=points.slice(0,2),w=widths.slice(0,2)
  const last=points.length-1,joins=p.slice()
  for(let j=1;j<last;j++){
-  const count=Math.max(3,Math.ceil(Math.hypot(points[j+1][0]-points[j][0],points[j+1][2]-points[j][2])/.15))
+  const count=Math.max(3,Math.ceil(Math.hypot(points[j+1][0]-points[j][0],points[j+1][2]-points[j][2])/spacing))
   for(let k=1;k<=count;k++){
    const u=k/count,at=(j+u)/last,v=bend(points,at)
    const radius=widths[j]*(1-u)+widths[j+1]*u
