@@ -1,3 +1,4 @@
+import {sevenStoneGLSL} from './seven-tread-stones.js?v=20261224.1'
 import {crownMosaicGLSL} from './summit-crown-mosaic.js?v=20261224.1'
 import {cedarNeedleGLSL} from './cedar-needle-material.js?v=20261224.1'
 import {summitSkyColorGLSL} from './summit-sky-color.js?v=20261224.1'
@@ -207,7 +208,7 @@ uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix;
-${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
+${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}${sevenStoneGLSL}
 
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
@@ -2088,6 +2089,14 @@ void main(){
       base=mix(base,vec3(.491,.428,.326)*(.72+.39*crushed),.32*top);
       gloss*=1.-top*.54;
     }
+  }
+  if(kind==8&&p.z>225.&&p.z<264.&&dist<26.){
+    float here=smoothstep(225.,233.,p.z)*(1.-smoothstep(255.,264.,p.z))*(1.-smoothstep(12.,26.,dist));
+    base=sevenStoneFinish(base,p,uv,tile,fine,coarse,here);
+    float groundStain=(1.-smoothstep(.18,.79,uv.y))*here;
+    wetness=max(wetness,groundStain*.46);
+    rough=mix(rough,.77,groundStain*.58);
+    gloss*=1.-groundStain*.27;
   }
   if(dist<36.&&p.z>120.&&p.z<151.&&
     (kind==0||kind==1||kind==8||kind==18||kind==26||kind==30||kind==43||kind==52||kind==73||kind==76)){

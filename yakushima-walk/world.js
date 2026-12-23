@@ -1,3 +1,4 @@
+import {sevenStoneWeight,shapeSevenStone,sevenStoneNormal} from './seven-tread-stones.js?v=20261224.1'
 import {visibleCanopyTarget,anchorCanopyBranch,actualCedarCard} from './visible-canopy.js?v=20261224.1'
 import {nearBranchOrigin} from './cedar-branch-joints.js?v=20261224.1'
 import {packTreadGravel} from './tread-gravel.js?v=20261224.1'
@@ -217,6 +218,7 @@ export class Mesh {
     // rather than end in hard, dark wedges cutting into the path.
     const softened=kind===ROCK&&(seat==='ground'||seat==='rockbank')
       ?mossStoneWeight(x-path(z),z,rx):0
+    const sevenStep=kind===STEP&&seat==='ground'&&sevenStoneWeight(z,rx)>.001&&!wetBank(x-path(z),z,.25)
     const stained=(kind===ROCK||kind===GRAVEL||kind===PEBBLE)&&seat==='ground'&&rim<.48&&
       rx>.037&&rx<.61&&z>270&&z<318&&abs(x-path(z))<4.2&&!wetBank(x-path(z),z,.30)
     const etched=[],rockStart=this.n,rockFirst=this.m
@@ -285,7 +287,12 @@ export class Mesh {
           const q=seatMossStone(p,[x,y,z],f,ry,softened,groundY)
           p[0]=q[0];p[1]=q[1];p[2]=q[2]
         }
-        const n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
+        if(sevenStep){
+          const q=shapeSevenStone(p,{x,y,z,rx,ry,rz,f,a,seed},groundY,path,floor)
+          p[0]=q[0];p[1]=q[1];p[2]=q[2]
+        }
+        let n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
+        if(sevenStep)n=sevenStoneNormal(n,seed,z,rx)
         this.point(p,n,kind,shade*(.70+.3*f)*(stained?soilStainedStone(seed,f):1),seed,f)
         if(rim&&f>.24&&f<.99&&sin(a*3.7+k/2+seed)>-.38)etched.push([p,n])
         if(k){const p=base+i,q=base+(i+1)%detail;this.cell(p-detail,q-detail,q,p)}
