@@ -1,3 +1,4 @@
+import {addPathLeafDrift} from './path-leaf-drift.js?v=20261224.1'
 import {paintBroadleafCrown} from './broadleaf-crown.js?v=20261220.1'
 import {paintCedarNeedles} from './cedar-needles.js?v=20261220.1'
 import {paintTreeSpray} from './tree-silhouettes.js?v=20261220.1'
@@ -898,7 +899,7 @@ export function createRenderer(canvas) {
       dispose(mesh);detail.delete(i)
     }
     for(const i of tiles)if(!detail.has(i)){
-      const shapes=addDuff(closeDetail(i,low,floraPack),i,low)
+      const shapes=addPathLeafDrift(addDuff(closeDetail(i,low,floraPack),i,low),i,low)
       if(shapes.indices.length){
         const mesh=upload(shapes)
         // Exact swept triangle bounds allow the close floor packets to
