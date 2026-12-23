@@ -1,7 +1,7 @@
 """Offline Blender BVH bake of geometric near contact on actual forest soil.
 No third-party RGB images or survey geometry. Contact is static, tiny and
 separate from sun shadows and the existing broad atmosphere bake."""
-import argparse,json,math,struct,sys,zlib
+import argparse,bisect,json,math,struct,sys,zlib
 from pathlib import Path
 import bpy
 import numpy as np
@@ -14,11 +14,12 @@ ground=np.fromfile(dst/'ground.f32',dtype='<f4').reshape(H,W,6)
 field=np.zeros((H,W,4),dtype=np.uint8)
 D=1.48
 moss={18,43,45,69};wood={2,3,12,14,29,31,37,38,42,44,47,53,64,70,71,79}
-for tile in range(8,15):
-    start=max(0,math.ceil((tile*info['SPAN']-info['Z0'])/info['STEP']))
-    end=min(H,math.ceil(((tile+1)*info['SPAN']-info['Z0'])/info['STEP']))
+lo,hi=info['tileStart'],info['tileEnd']
+for tile in range(lo,hi+1):
+    start=bisect.bisect_left(info['coords'],tile*info['SPAN'])
+    end=bisect.bisect_left(info['coords'],(tile+1)*info['SPAN'])
     soup=np.concatenate([np.fromfile(dst/f'tile-{j}.f32',dtype='<f4').reshape(-1,10)
-                         for j in range(max(8,tile-1),min(14,tile+1)+1)])
+                         for j in range(max(lo,tile-1),min(hi,tile+1)+1)])
     xyz=soup[:,:9].reshape(-1,3);kinds=soup[:,9].astype(np.int32)
     indices=np.arange(len(xyz),dtype=np.int32).reshape(-1,3)
     bvh=BVHTree.FromPolygons(xyz,indices,all_triangles=True,epsilon=.0006)

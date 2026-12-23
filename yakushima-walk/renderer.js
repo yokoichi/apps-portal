@@ -1,6 +1,6 @@
 import {localWaterProbes} from './local-water-probe.js?v=20261224.1'
 import {farPreviewRange,farPreviewMesh} from './ravine-far-preview.js?v=20261224.1'
-import {GROUND_H,groundContactNear,loadGroundContact,combineGroundContact} from './ground-contact.js?v=20261224.1'
+import {GROUND_H,groundContactNear,loadGroundContact,combineGroundContact} from './ground-contact.js?v=20261224.2'
 import {barkDetailNear} from './bark-detail.js?v=20261224.1'
 import {loadYoungFern,placeYoungFern,youngFernNear,youngFernSites} from './young-fern.js?v=20261224.1'
 import {shadowCutVisible} from './shadow-cut-bounds.js?v=20261224.1'

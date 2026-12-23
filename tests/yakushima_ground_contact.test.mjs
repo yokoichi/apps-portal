@@ -13,13 +13,13 @@ test('contact atlas keeps the original sky pixels and UV center, then appends th
  assert.equal(uv[0],.5)
  assert.ok(Math.abs(uv[1]*(SKY_H+GROUND_H)-(SKY_H+.5))<1e-9)
  assert.equal(groundContactNear(0),false)
- assert.equal(groundContactNear(200),false)
+ assert.equal(groundContactNear(200),true)
  assert.equal(groundContactNear(250),true)
  assert.equal(groundContactNear(552),false)
 })
 test('the fine contact field is bounded, includes both open ground and shaded contacts, and rejects oversized headers',async()=>{
  const b=fs.readFileSync(new URL('../yakushima-walk/materials/forest-ground-contact.ygc',import.meta.url))
- assert.ok(b.length<150000,b.length)
+ assert.ok(b.length<390000,b.length)
  const raw=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),data=await decodeGroundContact(raw)
  assert.equal(data.length,GROUND_W*GROUND_H*4)
  let dark=0,open=0
