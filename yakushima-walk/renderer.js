@@ -302,17 +302,38 @@ export function createRenderer(canvas) {
     return denseCrownTask
   }
   texture(3)
-  const sign=document.createElement('canvas');sign.width=512;sign.height=768
+  const sign=document.createElement('canvas');sign.width=512;sign.height=1024
   const s=sign.getContext('2d')
   s.fillStyle='white';s.textAlign='center';s.textBaseline='middle'
   s.font='600 76px serif'
   s.fillText('太 鼓 岩 →',256,66);s.fillText('← 白谷小屋',256,194)
   s.font='600 68px serif'
   s.fillText('白谷小屋',256,322)
-  s.fillText('辻 峠',256,450)
+  s.font='600 67px serif'
+  s.fillText('辻 峠',256,434)
+  s.font='600 22px sans-serif'
+  s.fillText('TSUJI PASS',256,474)
+  s.font='600 68px serif'
   s.font='600 64px serif'
   s.fillText('武家杉・公家杉',256,578)
   s.fillText('かみなりおんじ',256,706)
+  s.save()
+  s.textAlign='left';s.font='bold 30px sans-serif'
+  s.fillText('太鼓岩への散策案内',22,796)
+  s.font='20px sans-serif'
+  s.fillText('山道は譲り合いながら',23,842)
+  s.fillText('足元に気をつけて',23,871)
+  s.fillText('現地の標識に従ってください',23,900)
+  s.lineWidth=5;s.lineJoin='round';s.strokeStyle='white'
+  s.beginPath();s.moveTo(359,995);s.bezierCurveTo(327,961,361,940,357,916)
+  s.bezierCurveTo(351,874,403,858,413,826)
+  s.bezierCurveTo(463,839,469,884,431,908)
+  s.bezierCurveTo(408,925,419,961,359,995);s.stroke()
+  s.beginPath();s.moveTo(358,914);s.lineTo(349,929);s.lineTo(368,928);s.stroke()
+  s.beginPath();s.moveTo(433,904);s.lineTo(450,901);s.lineTo(445,884);s.stroke()
+  s.font='bold 18px sans-serif';s.fillText('太鼓岩',386,814);s.fillText('辻峠',329,1009)
+  s.font='15px sans-serif';s.fillText('散策イメージ',24,1009)
+  s.restore()
   gl.texImage2D(T,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sign)
   gl.generateMipmap(T)
   const shadow=texture(2)

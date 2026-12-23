@@ -19,7 +19,9 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
         const t=p/14,w=a+.29*sin(t*4.4)-.08*cos(t*7.3),r=l*t
         const x=x0+r*cos(w),z=z0+r*sin(w),d=Math.abs(x-path(z))
         const bank=d>limit(z)+.47
-        const raise=(1-t)**2*(bank?.36:.006)-.057*t-.064
+        const worn=(.003+.014*sin(t*10.2+a))*(1-t)**.38-.087*t**4
+        const raise=bank?(1-t)**2*.58-.057*t-.064:
+          min(worn,floor(z)+.102-groundY(x,z))
         roots.push(at(x,z,raise))
       }
       const radii=roots.map(([x,y,z],p)=>{
@@ -27,13 +29,23 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
         return open?min(.064+.017*cos(z),k*(1-p/roots.length)**1.18):
           k*(1-p/roots.length)**1.47*(.91+.11*cos(p*.72+a))
       })
-      m.tube(roots,radii,ROOT,9,.88,0,1.27+a*1.17)
+      m.tube(roots,radii,ROOT,12,.83,0,1.27+a*1.17)
       for(let j=0;j<2;j++){
         const i=4+Math.round(R()*5),p=roots[i]
         const angle=a+(j===0?.62:-.81)+.24*R(),size=.51+.99*R()
         const x1=p[0]+size*cos(angle),z1=p[2]+size*sin(angle)
         const x2=p[0]+(size+.51)*cos(angle+.24),z2=p[2]+(size+.51)*sin(angle+.24)
-        m.tube([p,at(x1,z1,-.041),at(x2,z2,-.11)],[.075,.044,.012],ROOT,7,.88,0,.74+a)
+        // Keep the lateral root attached to its branching point, then
+        // follow the actual local substrate instead of bridging dips.
+        const branch=[p],br=[.073],pBase=groundY(p[0],p[2]),offset=p[1]-pBase
+        for(let q=1;q<=10;q++){
+          const t=q/10, a0=(1-t)**2,b0=2*t*(1-t),c0=t*t
+          const xx=p[0]*a0+x1*b0+x2*c0,zz=p[2]*a0+z1*b0+z2*c0
+          const radius=.073*(1-t)**1.35+.008
+          const lift=offset*(1-t)**5-(.007+.067*t*t)
+          branch.push(at(xx,zz,lift));br.push(radius)
+        }
+        m.tube(branch,br,ROOT,9,.88,0,.74+a)
       }
     }
     for(let j=0;j<28;j++){
@@ -43,13 +55,31 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
       m.rock(at(x,z,-size*.28),size,size*.60,size*.83,ROCK,.72+.2*R(),8,.47)
       if(j%3===2)fern(m,at(x+.12,z-.04,-.036),.28+.31*R())
     }
-    const sZ=z0-1.28,sX=path(sZ)+1.90,soil=groundY(sX,sZ),front=sZ-.078
+    const sZ=z0-1.28,sX=path(sZ)+1.90,soil=groundY(sX,sZ),front=sZ-.050
     m.box([sX,soil+.21,sZ],.26,.49,.33,STONE,.88)
     m.tube([[sX,soil-.30,sZ],[sX-.032,soil+.56,sZ],[sX+.009,soil+1.25,sZ]],
       [.063,.058,.061],WOOD,9,.87,0,3.48)
-    m.box([sX,soil+1.055,sZ-.023],.62,.25,.101,WOOD,.91)
-    m.rect([sX-.30,soil+.937,front],[sX+.30,soil+.947,front],
-      [sX+.30,soil+1.17,front],[sX-.30,soil+1.177,front],SIGN,.95)
+    m.box([sX,soil+1.07,sZ-.023],.73,.39,.043,WOOD,.91)
+    m.rect([sX-.35,soil+.887,front],[sX+.35,soil+.896,front],
+      [sX+.35,soil+1.255,front],[sX-.35,soil+1.263,front],SIGN,.95)
+    for(const u of [-.315,.315])for(const v of [.923,1.224])
+      m.rock([sX+u,soil+v,front-.006],.012,.012,.009,22,.70,6,0,'attached')
+    // The official photograph shows a second reddish-brown guidance
+    // board on two planted posts to the side of the old tree. This
+    // original interpretive plate is not a navigation map.
+    const gz=416.35,gx=path(gz)-2.59,gy=groundY(gx,gz),heading=Math.atan2(path(gz+.12)-path(gz-.12),.24)
+    const c=cos(heading),s=sin(heading),P=(u,v,w)=>[gx+c*u+s*w,gy+v,gz-s*u+c*w]
+    for(const u of [-.43,.43]){
+      const q=P(u,0,0),g=groundY(q[0],q[2]),h=gy+.90
+      m.box([q[0],(g-.18+h)*.5,q[2]],.1,h-g+.18,.105,WOOD,.81)
+    }
+    const board=(depth)=>[P(-.59,.78,depth),P(.59,.78,depth),P(.59,1.43,depth),P(-.59,1.43,depth)]
+    const f=board(-.027),b=board(.027)
+    m.rect(...f,85,.95);m.rect(b[3],b[2],b[1],b[0],WOOD,.81)
+    for(let j=0;j<4;j++)m.rect(f[j],b[j],b[(j+1)%4],f[(j+1)%4],WOOD,.85)
+    for(const u of [-.55,.55])for(const v of [.82,1.39])
+      m.rock(P(u,v,-.032),.010,.012,.010,22,.69,6,0,'attached')
+
   }finally{m.R=previous}
 }
 

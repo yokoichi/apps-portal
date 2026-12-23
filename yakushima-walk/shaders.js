@@ -1559,9 +1559,15 @@ void main(){
     gloss=.47;wetness=.10+.27*oxide;rough=.34+.25*oxide;
   } else if(kind==63||kind==65||kind==67||kind==68){
     float slot=kind==63?2.:kind==65?3.:kind==67?4.:5.;
-    float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(slot+1.-uv.y)/6.)).a;
-    base=mix(vec3(.177,.135,.096)*(.79+.33*fine.r),vec3(.82,.767,.60),label);
+    float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(slot+1.-uv.y)/8.)).a;
+    vec3 plaque=kind==65?vec3(.428,.225,.143):vec3(.177,.135,.096);
+    base=mix(plaque*(.79+.33*fine.r),vec3(.82,.767,.60),label);
     rough=.70;gloss=.067;
+  } else if(kind==85){
+    float label=texture(lettering,vec2(uv.x,(6.+2.*(1.-uv.y))/8.)).a;
+    float age=smoothstep(.27,.76,.64*tile.r+.36*fine.g);
+    vec3 brown=mix(vec3(.356,.193,.121),vec3(.520,.296,.181),age);
+    base=mix(brown,vec3(.87,.84,.72),label);rough=.79;gloss=.055;
   } else if(kind==59){
     // Galvanized steel holds a cool broad highlight and restrained zinc
     // mottling, not the same warm wood or near-black handrail material.
@@ -1641,7 +1647,7 @@ void main(){
     base=mix(vec3(.167,.125,.085),vec3(.604,.514,.394),timber);
     if(kind==12)base=vec3(.678,.643,.53)*(.82+tile.r*.28);
     if(kind==16){
-      float stamp=texture(lettering,vec2(uv.x,(uv.y+step(lightness,.7))/6.)).a;
+      float stamp=texture(lettering,vec2(uv.x,(uv.y+step(lightness,.7))/8.)).a;
       base=mix(base*.74,vec3(1.28),stamp);
     }
     if(kind==3||kind==29){
