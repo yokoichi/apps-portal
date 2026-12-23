@@ -37,8 +37,8 @@ export const diffuseGLSL=`
 uniform sampler2D skyAccess;
 uniform float diffuseMix;
 vec3 diffuseField(vec3 p,vec3 N,float age){
-  vec2 st=vec2((.5+63.*(p.x+26.)/52.)/64.,(.5+.5*p.z)/277.);
-  vec4 shade=texture(skyAccess,clamp(st,vec2(.006),vec2(.994)));
+  vec2 st=vec2(clamp((.5+63.*(p.x+26.)/52.)/64.,.006,.994),clamp((.5+.5*p.z)/277.,.006,.994)*277./float(textureSize(skyAccess,0).y));
+  vec4 shade=texture(skyAccess,st);
   float upper=mix(shade.r,shade.g,age);
   float west=(shade.a-.5)*(N.x*.20+.09);
   float view=sqrt(clamp(upper+west,0.,1.));

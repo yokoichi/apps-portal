@@ -1,3 +1,4 @@
+import {GROUND_H,groundContactNear,loadGroundContact,combineGroundContact} from './ground-contact.js?v=20261224.1'
 import {barkDetailNear} from './bark-detail.js?v=20261224.1'
 import {loadYoungFern,placeYoungFern,youngFernNear,youngFernSites} from './young-fern.js?v=20261224.1'
 import {shadowCutVisible} from './shadow-cut-bounds.js?v=20261224.1'
@@ -478,7 +479,7 @@ export function createRenderer(canvas) {
   let mountains=null,anchor=null,scale=1,lowest=null
   let summitTask=null,summitData=null,summitIsTerrain=false,canopyTexture=null
   let summitCrownData=null,summitTrees=null
-  let diffuseTexture=null,diffuseTask=null,diffuseAt=Infinity
+  let diffuseTexture=null,diffuseTask=null,diffuseAt=Infinity,diffuseBytes=null,contactTask=null,contactAt=Infinity
   function diffuseReady(){
     if(!diffuseTask)diffuseTask=loadDiffuse().then(data=>{
       if(!data||gl.isContextLost())return false
@@ -489,10 +490,26 @@ export function createRenderer(canvas) {
       gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
       gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
       if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(id);return false}
-      diffuseTexture=id;diffuseAt=performance.now()
+      diffuseTexture=id;diffuseBytes=data;diffuseAt=performance.now()
       return true
     })
     return diffuseTask
+  }
+  function groundContactReady(){
+    if(!contactTask)contactTask=Promise.all([diffuseReady(),loadGroundContact()]).then(([sky,data])=>{
+      if(!sky||!diffuseBytes||!data||gl.isContextLost()||textureLimit<SKY_H+GROUND_H)return false
+      const merged=combineGroundContact(diffuseBytes,data),id=texture(15)
+      gl.texImage2D(T,0,gl.RGBA8,SKY_W,SKY_H+GROUND_H,0,gl.RGBA,gl.UNSIGNED_BYTE,merged)
+      gl.texParameteri(T,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+      gl.texParameteri(T,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+      gl.texParameteri(T,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+      if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(id);return false}
+      const prev=diffuseTexture;diffuseTexture=id;contactAt=performance.now()
+      if(prev)gl.deleteTexture(prev)
+      return true
+    }).catch(()=>false)
+    return contactTask
   }
   let scanTexture=null,scanTask=null,scanAt=Infinity
   function valleyReady(){
@@ -1078,6 +1095,7 @@ export function createRenderer(canvas) {
     if(humusDetailNear(z))humusReady()
     if(barkDetailNear(z))barkReady()
     if(diffuseNear(z))diffuseReady()
+    if(groundContactNear(z))groundContactReady()
     if(mossBakeNear(z))mossReady()
     if(valleyLandNear(z)&&(summitData||summitIsTerrain))valleyReady()
     const low=phone||scale<.735
@@ -1117,6 +1135,7 @@ export function createRenderer(canvas) {
     gl.activeTexture(gl.TEXTURE9);gl.bindTexture(T,cuticleTexture)
     gl.uniform1f(terrain.u.coverageAA,msaa?1:0)
     gl.uniform1f(terrain.u.diffuseMix,diffuseTexture?assetFade(diffuseAt,780):0)
+    gl.uniform1f(terrain.u.contactMix,Number.isFinite(contactAt)?assetFade(contactAt,650):0)
     gl.activeTexture(gl.TEXTURE15);gl.bindTexture(T,diffuseTexture||motion)
     gl.uniform1f(terrain.u.valleyMix,summitIsTerrain&&scanTexture?assetFade(scanAt,620):0)
     if(scanTexture){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(T,scanTexture)}
@@ -1241,6 +1260,7 @@ export function createRenderer(canvas) {
     if(humusDetailNear(z))tasks.push(humusReady())
     if(barkDetailNear(z))tasks.push(barkReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
+    if(groundContactNear(z))tasks.push(groundContactReady())
     if(readyRidge(z)){
       tasks.push(summitReady().then(ok=>ok?valleyReady():false),crownsTask)
     }
@@ -1257,6 +1277,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

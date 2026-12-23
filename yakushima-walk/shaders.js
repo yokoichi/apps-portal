@@ -1,3 +1,4 @@
+import {groundContactGLSL} from './ground-contact.js?v=20261224.1'
 import {mossFeltGLSL} from './moss-felt.js?v=20261224.1'
 import {barkDetailGLSL} from './bark-detail.js?v=20261224.1'
 import {needlePigmentGLSL} from './needle-pigment.js?v=20261224.1'
@@ -187,7 +188,7 @@ uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix;
-${camera}${light}${leaves}${needlePigmentGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
+${camera}${light}${leaves}${needlePigmentGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
@@ -2220,6 +2221,15 @@ void main(){
     fill*=mix(vec3(1.),room,influence);
   }
 
+  if(contactMix>.003&&kind==0&&dist<21.){
+    // Blender visibility at the actual terrain surface, independent of
+    // directional sun shadows. This tightens the shaded gaps under
+    // adjacent stones and old wood without darkening open trail.
+    vec2 occlusion=groundContact(p,uv.x);
+    float local=1.-smoothstep(12.,21.,dist);
+    fill*=mix(vec3(1.),vec3(pow(occlusion.x,.78)),local*.85);
+    fill+=vec3(.015,.045,.022)*occlusion.y*local;
+  }
   vec3 daylight=mix(vec3(2.94,2.417,1.64),vec3(3.24,2.57,1.694),rockGrove*.71);
   daylight=mix(daylight,vec3(2.73,2.675,2.492),openness*.74);
   daylight=mix(daylight,vec3(2.73,2.486,1.985),broadFloor*(.71-.20*indirectFloor));
