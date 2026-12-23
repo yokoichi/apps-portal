@@ -1,3 +1,4 @@
+import {nearCardSite,actualCardBranches} from './near-branch-lamina.js?v=20261224.1'
 import {packGroveLeafPockets} from './moss-floor-leaf-pockets.js?v=20261224.1'
 import {seepRockAllowance,roundedRillBoulderWeight} from './moss-rill-rock.js?v=20261224.1'
 import {seatFallenTwig,slopeMossSite} from './ground-twig-seat.js?v=20261224.1'
@@ -314,6 +315,13 @@ export class Mesh {
   // Extra transverse curvature near the trail breaks the sheet-flat
   // silhouette at the angle where a walker sees the understory from below.
   spray(p,angle,length,width,rise,kind,shade,bend=0) {
+    if((kind===LEAF||kind===BROADLEAF)&&this.nativeCardCount!==3&&nearCardSite(p,angle,length,kind,path,floor)){
+      const temp=new Mesh(72209,500)
+      const leaves=actualCardBranches(temp,p,angle,length,width,rise,shade,bend,{path,floor,limit})
+      if(leaves>=34&&temp.m/3<=2600){
+        this.append(temp.pack());this.nativeCardCount=(this.nativeCardCount||0)+1;return
+      }
+    }
     const x=cos(angle),z=sin(angle),segments=bend?3:2
     const phase=p[0]*3.5+p[1]*1.55+angle*5.7
     const tilt=.36*sin(phase)
