@@ -605,7 +605,7 @@ function bankLedge(m,d,z,rx,rz,h,seed){
 }
 // Plant epiphytes onto the triangles of their host, not at a fixed height
 // beside it. Only the five illustrated stream boulders need this brief cast.
-function rockTopAt(m,first,last,x,z){
+export function rockTopAt(m,first,last,x,z){
   let y=-Infinity
   for(let j=first;j<last;j+=3){
     const a=m.f[j]*STRIDE,b=m.f[j+1]*STRIDE,c=m.f[j+2]*STRIDE,v=m.v
@@ -1059,10 +1059,12 @@ function forest(m,base) {
         arrival?reach*1.32:joined?reach*1.26:reach,ROCK,.76+.38*R(),D<6&&size>.3?8:5,rim,
         arrival?'arrival-face':fordFace?'ford-face':exposedBank||joined?'bankface':climbRock?'climb-outcrop':fixed?'rockbank':'ground')
       if(i%8===0&&D<8&&!wetBank(d,z,.27)){
-        const p=[point[0],y+h*.89,z],scale=.25+.38*R()
-        if(climbRock)p[1]=groundY(p[0],z)+h*1.20
-        const seat=climbRock||fordFace||m.nativeFlora&&D<4.3&&bedding(z)?m.solidAt(p,first):null
-        if(climbRock||fordFace)p[1]=max(groundY(p[0],z),seat??-Infinity)-.028
+        const scale=.25+.38*R(),ground=groundY(point[0],z)
+        // The sculpted host may slope, be partly buried or have a split top.
+        // Cast against its real triangle surfaces before attaching the fern.
+        const hit=rockTopAt(m,first,m.m,point[0],z)
+        const seat=Number.isFinite(hit)&&hit>ground+.05?hit:null
+        const p=[point[0],max(ground,seat??-Infinity)-.024,z]
         fern(m,p,scale,FERN,seat)
       }
       if(above>=0){m.n=above;m.m=baseFace}
@@ -1134,7 +1136,7 @@ function litter(m,base) {
     if(z>541||z>54&&z<89||z>215&&z<230)continue
     const d=(R()<.5?1:-1)*(1.21+R()**2*2.8)
     if(wetBank(d,z,.14))continue
-    const p=[path(z)+d,surface(d,z)-.03,z]
+    const p=[path(z)+d,groundY(path(z)+d,z)-.03,z]
     const k=.13+R()*.51
     // The nearest moss glades used to add a second layer of perforated
     // card silhouettes over the Blender plants. Thin the duplicates, but
@@ -1458,7 +1460,7 @@ function sights(m,base,yakusugi,named) {
     }
     for(let j=0;j<9;j++){
       const a=TAU*R(),q=ring(p,a,1.9+R()*1.45,.1)
-      const d=q[0]-path(q[2]);if(abs(d)>1.1)fern(m,[q[0],surface(d,q[2]),q[2]],.54+R()*.64)
+      const d=q[0]-path(q[2]);if(abs(d)>1.1)fern(m,[q[0],groundY(q[0],q[2])-.025,q[2]],.54+R()*.64)
     }
   }
   if(here(285)){
@@ -1470,7 +1472,7 @@ function sights(m,base,yakusugi,named) {
         m.rock(shift(point,0,-.26*k,0),k,k*(.55+R()*.75),k*.92,ROCK,.86+R()*.32,11,.81,'rockbank')
         mossMat(m,shift(point,0,-.02,0),k*.91,k*.7,1.13,i%4===0)
       }
-      fern(m,point,.3+R()*.69)
+      fern(m,onGround(point,-.025),.3+R()*.69)
     }
     // An old cedar has settled between two banks of boulders; the broken
     // near end, live ferns and moss islands are deliberately not symmetric.
@@ -1942,7 +1944,7 @@ export function closeDetail(tile,low=false,nativeFlora=null){
       let q=ring(p,a,k,.05),r=ring(p,a+.32,k*.43,.066)
       const conform=x=>{
         const w=x[0]-path(x[2])
-        x[1]=surface(w,x[2])+.04
+        x[1]=(x[2]>150?groundY(x[0],x[2]):surface(w,x[2]))+.04
         if(abs(w)<limit(x[2]))x[1]=min(x[1],floor(x[2])+.02)
         return x
       }
