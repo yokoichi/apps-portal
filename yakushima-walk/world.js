@@ -1,3 +1,4 @@
+import {nearMossBoulder,subdivideMossBoulder} from './moss-boulder-smoothing.js?v=20261224.1'
 import {nearCardSite,actualCardBranches} from './near-branch-lamina.js?v=20261224.1'
 import {packGroveLeafPockets} from './moss-floor-leaf-pockets.js?v=20261224.1'
 import {seepRockAllowance,roundedRillBoulderWeight} from './moss-rill-rock.js?v=20261224.1'
@@ -292,6 +293,13 @@ export class Mesh {
         abs(x-path(z))<(z<150?3.78:3.22)&&!wetBank(x-path(z),z,.30)&&
         ((kind===ROCK&&rx>.28&&rx<1.42)||(kind===STEP&&rx<.19&&ry<.15))){
       refineRockRings(this,rockStart,rockFirst,levels,detail,rx,ry,rz,groundY)
+    }
+    if(kind===ROCK&&nearMossBoulder(z,x-path(z),rx,detail,rim,seat,wetBank(x-path(z),z,.43))){
+      const cost=levels*detail*6,used=this.mossBoulderTriangles||0
+      if(used+cost<=4600){
+        subdivideMossBoulder(this,rockStart,rockFirst,levels,detail,rx,ry,rz,groundY)
+        this.mossBoulderTriangles=used+cost
+      }
     }
     if(kind===WET_STONE&&seepRockAllowance(z,x-path(z),rx,detail,seat,rim)){
       refineRockRings(this,rockStart,rockFirst,levels,detail,rx,ry,rz,groundY,
