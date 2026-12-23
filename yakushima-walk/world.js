@@ -289,9 +289,14 @@ export class Mesh {
       length>.64&&p[1]<floor(p[2])+1.85
     const rounded=nearFern||sideBroad||((treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
       p[1]>floor(p[2])+2.9&&length>1.47&&sin(phase*.71)>-.12)
-    const close=rounded||treeFan
+    // Ravine foliage was previously flat-lit even though its card edges
+    // were tilted. A modest 3D droop and roll gives the existing foliage
+    // planes depth while retaining the exact number of triangles.
+    const ravineFan=(kind===NEEDLE||kind===BROADLEAF||kind===LEAF)&&p[2]>28&&p[2]<110&&d>7.2&&d<27.4&&
+      p[1]>floor(p[2])+3.2&&length>1.1
+    const close=rounded||treeFan||ravineFan
     const drape=nearFern?length*.024:close?length*(.043+.037*cos(phase*.56)):0
-    const roll=close?.23*sin(phase*.89+.71):0
+    const roll=close?(ravineFan?.43:.23)*sin(phase*.89+.71):0
     const camber=nearFern?width*(.055+.027*cos(phase*1.03+.28)):rounded?width*(.044+.031*cos(phase*1.03+.28)):0
     // Reverse a portion of the asymmetric plant imprints while keeping
     // their central twig attached and their world-space normals fixed.
