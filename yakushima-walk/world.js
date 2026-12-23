@@ -1,3 +1,4 @@
+import {denseCrownSite,clusterUV} from './dense-crown-cluster.js?v=20261224.1'
 import {needsRootSeat} from './steep-root-seat.js?v=20261224.1'
 import {conformMossCushion} from './moss-cushion-contact.js?v=20261224.1'
 import {cedarTrunkRefine,cedarTrunkSite} from './cedar-trunk-rounding.js?v=20261224.1'
@@ -309,6 +310,7 @@ export class Mesh {
     const x=cos(angle),z=sin(angle),segments=bend?3:2
     const phase=p[0]*3.5+p[1]*1.55+angle*5.7
     const tilt=.36*sin(phase)
+    const dense=(kind===BROADLEAF||kind===NEEDLE||kind===LEAF)&&denseCrownSite(p,length,phase,path,floor)
     const d=abs(p[0]-path(p[2]))
     const treeFan=(kind===LEAF||kind===NEEDLE)&&p[2]>7&&p[2]<431&&d<7.2&&p[1]>floor(p[2])+2.9
     const landmark=(p[2]>151&&p[2]<169)||(p[2]>236&&p[2]<251)
@@ -332,8 +334,8 @@ export class Mesh {
     const ravineFan=(kind===NEEDLE||kind===BROADLEAF||kind===LEAF)&&p[2]>28&&p[2]<110&&d>7.2&&d<27.4&&
       p[1]>floor(p[2])+3.2&&length>1.1
     const close=rounded||treeFan||ravineFan
-    const drape=nearFern?length*.024:close?length*(.043+.037*cos(phase*.56)):0
-    const roll=close?(ravineFan?.43:lowNeedle?.41:.23)*sin(phase*.89+.71):0
+    const drape=dense?length*(.078+.051*cos(phase*.56)):nearFern?length*.024:close?length*(.043+.037*cos(phase*.56)):0
+    const roll=dense?.61*sin(phase*.89+.71):close?(ravineFan?.43:lowNeedle?.41:.23)*sin(phase*.89+.71):0
     const camber=ravineFold?width*(.145+.038*cos(phase*1.03+.28)):
       lowNeedle?width*(.103+.044*cos(phase*1.03+.28)):
       nearFern?width*(.055+.027*cos(phase*1.03+.28)):rounded?width*(.044+.031*cos(phase*1.03+.28)):0
@@ -343,13 +345,13 @@ export class Mesh {
       cos(phase*.473+p[2]*.098)>.03?-1:1
     const pairing=rounded?[-1,0,1]:[-1,1]
     for(let k=0;k<=segments;k++){
-      const f=k/segments,sh=sin(f*PI),ch=cos(f*PI),twist=tilt+roll*f
+      const f=k/segments,sh=sin(f*PI),ch=cos(f*PI),twist=tilt+roll*f+(dense?.24*sh*sin(phase*1.37):0)
       const mid=shift(p,x*length*f,rise*f+(bend-drape)*sh,z*length*f)
       const slope=rise+(bend-drape)*PI*ch
       const i=this.n
-      const normal=rounded?null:close?unit(twist*z*length-x*slope,length,-twist*x*length-z*slope):
+      const normal=rounded?null:(close||dense)?unit(twist*z*length-x*slope,length,-twist*x*length-z*slope):
         unit(-x*slope,length,-z*slope)
-      const widthAt=width*.5*(.24+.76*sin(f*2.98+.13))
+      const widthAt=width*.5*(.24+.76*sin(f*2.98+.13))*(dense?.91+.11*sh*cos(phase+f*8.8):1.)
       for(let s of pairing){
         const size=close?1.+.14*s*sh*sin(phase+.77):1.
         const r=s*widthAt*size
@@ -360,7 +362,7 @@ export class Mesh {
           n=unit(a*z*length-x*d,length,-a*x*length-z*d)
         }
         const ink=close?1+.15*sh*sin(phase*.43+s*.8):1.
-        this.point(shift(mid,-z*r,twist*r+lifted,x*r),n,kind,shade*(.7+f*.3)*ink,(s*facing+1)*.5,f)
+        this.point(shift(mid,-z*r,twist*r+lifted,x*r),n,kind,shade*(.7+f*.3)*ink,clusterUV((s*facing+1)*.5,dense),f)
       }
       if(k)for(let j=0;j+1<pairing.length;j++){const d=i+j,n=pairing.length;this.cell(d-n,d-n+1,d+1,d)}
     }

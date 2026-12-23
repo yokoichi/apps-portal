@@ -1,3 +1,4 @@
+import {crownClusterGLSL} from './dense-crown-cluster.js?v=20261224.1'
 import {ravineAirDepthGLSL} from './ravine-air-depth.js?v=20261224.1'
 import {summitCrownTissueGLSL} from './summit-crown-tissue.js?v=20261224.1'
 import {groundContactGLSL} from './ground-contact.js?v=20261224.1'
@@ -70,9 +71,16 @@ vec3 lightSpace(vec3 p){
 `
 const leaves = `
 uniform sampler2D foliage,crownAlpha;
+${crownClusterGLSL}
 vec4 leafSurface(vec2 uv,int k){
-  if(k==40)return texture(crownAlpha,clamp(uv,vec2(.004),vec2(.996)));
-  vec2 at=clamp(uv,vec2(.004),vec2(.996))*.5;
+  if(k==40)return texture(crownAlpha,crownClusterUV(uv,textureSize(crownAlpha,0).x==512));
+  bool denseNeedle=(k==25||k==6)&&uv.x>1.125;
+  vec2 raw=vec2(denseNeedle?uv.x-1.25:uv.x,uv.y);
+  if(denseNeedle&&textureSize(crownAlpha,0).x==512){
+    vec2 q=clamp(raw,vec2(.004),vec2(.996))*.5+vec2(0.,.5);
+    return texture(crownAlpha,q);
+  }
+  vec2 at=clamp(raw,vec2(.004),vec2(.996))*.5;
   if(k==6||k==25)at.x+=.5;
   if(k==6||k==13)at.y+=.5;
   return texture(foliage,at);
@@ -1211,6 +1219,10 @@ void main(){
     if(kind==40){
       float lower=.38+.62*smoothstep(.04,.85,uv.y);
       base=mix(vec3(.029,.133,.057),vec3(.394,.552,.208),variation)*(.84+.16*lower);
+      if(uv.x>1.125&&textureSize(crownAlpha,0).x==512){
+        float depth=smoothstep(.18,.87,broadleafOptics);
+        base*=mix(vec3(.66,.83,.74),vec3(.93,1.02,.92),depth);
+      }
     }else if(kind==13){
       // Separate muted established foliage from a handful of young leaves.
       // Avoid the alternating neon ribbons that made cards look like cloth.
@@ -1256,8 +1268,11 @@ void main(){
         // and its curved needles. In shadow these differ naturally.
         float tissue=smoothstep(.20,.81,needleOptics);
         base*=mix(vec3(.68,.73,.63),vec3(1.04,1.035,.98),tissue);
+        if(uv.x>1.125&&textureSize(crownAlpha,0).x==512)
+          base*=mix(vec3(.83,.95,.82),vec3(.99,1.03,.95),tissue);
       }
       if(kind==6){
+        if(uv.x>1.125&&textureSize(crownAlpha,0).x==512)base*=mix(vec3(.78,.93,.83),vec3(.96,1.03,.92),smoothstep(.22,.87,crownOptics));
         float cut=(1.-smoothstep(7.,22.,dist))*smoothstep(.24,.74,1.-crownOptics);
         base=mix(base,base*vec3(.74,.89,.78),cut*.44);
       }

@@ -262,11 +262,11 @@ export function createRenderer(canvas) {
   const mossSize=128
   gl.texImage2D(T,0,gl.RGBA,mossSize,mossSize,0,gl.RGBA,gl.UNSIGNED_BYTE,mossMicroTile(mossSize))
   gl.generateMipmap(T)
-  function uploadFoliage(unit,canvas,grid){
+  function uploadFoliage(unit,canvas,grid,optics=unit===1){
     const tex=texture(unit)
     try{
       const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
-      const levels=alphaMipmaps(pixels,canvas.width,grid,unit===1)
+      const levels=alphaMipmaps(pixels,canvas.width,grid,optics)
       for(const [level,{size,data}] of levels.entries())
         gl.texImage2D(T,level,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,data)
       if(gl.getError()!==gl.NO_ERROR)throw Error('Canopy mips')
@@ -280,7 +280,27 @@ export function createRenderer(canvas) {
     return tex
   }
   uploadFoliage(1,plants(),2)
-  uploadFoliage(12,crownPattern(),1)
+  const oldCrown=crownPattern()
+  let crownMask=uploadFoliage(12,oldCrown,1),denseCrownTask=null
+  function denseCrownReady(){
+    if(!denseCrownTask)denseCrownTask=Promise.all(
+      ['ravine-crown-cluster.webp?v=20261224.1','ravine-needle-cluster.webp?v=20261224.1'].map(name=>new Promise(resolve=>{
+        const img=new Image();img.onerror=()=>resolve(null)
+        img.onload=()=>resolve(img.naturalWidth===256&&img.naturalHeight===256?img:null)
+        img.src=new URL('./flora/'+name,import.meta.url)
+      }))
+    ).then(([broad,needle])=>{
+      if(!broad||!needle||gl.isContextLost()||textureLimit<512)return false
+      const c=document.createElement('canvas');c.width=c.height=512
+      const g=c.getContext('2d')
+      g.drawImage(oldCrown,0,0);g.drawImage(broad,256,0);g.drawImage(needle,0,256);g.drawImage(needle,256,256)
+      const next=uploadFoliage(12,c,2,true)
+      if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(next);gl.activeTexture(gl.TEXTURE12);gl.bindTexture(T,crownMask);return false}
+      const previous=crownMask;crownMask=next;gl.deleteTexture(previous)
+      return true
+    }).catch(()=>false)
+    return denseCrownTask
+  }
   texture(3)
   const sign=document.createElement('canvas');sign.width=512;sign.height=768
   const s=sign.getContext('2d')
@@ -1095,6 +1115,7 @@ export function createRenderer(canvas) {
     if(humusDetailNear(z))humusReady()
     if(barkDetailNear(z))barkReady()
     if(diffuseNear(z))diffuseReady()
+    if(z>22&&z<115)denseCrownReady()
     if(groundContactNear(z))groundContactReady()
     if(mossBakeNear(z))mossReady()
     if(valleyLandNear(z)&&(summitData||summitIsTerrain))valleyReady()
@@ -1260,6 +1281,7 @@ export function createRenderer(canvas) {
     if(humusDetailNear(z))tasks.push(humusReady())
     if(barkDetailNear(z))tasks.push(barkReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
+    if(z>22&&z<115)tasks.push(denseCrownReady())
     if(groundContactNear(z))tasks.push(groundContactReady())
     if(readyRidge(z)){
       tasks.push(summitReady().then(ok=>ok?valleyReady():false),crownsTask)
@@ -1277,6 +1299,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
