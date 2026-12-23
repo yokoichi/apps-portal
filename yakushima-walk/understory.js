@@ -67,7 +67,7 @@ export function placeUnderstory(pack,site,groundY){
 }
 export async function loadUnderstory(){
   try{
-    const r=await fetch(new URL('./flora/understory.yku?v=3',import.meta.url))
+    const r=await fetch(new URL('./flora/understory.yku?v=20261224.1',import.meta.url))
     return r.ok?unpackUnderstory(await r.arrayBuffer()):null
   }catch{return null}
 }
