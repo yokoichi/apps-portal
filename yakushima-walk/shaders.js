@@ -1,3 +1,4 @@
+import {distantForestSilhouetteGLSL} from './distant-forest-silhouette.js?v=20261224.1'
 import {summitSideGraniteGLSL} from './summit-side-granite.js?v=20261224.1'
 import {rillGraniteGLSL} from './moss-rill-rock.js?v=20261224.1'
 import {summitInterlockGLSL} from './summit-interlock.js?v=20261224.1'
@@ -210,6 +211,7 @@ ${boughSkinGLSL}
 ${mossFiberGLSL}
 ${layeredAirGLSL}
 ${ravineAirDepthGLSL}
+${distantForestSilhouetteGLSL}
 ${entryDeckRainGLSL}
 ${satsukiDeckGLSL}
 ${groveLeafGLSL}
@@ -685,7 +687,7 @@ void main(){
     float lowBank=1.-smoothstep(2.7,10.2,p.y-eye.y);
     float lee=lowBank*smoothstep(-5.4,5.1,abs(p.x-eye.x)-4.8);
     float facing=max(.0,dot(dir,sun));
-    vec3 fog=opaqueGroveFog(humid,lee,riverAir,facing);
+    vec3 fog=distantForestFog(opaqueGroveFog(humid,lee,riverAir,facing),p,N,dist,riverAir,openness,kind,lightness);
     pixel=vec4(fog+vec3(.46,.365,.22)*pow(facing,18.)*(.046+.157),leafCoverage);
     return;
   }
@@ -2491,7 +2493,7 @@ void main(){
   float mist=1.-exp(-pow(max(0.,dist-1.75*ravineAir)*fogScale,1.47));
   if(kind==7||kind==59||kind==60)mist*=1.-.41*(1.-smoothstep(2.,17.,dist))*ravineAir;
   mist=mix(mist,1.,smoothstep(37.5,52.,dist)*(1.-openness));
-  vec3 fog=opaqueGroveFog(humid,lee,ravineAir,facing);
+  vec3 fog=distantForestFog(opaqueGroveFog(humid,lee,ravineAir,facing),p,N,dist,riverAir,openness,kind,lightness);
   col=mix(col,fog,mist);
   if((kind==25||kind==40)&&dist<26.){
     float pale=paleCardWeight(kind,dist,col,mist);
