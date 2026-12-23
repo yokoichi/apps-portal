@@ -5,7 +5,9 @@ import {farPreviewRange,farPreviewMesh} from '../yakushima-walk/ravine-far-previ
 test('far gorge preview uses only a prebuilt exact neighboring tile and keeps the original trail geometry, while excluding water and close detail',()=>{
  assert.equal(farPreviewRange(44,1,1),4)
  assert.equal(farPreviewRange(64,2,-1),-1)
- assert.equal(farPreviewRange(4,0,1),null)
+ assert.equal(farPreviewRange(0,0,1),3)
+ assert.equal(farPreviewRange(4,0,1),3)
+ assert.equal(farPreviewRange(4,0,-1),null)
  assert.equal(farPreviewRange(232,9,1),null)
  const original=buildRouteTile(4),p=farPreviewMesh(original)
  assert(p.indices.length/3>15000&&p.indices.length/3<=40000)

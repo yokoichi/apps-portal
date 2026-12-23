@@ -5,7 +5,9 @@
 const kinds=new Set([0,2,6,25,36,40,73,47,44,79])
 const STRIDE=10
 export function farPreviewRange(z,center,direction){
- if(z<20||z>113)return null
+ // The opening already preloads the next exact route tile in the
+ // background. Use it after it is ready; no new request or startup wait.
+ if(z<0||z>113||(z<20&&direction<0))return null
  const tile=center+(direction<0?-3:3)
  return tile>=-1&&tile<=7?tile:null
 }

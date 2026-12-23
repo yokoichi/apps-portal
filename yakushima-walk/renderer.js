@@ -1,3 +1,4 @@
+import {decodeEntryFarSeed} from './entry-far-seed.js?v=20261224.1'
 import {localWaterProbes} from './local-water-probe.js?v=20261224.1'
 import {farPreviewRange,farPreviewMesh} from './ravine-far-preview.js?v=20261224.1'
 import {GROUND_H,groundContactNear,loadGroundContact,combineGroundContact} from './ground-contact.js?v=20261224.2'
@@ -520,6 +521,15 @@ export function createRenderer(canvas) {
     if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*first)
   }
   const cache=new Map(),detail=new Map(),forest=new Map(),farPreviews=new Map()
+  let entryFarSeedMesh=null,entryFarSeedJob=null
+  function warmEntryFarSeed(){
+    if(!entryFarSeedJob)entryFarSeedJob=decodeEntryFarSeed().then(mesh=>{
+      if(!mesh||gl.isContextLost())return false
+      entryFarSeedMesh=upload(mesh)
+      return true
+    }).catch(()=>false)
+    return entryFarSeedJob
+  }
   let mountains=null,anchor=null,scale=1,lowest=null
   let summitTask=null,summitData=null,summitIsTerrain=false,canopyTexture=null
   let summitCrownData=null,summitTrees=null
@@ -913,6 +923,7 @@ export function createRenderer(canvas) {
     walkZ=z
   }
   function prepareFarPreview(z,center){
+    if(z<20)warmEntryFarSeed()
     const wanted=[farPreviewRange(z,center,1),farPreviewRange(z,center,-1)].filter(i=>i!==null&&!cache.has(i))
     for(const [i,preview] of farPreviews)if(!wanted.includes(i)||preview.epoch!==epoch){
       dispose(preview.mesh);farPreviews.delete(i)
@@ -1221,8 +1232,11 @@ export function createRenderer(canvas) {
       for(const tile of forest.get(i)??[])
         if(canopyVisible(tile.bounds,eye,F,R,U,focal*h/w,focal))paint(tile.mesh)
     }
-    if(farPreviews.size){
+    const seedVisible=entryFarSeedMesh&&z<20&&!cache.has(3)&&!farPreviews.has(3)&&
+      (84-z)*ca>36-Math.abs(sa)*14
+    if(farPreviews.size||seedVisible){
       gl.uniform1f(terrain.u.farPreview,1)
+      if(seedVisible)paint(entryFarSeedMesh)
       for(const [i,preview] of farPreviews){
         const dz=(i+.5)*SPAN-z
         if(dz*ca>36-Math.abs(sa)*14&&Math.abs(dz)<92)paint(preview.mesh)
@@ -1348,6 +1362,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,localWaterReady:localProbes.ready,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,entryFarSeedReady:warmEntryFarSeed,localWaterReady:localProbes.ready,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
