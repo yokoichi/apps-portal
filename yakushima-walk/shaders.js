@@ -1,3 +1,4 @@
+import {crownReliefGLSL} from './summit-canopy-relief.js?v=20261224.1'
 import {cedarBarkGLSL} from './cedar-bark-fissures.js?v=20261224.1'
 import {canopySkyGapGLSL} from './canopy-sky-gap.js?v=20261224.1'
 import {mossFiberGLSL} from './moss-fiber-light.js?v=20261224.1'
@@ -341,6 +342,7 @@ ${ridgeLightGLSL}
 ${summitAirGLSL}
 ${summitReliefGLSL}
 ${summitStoneGLSL}
+${crownReliefGLSL}
 // Regional relief from resampled elevation points. Triplanar shading
 // leaves the lower, green Anbo valley distinct from the blue high crests.
 vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
@@ -355,10 +357,13 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   float contour=smoothstep(.40,.90,(1.-N.y)+.16*forestPatch);
   float altitude=kind==46?uv.x:(1050.+(p.y-69.6)/.19075)*.0005;
   float aboveTree=smoothstep(.723,.962,altitude+.056*(forestPatch-.5));
+  float canopyDetail=0.;vec4 canopyShape=vec4(.5);
   if(canopyAvailable>.5&&dist<730.&&aboveTree<.91){
     vec2 warp=vec2(hill+forestPatch*.4,forestPatch-hill*.28)*.21;
     mat2 turn=mat2(.83,.55,-.55,.83);
-    vec2 at=turn*(p.xz*.046)+warp;
+    float terrainRadius=length(p.xz-vec2(0.,552.));
+    float standScale=kind==46?mix(.043,.0246,smoothstep(64.,240.,terrainRadius)):.046;
+    vec2 at=turn*(p.xz*standScale)+warp;
     vec4 upper=texture(canopyMap,at);
     vec2 topGrad=transpose(turn)*(upper.gb-.5);
     if(dist<522.){
@@ -366,12 +371,12 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
       // their normals through the same rotated and scaled texture frames.
       float group=smoothstep(.27,.73,.68*forestPatch+.32*hill);
       mat2 twist=mat2(.53,-.849,.849,.53);
-      float scale=mix(.034,.071,group);
+      float scale=kind==46?mix(.019,.039,group):mix(.034,.071,group);
       vec2 branch=twist*(p.xz*scale)+vec2(.48,.31)+warp.yx;
       vec4 lower=texture(canopyMap,branch);
       float mixLeaves=(1.-smoothstep(345.,522.,dist))*(.22+.46*group);
       upper=mix(upper,lower,mixLeaves);
-      topGrad=mix(topGrad,transpose(twist)*(lower.gb-.5)*(scale/.046),mixLeaves);
+      topGrad=mix(topGrad,transpose(twist)*(lower.gb-.5)*(scale/standScale),mixLeaves);
     }
     vec4 crowns=upper;
     vec3 spread=vec3(topGrad.x,0.,topGrad.y)*w.y;
@@ -385,7 +390,9 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
       spread+=vec3(0.,dx.y,dx.x)*w.x+vec3(dz.x,dz.y,0.)*w.z;
     }
     spread-=dot(spread,N)*N;
-    N=normalize(N-spread*textureFade*(1.-aboveTree)*1.05);
+    canopyShape=crowns;
+    canopyDetail=kind==46?crownReliefWeight(dist,aboveTree,vegetation):0.;
+    N=normalize(N-spread*textureFade*(1.-aboveTree)*(1.05+1.04*canopyDetail));
     crown=mix(crown,crowns.a*.76+crowns.r*.24,textureFade);
     micro=mix(micro,crowns.r,textureFade*.94);
   }
@@ -481,6 +488,9 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   vec3 leafTint=mix(vec3(.855,.966,1.091),vec3(1.308,1.199,.929),openPocket);
   trees*=mix(vec3(1.),leafTint,midSlope*(1.-aboveTree)*.66);
   trees+=vec3(.059,.057,.024)*sunStand*(.42+.58*canopy);
+  // Original modelled leaf-crown recesses remain discernible across
+  // the middle slopes. No extra trees, no height-map or river change.
+  trees*=crownRelief(canopyShape,canopyDetail*(1.-openAnbo),strike);
   float greenContrast=smoothstep(.17,.69,vegetation)*textureFade*(1.-aboveTree);
   trees=mix(trees,trees*vec3(.88+micro*.28,.96+micro*.17,1.035-.138*micro),greenContrast*.81);
   float midAir=ridgeAirFill(dist,strike)*(1.-openAnbo)*smoothstep(490.,533.,eye.z);

@@ -126,6 +126,7 @@ export function summitCanopy(dem){
       frontFaces+=sides
     }
   }
+  const nearStart=used
   // Alternating groups of wind-shaped large crowns and younger understory
   // give the near slopes discontinuous rims. Leave occasional open gullies.
   for(let clump=0;clump<445&&n+81<=nearBudget*3;clump++){
@@ -181,6 +182,7 @@ export function summitCanopy(dem){
       else for(let k=0;k<sides;k++)face(first,first+1+(k+1)%sides,first+1+k)
     }
   }
+  const nearEnd=used
   // Behind the near shoulders the canopy comes and goes in bands of
   // individual crowns, not an opaque mound or extra texture plane.
   // Sparser distant clusters intentionally leave rock ribs visible.
@@ -266,6 +268,94 @@ export function summitCanopy(dem){
       }
       for(let k=0;k<5;k++)face(first,first+1+(k+1)%5,first+1+k)
     }
+  }
+  // Keep the original close rims and distant shoulders. A large share
+  // of the near clumps used to place crowns directly on top of each
+  // other, while adjacent visible hillsides stayed smooth. Spend those
+  // duplicated triangles on the intervening slopes instead.
+  const spacing=2.8,grid=new Map(),key=(x,z)=>Math.floor(x/spacing)+','+Math.floor(z/spacing)
+  const occupancy=(x,z,radius,cutoff)=>{
+    const sx=Math.floor(x/spacing),sz=Math.floor(z/spacing)
+    let nearest=Infinity,overlap=false
+    for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
+      for(const p of grid.get((sx+dx)+','+(sz+dz))??[]){
+        const d=Math.hypot(x-p.x,z-p.z)
+        nearest=Math.min(nearest,d)
+        overlap||=d<cutoff*(radius+p.radius)
+      }
+    }
+    return {nearest,overlap}
+  }
+  const occupy=(x,z,radius)=>{
+    const k=key(x,z);if(!grid.has(k))grid.set(k,[])
+    grid.get(k).push({x,z,radius})
+  }
+  const map=new Int32Array(used).fill(-1)
+  let count=0
+  for(let first=0;first<used;){
+    let end=first+1
+    while(end<used&&vertices[end*stride+8]!==1)end++
+    const x=vertices[first*stride],z=vertices[first*stride+2]
+    let radius=0
+    for(let i=first+1;i<end;i++)if(vertices[i*stride+8]===0)
+      radius=Math.max(radius,Math.hypot(vertices[i*stride]-x,vertices[i*stride+2]-z))
+    const d=Math.hypot(x,z-END),middle=first>=nearStart&&first<nearEnd&&d>=45
+    if(!middle||!occupancy(x,z,radius,.47).overlap){
+      if(first<nearEnd)occupy(x,z,radius)
+      for(let i=first;i<end;i++)map[i]=count+i-first
+      if(count!==first)vertices.copyWithin(count*stride,first*stride,end*stride)
+      count+=end-first
+    }
+    first=end
+  }
+  let facesKept=0
+  for(let i=0;i<n;i+=3)if(map[indices[i]]>=0){
+    indices[facesKept++]=map[indices[i]];indices[facesKept++]=map[indices[i+1]];indices[facesKept++]=map[indices[i+2]]
+  }
+  n=facesKept;used=count
+  // Use an independent deterministic sequence, so surviving authored
+  // trees and the far silhouette have exactly their old coordinates.
+  let gapSeed=781203
+  const gapRandom=()=>((gapSeed=(Math.imul(1664525,gapSeed)+1013904223)>>>0)/4294967296)
+  for(let attempt=0;attempt<36000&&n+36<=indices.length&&used+11<vertices.length/stride;attempt++){
+    const i=384+Math.floor((gapRandom()-.5)*368)
+    const j=9+Math.floor(gapRandom()*17)
+    const f=(j*cols+i)*6+(gapRandom()>.5?3:0)
+    const a=faces[f]*stride,b=faces[f+1]*stride,c=faces[f+2]*stride
+    const t=Math.sqrt(gapRandom()),u=1-t,v=t*gapRandom(),w=t-v
+    const x=ground[a]*u+ground[b]*v+ground[c]*w,y=ground[a+1]*u+ground[b+1]*v+ground[c+1]*w
+    const z=ground[a+2]*u+ground[b+2]*v+ground[c+2]*w,d=Math.hypot(x,z-END)
+    const ny=ground[a+4]*u+ground[b+4]*v+ground[c+4]*w
+    const creek=ground[a+7]*u+ground[b+7]*v+ground[c+7]*w,drain=ground[a+9]*u+ground[b+9]*v+ground[c+9]*w
+    if(d<46||d>143||z<END+10||y>top-12||ny<.54||(creek>.07&&Math.abs(drain)<16))continue
+    const patch=.52+.21*Math.sin(x*.081+z*.032)+.22*Math.sin(z*.078-x*.043)
+    if(patch<.28||gapRandom()>.55+.43*patch)continue
+    const radius=.82+.52*gapRandom(),width=radius*(.72+.44*gapRandom()),height=radius*(.38+.34*gapRandom())
+    const occ=occupancy(x,z,radius,.72)
+    if(occ.overlap||occ.nearest>8.2||occ.nearest<2.03)continue
+    const skyline=Math.min(horizon[(j+5)*cols+i],horizon[(j+5)*cols+i-2],horizon[(j+5)*cols+i+2])
+    if(Math.atan2(y+height-eye,d)+.029>=skyline)continue
+    const phase=gapRandom()*6.2831853,sides=6,first=used
+    tint=.93+.105*gapRandom();variant=gapRandom()
+    point(x+radius*.08*Math.cos(phase),y+height,z+width*.07*Math.sin(phase),ground[a+3]*.45,1,ground[a+5]*.45,1)
+    const rims=[],shoulders=[]
+    for(let k=0;k<sides;k++){
+      const az=phase+(k+.26*(gapRandom()-.5))*6.2831853/sides,dx=Math.cos(az),dz=Math.sin(az)
+      const rr=.83+.33*gapRandom(),px=x+radius*rr*dx,pz=z+width*rr*dz
+      rims.push(used);point(px,support(px,pz,j)-.104,pz,dx,.44+.32*gapRandom(),dz,0)
+      if(k%2===0){
+        const bulge=.52+.11*Math.sin(az*3.3+phase),qx=x+radius*bulge*dx,qz=z+width*bulge*dz
+        const lift=.65+.16*Math.cos(az*2.3+phase)
+        shoulders.push(used);point(qx,support(qx,qz,j)+height*lift,qz,dx*.58,.82,dz*.58,lift)
+      }else shoulders.push(-1)
+    }
+    for(let k=0;k<sides;k++){
+      const l=rims[k],r=rims[(k+1)%sides],s=shoulders[k],t=shoulders[(k+1)%sides]
+      if(s>=0){face(first,r,s);face(s,r,l)}
+      else if(t>=0){face(first,t,l);face(t,r,l)}
+      else face(first,r,l)
+    }
+    occupy(x,z,radius)
   }
   return {vertices:vertices.slice(0,used*stride),indices:indices.slice(0,n)}
 }
