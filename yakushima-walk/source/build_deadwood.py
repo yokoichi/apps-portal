@@ -105,8 +105,13 @@ def axial(group,label,knots,radii,kind= BARK,sides=16,seed=1,splinter=False,tipR
             ragged=splinter and i==len(P)-1
             end=(.24*math.sin(9*ang+seed)+.11*math.sin(3*ang)) if ragged else 0
             if ragged and seed==73:
-                cleft=max(0.,math.cos(ang*1.8-.61))**4
-                end=.104*math.sin(13*ang+seed)+.068*math.sin(6*ang)+.139*math.cos(3*ang)-.26*cleft
+                # Old stump erodes into a small number of deep clefts.
+                # Low broad shoulders between them stay rounded; short,
+                # uneven axial fibers at their edge replace pointed teeth.
+                cleft=max(0.,math.cos(ang*2-.65))**8
+                second=max(0.,math.cos(ang+1.7))**11
+                edge=.031*math.sin(17*ang+seed)+.018*math.sin(23*ang+1)
+                end=.087*math.sin(ang-.4)+.102*math.sin(3*ang+.5)+.052*math.sin(7*ang)+edge-.23*cleft-.15*second
             pts.append(tuple(p+delta+t*(end*tipRag)))
             uv.append((j/(sides-1),min(.99,run*.22)))
             if i:
@@ -168,15 +173,48 @@ def root_flare(group,base,seed,num=6,size=1.):
 
 
 stump=collection('00 • cleft cryptomeria stump')
-axial(stump,'Split, sloping stump',[(0,0,-.25),(-.05,-.05,.06),(-.12,.02,.42),(-.15,.05,.77),(-.20,.11,1.12)],
-      [.85,.78,.63,.57,.48],BARK,42,73,True)
+stump_shell=axial(stump,'Split, sloping stump',[(0,0,-.25),(-.05,-.05,.06),(-.12,.02,.42),(-.15,.05,.77),(-.20,.11,1.12)],
+      [.85,.78,.63,.57,.48],BARK,42,73,True,.83)
 root_flare(stump,(0,0,0),69,8,1.)
-for i,(x,y,z,h) in enumerate([(.20,.36,.60,1.15),(-.56,.04,.55,1.33),(-.31,.52,.76,1.10),
-    (.26,-.18,.59,1.04),(-.14,-.32,.68,1.17)]):
-    axial(stump,'Broken spear of cedar heartwood',[(x,y,z),(x-.07,y+.07,(z+h)*.5),(x-.19,y+.11,h)],
-          [.112,.066,.014],WOOD,8,22+i)
-for i,(x,y,z) in enumerate([(.53,.12,.37),(.44,-.22,.48),(-.63,.18,.57),(.17,.62,.36),(-.29,.50,.64),(.22,-.53,.36),(.6,.28,.21),(-.52,-.22,.61),(-.53,-.38,.37),(-.08,.71,.22)]):
-    cushion(stump,(x*.87,y*.91,z-.038),(.187+.038*(i%3),.12,.046+.01*(i%4)),192+i)
+# Thin weathered fracture fibers. Their roots are within the stump shell;
+# tips vary in shape and lean, all finish at a believable old broken edge.
+for i,(x,y,z,h) in enumerate([(.20,.36,.70,1.09),(-.56,.04,.65,1.21),(-.31,.52,.76,1.10),
+    (.26,-.18,.71,1.03),(-.14,-.32,.72,1.12),(-.39,-.32,.71,1.03),
+    (.04,.46,.77,1.14),(.25,.15,.80,1.02)]):
+    phase=math.sin(i*2.397+.3)
+    axial(stump,'Frayed springwood fiber',[(x,y,z),(x-.025,y+.029,z+.12),
+        (x-.065+.025*phase,y+.043,(z+h)*.5),(x-.097+.04*phase,y+.071,h)],
+          [.052+.011*math.cos(i),.041,.022,.006],WOOD,6,22+i)
+# Thin weathered fibers along the actual bark surface. Sample the mesh
+# itself: each edge shares a ray hit and no splinter hangs in free air.
+treeBVH=BVHTree.FromPolygons([v.co for v in stump_shell.data.vertices],
+    [tuple(p.vertices) for p in stump_shell.data.polygons])
+# Moss colonies actually conform to the bark instead of growing as
+# horizontal cushions suspended on a steep trunk. Sample the sculpted
+# bark with radial rays at every perimeter and internal vertex.
+for i,(x,y,z) in enumerate([(.50,.12,.25),(.42,-.22,.35),(-.60,.18,.39),(.17,.62,.24),
+    (-.28,.50,.45),(.22,-.51,.29),(-.51,-.25,.36),(-.08,.68,.18)]):
+    angle=math.atan2(y,x); pts=[]; uv=[]; faces=[];N=11
+    R=random.Random(192+i);w=.14+.024*(i%3);h=.086+.024*(i%4)
+    for j,r in enumerate((1.,.71,.41,.11)):
+        for k in range(N):
+            a=TAU*k/N
+            rough=1.+.12*math.sin(a*4+i)+.065*math.cos(a*7+i)
+            zz=z+h*r*math.sin(a)*rough
+            aa=angle+w*r*math.cos(a)*rough
+            D=Vector((math.cos(aa),math.sin(aa),0))
+            center=Vector((-.13*zz,.08*zz,zz))
+            hit,normal,idx,dist=treeBVH.ray_cast(center+D*1.6,-D)
+            if hit is None:break
+            relief=-.005+.026*(1-r)*(.72+.45*R.random())
+            pts.append(tuple(hit+normal*relief));uv.append((k/N,.34+.66*(1-r)))
+            if j:
+                u=(j-1)*N+k;v=(j-1)*N+(k+1)%N
+                faces.append((u,v,v+N,u+N))
+        if len(pts)!=(j+1)*N:break
+    if len(pts)==4*N:
+        faces.append(tuple(range(3*N,4*N)))
+        mesh(stump,'Moss patch following the curved trunk',pts,faces,MOSS,uv)
 
 log=collection('01 • snapped nurse log and sapwood')
 def cavity(group):

@@ -1,3 +1,4 @@
+import {hiryuWhiteCoreGLSL} from './hiryu-white-core.js?v=20261224.1'
 import {streamClearwaterGLSL} from './stream-clearwater.js?v=20261224.1'
 import {streamReflectionGLSL} from './stream-reflection-finish.js?v=20261224.1'
 import {laceGLSL} from './cascade-lace.js?v=20261221.0'
@@ -17,6 +18,7 @@ uniform sampler2D probeMap;
 uniform highp sampler2DShadow shade;
 uniform float probeMix, reflectionTier;
 ${currentGLSL}
+${hiryuWhiteCoreGLSL}
 ${bedLightGLSL}
 ${streamFinishGLSL}
 ${streamReflectionGLSL}
@@ -347,6 +349,7 @@ void main(){
     // outlining all the shallow stones in continuous white.
     foam+=wakes*(.29+.29*bit)*(.79+.21*smoothstep(.32,.68,rippled));
   }
+  float whiteCore=0.;
   if(cascade){
     // Aeration begins where the sheet accelerates in the granite slot.
     // Fine streaks move lengthwise inside a continuous clear/white film;
@@ -368,6 +371,9 @@ void main(){
         c+=glossThreads*vec3(.025,.033,.037)*(.43+.57*shadeValue);
       }
     }
+    whiteCore=hiryuWhiteCore(uv.x,channelT,1.-normal0.y,sideFall,raincourse)*slit;
+    float flowCore=.73+.27*smoothstep(.23,.76,lace);
+    foam=max(foam,.92*whiteCore*flowCore);
   }
   float shallowSpill=1.;
   if(sideFall){
@@ -387,7 +393,11 @@ void main(){
     *clamp(sqrt(surfaceLook.z/(cascade?65.:96.)),.72,1.15);
   c+=solar*vec3(.79,.68,.54)*shadeValue*(sideFall?.64:1.)*(.22+.88*mix(n(crossflow),surge,solved*.76));
   c+=vec3(.13,.19,.24)*smoothstep(.615,.78,mix(sweep,surge,solved*.74))*fresnel*(.38+.62*shadeValue);
-  c=mix(c,vec3(.71,.78,.744)*(.72+.28*shadeValue),clamp(foam,.0,.84));
+  // Preserve the transparent riverbed above and below the shallow
+  // contact; only the actual deeper plunge pocket absorbs the sky.
+  if(!cascade&&!seep&&!ford)c*=mix(vec3(1.),vec3(.75,.94,.82),.56*hiryuPoolTint(thickness,plungeDeep));
+  vec3 whiteWater=mix(vec3(.71,.78,.744),vec3(.842,.884,.862),whiteCore*.71);
+  c=mix(c,whiteWater*(.72+.28*shadeValue),clamp(foam,.0,.84+.03*whiteCore));
   float haze=smoothstep(8.,45.,distanceToWater);
   if(seep){
     float ripple=smoothstep(.59,.81,n(vec2(uv.x*3.49,uv.y*3.46+time*.68)));
@@ -403,7 +413,7 @@ void main(){
   }
   vec3 colour=mix(encoded(c),vec3(.474,.609,.647),haze*.54);
   float edge=1.-smoothstep(.81,1.045,abs(uv.x));
-  float opacity=(cascade?.86:.95)*(.18+.82*edge)*shallowSpill;
+  float opacity=(cascade?(.86+.09*whiteCore):.95)*(.18+.82*edge)*shallowSpill;
   if(raincourse){
     float rumble=1.-smoothstep(.39,.96,abs(uv.x));
     float roll=n(vec2(uv.x*.92,uv.y*1.48+time*1.07));
