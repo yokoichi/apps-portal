@@ -1038,13 +1038,18 @@ function litter(m,base) {
     if(wetBank(d,z,.14))continue
     const p=[path(z)+d,surface(d,z)+.046,z]
     const a=R()*TAU,l=.042+.105*R()
-    const t=ring(p,a,l,.021),s=ring(p,a+1.46,l*.27,.008)
     const shade=R()
     if(z>273&&z<319){
       if(i%3===0&&abs(d)>limit(z)*.83&&l>.062){
         packTreadLeaf(m,p[0],z,a,l*.94,shade,groundY)
       }
-    }else m.rect(p,s,t,ring(p,a-1.54,l*.26,.008),17,.63+.54*shade)
+    }else if(i%2===0&&l>.051){
+      // Paper diamonds were raised above the terrain even in close view.
+      // Use half the count, each an actually seated six-triangle leaf.
+      // Preserve all previous random draws and the trail's solid surface.
+      packTreadLeaf(m,p[0],z,a,l*1.18,shade,groundY,
+        (x,z)=>z>17&&!boardwalkAt(z)&&!wetBank(x-path(z),z,.12))
+    }
   }
   let nativeFloor=0
   for(let j=0;j<80;j++){
@@ -1733,7 +1738,10 @@ function litterPile(m,p,radius,count){
     const heading=a+3*R(),lift=.009+R()*.016,tint=R(),curl=R()-.5
     if(q[2]>273&&q[2]<319){
       if(j%3!==1)packTreadLeaf(m,q[0],q[2],heading,l*.94,tint,groundY)
-    }else leafBlade(m,q,heading,l,w,lift,DRY_LEAF,.52+.57*tint,curl)
+    }else if(!boardwalkAt(q[2])&&j%4!==1){
+      packTreadLeaf(m,q[0],q[2],heading,l*1.10,tint,groundY,
+        (x,z)=>z>17&&!boardwalkAt(z)&&!wetBank(x-path(z),z,.09))
+    }
   }
 }
 function wetWood(m,z,low){

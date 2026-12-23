@@ -19,9 +19,9 @@ export function seatedTreadLeaf(x,z,angle,length,phase,groundY){
  }
  return {points,faces}
 }
-export function packTreadLeaf(m,x,z,angle,length,phase,groundY){
+export function packTreadLeaf(m,x,z,angle,length,phase,groundY,valid=null){
  const v=seatedTreadLeaf(x,z,angle,length,phase,groundY)
- if(!v)return false
+ if(!v||valid&&!v.points.every(([x,,z])=>valid(x,z)))return false
  const kinds=phase<.77?56:57
  const coordinates=[[.50,0],[0,.43],[.50,.46],[1,.48],[.12,.79],[.88,.78],[.52,1]]
  const ids=v.points.map((p,i)=>{
