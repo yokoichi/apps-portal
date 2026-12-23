@@ -1,3 +1,4 @@
+import {needlePigmentGLSL} from './needle-pigment.js?v=20261224.1'
 import {hiryuWallMaterialGLSL} from './hiryu-wall-material.js?v=20261224.1'
 import {summitNearBounceGLSL} from './summit-near-bounce.js?v=20261224.1'
 import {humusDetailGLSL} from './humus-detail.js?v=20261224.1'
@@ -184,7 +185,7 @@ uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
 uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix;
-${camera}${light}${leaves}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
+${camera}${light}${leaves}${needlePigmentGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}
 
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
@@ -2345,6 +2346,14 @@ void main(){
   mist=mix(mist,1.,smoothstep(37.5,52.,dist)*(1.-openness));
   vec3 fog=opaqueGroveFog(humid,lee,ravineAir,facing);
   col=mix(col,fog,mist);
+  if((kind==25||kind==40)&&dist<26.){
+    float pale=paleCardWeight(kind,dist,col,mist);
+    float leafDepth=kind==25?needleOptics:broadleafOptics;
+    float seams=smoothstep(.13,.79,leafDepth)*(.68+.32*fine.r);
+    float plant=pale*(.78+.22*seams)*(1.-.26*beam);
+    vec3 pigment=col*mix(vec3(.64,.84,.62),vec3(.79,.94,.75),seams);
+    col=mix(col,pigment,plant);
+  }
   col+=vec3(.46,.365,.22)*pow(facing,18.)*(.046+.157*mist);
   pixel=vec4(col,opacity);
 }`

@@ -1,3 +1,4 @@
+import {realNeedleSite,realNeedleSpray} from './real-needle-spray.js?v=20261224.1'
 import {ravineCedarLeader,ravineLeaderSite,ravineCrownPose} from './ravine-depth-canopy.js?v=20261224.1'
 import {ravineCrownSkirts,ravineSkirtSite} from './ravine-crown-skirts.js?v=20261224.1'
 import {evergreenDetailSite,addEvergreenSprig} from './hanging-evergreen.js?v=20261220.1'
@@ -124,15 +125,20 @@ function hangingSpray(m,p,bend,a,r,h,light,leafy,primary,nearShoots){
     if(clearBranch(at,shift(at,theta,width,fall),width*.43))
       {
         const shade=light*(.94+.42*R())
-        if((crafted<13||j!==4)&&(crafted<24||j!==3))
+        if((crafted<13||j!==4)&&(crafted<24||j!==3)){
+          const start=m.m
           m.spray(at,theta,width,width*.91,fall,leafy?BROAD:NEEDLE,shade,width*.12)
+          if(!leafy&&realNeedleSite(at,width,path,floor))
+            nearShoots.needles.push({p:at,angle:theta,length:width,rise:fall,shade,start,end:m.m,
+              seed:Math.trunc(at[0]*829+at[2]*9143),score:abs(abs(at[0]-path(at[2]))-3.9)+.37*abs(at[1]-floor(at[2])-1.4)})
+        }
       }
   }
 }
 
 export function canopyTile(i,side,stems=[]){
   const z0=i*SPAN,trees=[],ravine=[],leaders=[]
-  const casters=new Mesh(i*17+side,2500),nearShoots={count:0}
+  const casters=new Mesh(i*17+side,2500),nearShoots={count:0,needles:[]}
   if(z0+SPAN<=24||z0>=540)return null
   const m=new Mesh((i*128917)^(side>0?95071:53861),4200),R=random((i*721189)^(side>0?87501:35183))
   for(let layer=0;layer<3;layer++){
@@ -175,6 +181,16 @@ export function canopyTile(i,side,stems=[]){
     if(casters.m+sparse.length>1500*3)continue
     m.append(leader)
     if(sparse.length)casters.append({vertices:leader.vertices,indices:new Uint32Array(sparse)})
+  }
+  // At most one branch-shaped packet, only where spare capacity
+  // remains after the established side foliage. The original card is
+  // removed only after validating every new needle's real terrain fit.
+  for(const candidate of nearShoots.needles.sort((a,b)=>a.score-b.score)){
+    const sprig=new Mesh(candidate.seed,440)
+    const added=realNeedleSpray(sprig,candidate,{path,floor,limit,groundY})
+    if(added<40||m.m-(candidate.end-candidate.start)+sprig.m>6600*3)continue
+    m.f.copyWithin(candidate.start,candidate.end,m.m);m.m-=candidate.end-candidate.start
+    m.append(sprig.pack());break
   }
   const mesh=m.pack(),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
   for(let j=0;j<mesh.vertices.length;j+=STRIDE)for(let k=0;k<3;k++){

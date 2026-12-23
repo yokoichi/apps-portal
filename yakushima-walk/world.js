@@ -1,3 +1,5 @@
+import {cedarTrunkRefine,cedarTrunkSite} from './cedar-trunk-rounding.js?v=20261224.1'
+import {hiryuWallPlates} from './hiryu-wall-plates.js?v=20261224.1'
 import {hiryuWallPebble,seatWallPebble} from './hiryu-wall-contact.js?v=20261224.1'
 import {soilStainedStone} from './moss-stone-palette.js?v=20261224.1'
 import {cedarGrowthWarp} from './cedar-bark-fissures.js?v=20261224.1'
@@ -126,6 +128,10 @@ export class Mesh {
   tube(points,radii,kind,sides=6,shade=1,colony=0,phase,rooted=false) {
     let axis,run=0
     const offset=phase??this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG
+    if(kind===BARK&&rooted&&!colony&&cedarTrunkSite(points[0][2],abs(points[0][0]-path(points[0][2])),radii[0],sides,points.length)){
+      const refined=cedarTrunkRefine(points,radii,sides,offset)
+      points=refined.points;radii=refined.radii;sides=refined.sides
+    }
     const aged=kind===OLD_CEDAR||kind===SNAG||kind===47
     const fluted=kind===BARK||kind===LOG||kind===ROOT||aged
     const period=max(1,Math.round(TAU*radii[0]*1.25)),ringSize=sides+(wrap?1:0)
@@ -306,6 +312,9 @@ export class Mesh {
     const landmark=(p[2]>151&&p[2]<169)||(p[2]>236&&p[2]<251)
     const sideBroad=kind===BROADLEAF&&p[2]>343&&p[2]<374&&
       d>2.9&&d<5.6&&p[1]>floor(p[2])+1.60&&length>1.31
+    const lowNeedle=kind===NEEDLE&&p[2]>339&&p[2]<401&&d>2.15&&d<7.7&&
+      p[1]>floor(p[2])+.64&&p[1]<floor(p[2])+3.12&&length>.68&&length<1.88&&
+      (p[2]<359||p[2]>372||p[0]-path(p[2])<0||d>5.5)&&sin(phase*.71)>-.10
     const nearFern=kind===FERN&&d<3.18&&d>1.42&&p[2]>17&&p[2]<425&&
       length>.64&&p[1]<floor(p[2])+1.85
     // Only a fraction of the upper side-facing foliage receives a
@@ -313,7 +322,7 @@ export class Mesh {
     // sprays light; their overlaps fill the new curved silhouette.
     const ravineFold=(kind===NEEDLE||kind===BROADLEAF)&&p[2]>34&&p[2]<106&&d>8.4&&d<19.4&&
       p[1]>floor(p[2])+5.5&&length>1.35&&sin(phase*.71)>.57
-    const rounded=nearFern||sideBroad||ravineFold||((treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
+    const rounded=nearFern||sideBroad||ravineFold||lowNeedle||((treeFan||kind===BROADLEAF)&&landmark&&d<5.9&&
       p[1]>floor(p[2])+2.9&&length>1.47&&sin(phase*.71)>-.12)
     // Ravine foliage was previously flat-lit even though its card edges
     // were tilted. A modest 3D droop and roll gives the existing foliage
@@ -322,8 +331,9 @@ export class Mesh {
       p[1]>floor(p[2])+3.2&&length>1.1
     const close=rounded||treeFan||ravineFan
     const drape=nearFern?length*.024:close?length*(.043+.037*cos(phase*.56)):0
-    const roll=close?(ravineFan?.43:.23)*sin(phase*.89+.71):0
+    const roll=close?(ravineFan?.43:lowNeedle?.41:.23)*sin(phase*.89+.71):0
     const camber=ravineFold?width*(.145+.038*cos(phase*1.03+.28)):
+      lowNeedle?width*(.103+.044*cos(phase*1.03+.28)):
       nearFern?width*(.055+.027*cos(phase*1.03+.28)):rounded?width*(.044+.031*cos(phase*1.03+.28)):0
     // Reverse a portion of the asymmetric plant imprints while keeping
     // their central twig attached and their world-space normals fixed.
@@ -1652,6 +1662,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
   arrivalGarden(m,base,SPAN,{groundY,wetBank,random})
   paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern,nativeFlora:useNative})
   packEntryBluffs(m,base,SPAN,{path,groundY,wetBank,random})
+  hiryuWallPlates(m,base,SPAN,{path,groundY,stream})
   packEntryRaincourse(m,base,SPAN,{path,groundY,stream})
   packCreekGarden(m,base,SPAN,{path,limit,groundY,wetBank,random})
   packEntryBankPlants(m,base,SPAN,{path,limit,groundY,wetBank})
