@@ -10,7 +10,12 @@ export function branchAxisAt(axis,y){
  return [mix(a[0],b[0],t),h,mix(a[2],b[2],t)]
 }
 export function nearBranchOrigin(axis,old,near,z,d,r){
- if(!near||z<17||z>540||Math.abs(d)>9||r<.24)return old
- const seated=branchAxisAt(axis,old[1])
- return Math.hypot(seated[0]-old[0],seated[2]-old[2])>Math.max(.045,r*.11)?seated:old
+ const side=Math.abs(d),middle=!near&&side>=9&&side<13
+ if((near&&side>9)||(!near&&!middle)||z<17||z>540||side>=13||r<.12)return old
+ const seated=branchAxisAt(axis,old[1]),gap=Math.hypot(seated[0]-old[0],seated[2]-old[2])
+ // Slender leaning saplings are precisely the stems where the old
+ // fixed-height offset could exceed the entire radius. Mid-distance
+ // visible low limbs get the same physical attachment when necessary.
+ const tolerance=middle?Math.max(.024,r*.30):r<.24?Math.max(.020,r*.09):Math.max(.045,r*.11)
+ return gap>tolerance?seated:old
 }
