@@ -5,7 +5,7 @@ import {visibleCanopySite,visibleCanopyTier,actualCedarCard} from '../yakushima-
 import {Mesh,groundY} from '../yakushima-walk/world.js'
 import {path,floor,limit} from '../yakushima-walk/trail.js'
 test('visible canopy intervention targets exact measured positions, not random or offscreen trees',()=>{
- assert.equal(visibleCanopyTargets.length,125)
+ assert.equal(visibleCanopyTargets.length,131)
  for(const [z,d,h,a,L,k,tier] of visibleCanopyTargets){
   const p=[path(z)+d,floor(z)+h,z]
   assert(visibleCanopySite(p,a,L,k,path,floor));assert.equal(visibleCanopyTier(p,a,L,k,path,floor),tier)
