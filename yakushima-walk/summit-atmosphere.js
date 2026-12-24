@@ -131,18 +131,21 @@ vec3 ridgeClouds(vec3 color,vec3 dir,float dist){
   // valley. They share real terrain depth; the opening between banks
   // leaves the distant peak and the glint of the river readable.
   vec4 far=cloudShoulder(dir,dist,vec3(169.+time*.13,207.,1628.),
-                         vec3(186.,23.,155.),.49);
+                         vec3(158.,23.,139.),.49);
   vec4 west=cloudShoulder(dir,dist,vec3(-235.+time*.19,182.,963.),
-                          vec3(189.,83.,176.),.26);
+                          vec3(148.,71.,148.),.26);
   vec4 east=cloudShoulder(dir,dist,vec3(278.+time*.14,219.,1022.),
-                          vec3(189.,113.,140.),.68);
+                          vec3(153.,89.,123.),.68);
+  vec4 detached=cloudShoulder(dir,dist,vec3(-48.+time*.11,238.,1359.),
+                          vec3(68.,25.,77.),.81);
   float ready=smoothstep(.46,.96,openness)*smoothstep(.014,.043,dir.y)
     *smoothstep(.12,.37,dir.z)*smoothstep(283.,364.,dist)
     *(1.-smoothstep(.57,.72,dir.y));
   // On silhouettes, letting some light through reveals exactly the
   // geometry of the remaining slope instead of erasing a landmark.
   float bank=ready*(.43+.52*smoothstep(.041,.21,dir.y));
-  color=mix(color,far.rgb+color*(1.-far.a),ready*.87);
+  color=mix(color,far.rgb+color*(1.-far.a),ready*.80);
+  color=mix(color,detached.rgb+color*(1.-detached.a),ready*.81);
   color=mix(color,west.rgb+color*(1.-west.a),bank);
   return mix(color,east.rgb+color*(1.-east.a),bank*.85);
 }

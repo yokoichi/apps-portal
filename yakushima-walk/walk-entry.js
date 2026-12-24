@@ -448,7 +448,7 @@ vec3 crownMosaic(vec4 clump,vec4 fine,float sun,float weight){
 `;var summitSkyColorGLSL=`
 vec3 summitSkyColor(vec3 original,vec3 ray,float open){
  float weight=smoothstep(.022,.28,ray.y)*smoothstep(.65,.99,open);
- vec3 clear=mix(vec3(.48,.75,.86),vec3(.058,.455,.702),smoothstep(.047,.39,ray.y));
+ vec3 clear=mix(vec3(.50,.77,.87),vec3(.065,.515,.705),smoothstep(.047,.39,ray.y));
  return mix(original,clear,weight*.72);
 }
 `;var cardGlareGLSL=`
@@ -515,12 +515,12 @@ vec3 interlockedCanopy(vec4 c,float weight,float sunlight){
  float tip=smoothstep(.41,.86,c.r)*smoothstep(.47,.89,c.a);
  return mix(vec3(1.),mix(vec3(1.),vec3(.39,.51,.54),valley*.83)*mix(vec3(1.),vec3(1.49,1.47,1.16),tip*(.56+.44*sunlight)),weight);
 }
-`;var patches=[[-25,621,51,52,.92],[-63,735,83,83,.82],[12,673,45,68,.51]];var summitClearGLSL=`
+`;var patches=[[-25,621,51,52,.73],[-63,735,83,83,.68],[12,673,45,68,.51],[72,645,69,87,.97],[135,745,104,110,.92],[91,820,78,126,.69]];var summitClearGLSL=`
 float summitClearWindow(vec3 p,float d,float up,float cloud,float strike,float water,float aboveTree){
  float local=0.;
  ${patches.map(([a,b,w,h,k])=>" {vec2 q=(p.xz-vec2("+a+".0,"+b+".0))/vec2("+w+".0,"+h+".0);local=max(local,"+k+"*exp(-dot(q,q)));}").join("")}
  return local*smoothstep(19.,42.,d)*(1.-smoothstep(310.,625.,d))*smoothstep(.22,.82,up)
- *(.47+.53*(1.-cloud))*(.34+.66*smoothstep(.12,.78,strike))*(1.-water)*(1.-aboveTree);
+ *(.47+.53*(1.-cloud))*(.54+.46*smoothstep(.12,.78,strike))*(1.-water)*(1.-aboveTree);
 }
 `;var ravineAirDepthGLSL=`
 float ravineAirDepth(float z,float d,float river,float openness){
@@ -1321,18 +1321,21 @@ vec3 ridgeClouds(vec3 color,vec3 dir,float dist){
   // valley. They share real terrain depth; the opening between banks
   // leaves the distant peak and the glint of the river readable.
   vec4 far=cloudShoulder(dir,dist,vec3(169.+time*.13,207.,1628.),
-                         vec3(186.,23.,155.),.49);
+                         vec3(158.,23.,139.),.49);
   vec4 west=cloudShoulder(dir,dist,vec3(-235.+time*.19,182.,963.),
-                          vec3(189.,83.,176.),.26);
+                          vec3(148.,71.,148.),.26);
   vec4 east=cloudShoulder(dir,dist,vec3(278.+time*.14,219.,1022.),
-                          vec3(189.,113.,140.),.68);
+                          vec3(153.,89.,123.),.68);
+  vec4 detached=cloudShoulder(dir,dist,vec3(-48.+time*.11,238.,1359.),
+                          vec3(68.,25.,77.),.81);
   float ready=smoothstep(.46,.96,openness)*smoothstep(.014,.043,dir.y)
     *smoothstep(.12,.37,dir.z)*smoothstep(283.,364.,dist)
     *(1.-smoothstep(.57,.72,dir.y));
   // On silhouettes, letting some light through reveals exactly the
   // geometry of the remaining slope instead of erasing a landmark.
   float bank=ready*(.43+.52*smoothstep(.041,.21,dir.y));
-  color=mix(color,far.rgb+color*(1.-far.a),ready*.87);
+  color=mix(color,far.rgb+color*(1.-far.a),ready*.80);
+  color=mix(color,detached.rgb+color*(1.-detached.a),ready*.81);
   color=mix(color,west.rgb+color*(1.-west.a),bank);
   return mix(color,east.rgb+color*(1.-east.a),bank*.85);
 }
@@ -1988,9 +1991,9 @@ const vec3 cloudCentres[9]=vec3[9](
   vec3(-265.,118.,779.),vec3(-102.,117.,986.),vec3(238.,121.,953.),
   vec3(260.,144.,931.),vec3(79.,130.,836.),vec3(-19.,153.,458.));
 const vec3 cloudRadii[9]=vec3[9](
-  vec3(93.,25.,98.),vec3(67.,36.,78.),vec3(42.,32.,58.),
-  vec3(81.,32.,68.),vec3(58.,22.,72.),vec3(112.,31.,126.),
-  vec3(83.,39.,89.),vec3(67.,31.,84.),vec3(67.,21.,68.));
+  vec3(71.,23.,77.),vec3(57.,31.,67.),vec3(36.,27.,48.),
+  vec3(69.,28.,58.),vec3(48.,20.,62.),vec3(89.,26.,103.),
+  vec3(69.,33.,75.),vec3(56.,27.,71.),vec3(55.,19.,59.));
 // The same silhouettes also shade the slope, under a directional sun.
 float cloudFormationAt(vec3 p){
   p.x+=time*.28;

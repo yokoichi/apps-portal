@@ -14,9 +14,9 @@ const vec3 cloudCentres[9]=vec3[9](
   vec3(-265.,118.,779.),vec3(-102.,117.,986.),vec3(238.,121.,953.),
   vec3(260.,144.,931.),vec3(79.,130.,836.),vec3(-19.,153.,458.));
 const vec3 cloudRadii[9]=vec3[9](
-  vec3(93.,25.,98.),vec3(67.,36.,78.),vec3(42.,32.,58.),
-  vec3(81.,32.,68.),vec3(58.,22.,72.),vec3(112.,31.,126.),
-  vec3(83.,39.,89.),vec3(67.,31.,84.),vec3(67.,21.,68.));
+  vec3(71.,23.,77.),vec3(57.,31.,67.),vec3(36.,27.,48.),
+  vec3(69.,28.,58.),vec3(48.,20.,62.),vec3(89.,26.,103.),
+  vec3(69.,33.,75.),vec3(56.,27.,71.),vec3(55.,19.,59.));
 // The same silhouettes also shade the slope, under a directional sun.
 float cloudFormationAt(vec3 p){
   p.x+=time*.28;
