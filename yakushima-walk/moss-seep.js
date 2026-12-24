@@ -40,13 +40,40 @@ export function carveSeep(y,d,z){
   if(!seepActive(z))return y
   const {x,width,fade,level}=seepBed(z),p=abs(d-x)
   if(p>width+1.36||fade<.002)return y
-  const near=(1-smooth(width*.65,width+1.27,p))*fade
+  const near=max((1-smooth(width*.65,width+1.27,p))*fade,
+   (1-smooth(width+.34,width+1.23,p))*smooth(.15,.48,fade))
   const bath=.13*firstPool(z)+.16*secondPool(z)
   const bed=min(y,level-.186-.091*cos(z*.31+d*1.7)-(.123+bath)*(1-smooth(.08,width,p)))
   const down=y+(bed-y)*near
   const profile=1-.33*(d<x?firstPool(z)+secondPool(z):0.)
-  const shoulder=smooth(width*.53,width*1.03,p)*(1-smooth(width*1.24,width+1.16,p))*fade*profile
+  const shoulder=smooth(width+.34,width+.80,p)*(1-smooth(width+.88,width+1.26,p))*fade*profile
   return down+max(0,level+.107+.092*sin(z*.61+d*.3)-down)*shoulder
+}
+// Keep the real rill's central flow lane clear of independent procedural
+// rocks. A large blocking boulder is placed on the nearest safe bank
+// instead of drawing water through its opaque mass. Small river stones
+// become submerged gravel. The explicitly authored eddy stones remain.
+export function seatRillRock(x,y,z,rx,ry,rz,kind,seat,{path,limit,groundY}){
+ if((kind!==1&&kind!==26)||seat==='attached'||z+rz<START||z-rz>END||
+   seepEddyStones.some(e=>abs(x-e.x)<.0001&&abs(z-e.z)<.0001))return [x,y,z]
+ let left=Infinity,right=-Infinity,blocked=false,level=Infinity
+ for(const q of [-1,-.75,-.5,-.25,0,.25,.5,.75,1]){
+  const zz=z+q*rz*1.12
+  if(!seepActive(zz))continue
+  const s=seepBed(zz)
+  if(s.fade<.34)continue
+  const mid=path(zz)+s.x,w=s.width*.62+.075
+  // The rough ring can protrude beyond its nominal radius.
+  const r=rx*1.38*Math.sqrt(max(.10,1-q*q*.86))
+  left=min(left,mid-w-r);right=max(right,mid+w+r)
+  if(x+r>mid-w&&x-r<mid+w&&y+ry*1.19>s.level-.045){blocked=true;level=min(level,s.level)}
+ }
+ if(!blocked)return [x,y,z]
+ if(rx<.34&&ry<.37)return [x,min(y,level-1.30*ry-.08),z]
+ const safe=left-path(z)>limit(z)+rx*1.25+.27
+ const X=safe&&abs(x-left)<=abs(right-x)?left:right
+ const bed=groundY(X,z),offset=min(ry*.18,max(-ry*.78,y-groundY(x,z)))
+ return [X,bed+offset,z]
 }
 // Submerged gravel needs a rounded upper face, not seven concentric rings.
 function rillPebble(m,[x,y,z],radius,stretch,height,yaw,shade,phase,groundY){
@@ -74,6 +101,7 @@ function rillPebble(m,[x,y,z],radius,stretch,height,yaw,shade,phase,groundY){
 export function mossSeep(m,base,span,{path,groundY,random}){
  const begin=max(base,START),end=min(base+span,END)
  if(end-begin<.01)return 0
+ const firstFace=m.m
  const R=random(578702+base*771),resolution=10,n=Math.ceil((end-begin)*9)
  const pose=(z,s)=>{
   const {x,width,level}=seepBed(z)
@@ -133,9 +161,10 @@ export function mossSeep(m,base,span,{path,groundY,random}){
    if(height>.08&&height<.86)
      m.rock([x,g-.035,z],radius,height,radius*.80,26,.79,9,0,'outcrop')
  }
- const small=random(893471+base*2153)
+ const small=random(893471+base*2153),gravelBudget=max(0,13900-(m.m-firstFace)/3)
  for(const [mid,spread,skew] of [[268.9,1.53,-.17],[276.85,1.45,.26]]){
    if(mid<begin||mid>=end)continue
+   const poolStart=m.m
    for(let j=0;j<94;j++){
      const z=mid+(small()-.5)*2*spread
      const u=skew+(small()-.5)*1.41
@@ -144,8 +173,12 @@ export function mossSeep(m,base,span,{path,groundY,random}){
      const r=(.023+small()**2*.089)*(1+.32*(1-abs(u)))
      if(room<r*.78+.048||room>.58)continue
      p[1]=g-.023
-     rillPebble(m,p,r,.73+small()*.52,r*(.57+small()*.22),small()*Math.PI,
-       .71+small()*.48,small()*Math.PI*2,groundY)
+     const stretch=.73+small()*.52,height=r*(.57+small()*.22),yaw=small()*Math.PI,
+       shade=.71+small()*.48,phase=small()*Math.PI*2
+     // The clearer bed accepts more gravel samples; retain a bounded
+     // triangle budget for both pools instead of piling on extra geometry.
+     if((m.m-poolStart)/3+18>gravelBudget/2)continue
+     rillPebble(m,p,r,stretch,height,yaw,shade,phase,groundY)
    }
  }
  return kept

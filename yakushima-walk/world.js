@@ -45,7 +45,7 @@ import {arrivalGarden} from './arrival-garden.js?v=20261218.3'
 import {ravineTerrace,steepRoot} from './ravine-profile.js?v=20261218.3'
 import {dressFordBank} from './ford-bedrock.js?v=20261219.1'
 import {treadRoots,compactCedarRib,finishedGroveRunner,groundGroveRunner} from './forest-tread.js?v=20261224.2'
-import {carveSeep,seepDepth,mossSeep} from './moss-seep.js?v=20261224.2'
+import {carveSeep,seepDepth,mossSeep,seatRillRock} from './moss-seep.js?v=20261224.2'
 import {stoneWalk,kusugawaSegment} from './kusugawa-stonework.js?v=20261219.1'
 
 import {placeNamedTree,namedTreePlaque} from './named-trees.js?v=20261218.3'
@@ -207,6 +207,7 @@ export class Mesh {
   rock([x,y,z],rx,ry,rz,kind=ROCK,shade=1,detail=7,rim=0,seat='ground') {
     if(seat==='climb-outcrop')
       return packClimbOutcrop(this,x,z,rx,ry,rz,kind,shade,detail,rim,{groundY,path,limit})
+    ;[x,y,z]=seatRillRock(x,y,z,rx,ry,rz,kind,seat,{path,limit,groundY})
     // Pebbles sit on earth or on the actual riverbed, never on the water.
     // For exposed ledges and fording steps, preserve the crown and bury
     // the existing lower profile instead of lowering the walking surface.
@@ -220,6 +221,14 @@ export class Mesh {
       abs(x-path(z))>limit(z)+rx*.56+.42&&
       bed-min(groundY(x-rx*.75,z),groundY(x+rx*.75,z),
         groundY(x,z-rz*.72),groundY(x,z+rz*.72))>.23+ry*.29
+    // A loose stone over a steep dry triangle edge must read as part
+    // of the bank. The earlier large-rock-only rule missed small spalls
+    // (including two metre-scale downhill gaps at the bridge and ford).
+    const steepSpall=seat==='ground'&&kind===ROCK&&rx>.085&&rx<.75&&ry<.82&&
+      abs(x-path(z))>limit(z)+rx+.12&&!wetBank(x-path(z),z,.12)&&
+      max(groundY(x-rx*.9,z),groundY(x+rx*.9,z),groundY(x,z-rz*.9),groundY(x,z+rz*.9))-
+      min(groundY(x-rx*.9,z),groundY(x+rx*.9,z),groundY(x,z-rz*.9),groundY(x,z+rz*.9))>
+        .32+rx*.35
     // The toe-facing bank contains small granite spalls well above
     // the stream. A spherical underside on the steep downhill face
     // looks suspended despite a buried uphill centre. Seat all of
@@ -300,6 +309,11 @@ export class Mesh {
           const uplift=max(0,bed-g-.38);
           if(uplift>.05)p[1]=min(p[1],g+.32+ry*(.38+.24*max(.0,f)))
         }
+        if(steepSpall){
+          const g=groundY(p[0],p[2])
+          const crown=smooth(-.05,.86,f)*(.80+.20*sin(a*3+.66*seed)**2)
+          p[1]=min(p[1],g-.052+(.18+.49*ry)*crown)
+        }
         if(softened>.001){
           const q=seatMossStone(p,[x,y,z],f,ry,softened,groundY)
           p[0]=q[0];p[1]=q[1];p[2]=q[2]
@@ -309,6 +323,12 @@ export class Mesh {
           p[0]=q[0];p[1]=q[1];p[2]=q[2]
         }
         let n=unit((width*dx+j)/rx,(f+j)/ry,(width*dz-j)/rz)
+        if(steepSpall){
+          const g=unit(groundY(p[0]-.045,p[2])-groundY(p[0]+.045,p[2]),.09,
+            groundY(p[0],p[2]-.045)-groundY(p[0],p[2]+.045))
+          const a=.55-.21*smooth(.18,.9,f)
+          n=unit(mix(n[0],g[0],a),mix(n[1],g[1],a),mix(n[2],g[2],a))
+        }
         if(sevenStep)n=sevenStoneNormal(n,seed,z,rx)
         this.point(p,n,kind,shade*(.70+.3*f)*(stained?soilStainedStone(seed,f):1),seed,f)
         if(rim&&f>.24&&f<.99&&sin(a*3.7+k/2+seed)>-.38)etched.push([p,n])
