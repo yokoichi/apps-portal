@@ -1669,6 +1669,16 @@ void main(){
     vec3 metal=mix(vec3(.374,.399,.367),vec3(.651,.704,.667),abrasion);
     base=mix(metal,vec3(.332,.346,.296),oxide*.55);
     gloss=.47;wetness=.10+.27*oxide;rough=.34+.25*oxide;
+  } else if(kind==91){
+    // The white adhesive tags on the actual hut are not legible at
+    // trail distance; low-contrast aged ink, not fictitious instructions.
+    float fiber=.55*fine.r+.45*tile.g;
+    float vertical=smoothstep(.22,.38,uv.x)*(1.-smoothstep(.62,.80,uv.x));
+    float rows=1.-smoothstep(.035,.13,abs(fract(uv.y*12.+.12)-.5));
+    float faded=vertical*rows*smoothstep(.28,.70,fiber);
+    base=mix(vec3(.67,.665,.598),vec3(.79,.765,.69),fiber);
+    base=mix(base,vec3(.36,.37,.34),faded*.28);
+    rough=.90;wetness=.12;gloss=.025;
   } else if(kind==63||kind==65||kind==67||kind==68){
     float slot=kind==63?2.:kind==65?3.:kind==67?4.:5.;
     float label=texture(lettering,vec2(kind==63?1.-uv.x:uv.x,(slot+1.-uv.y)/8.)).a;

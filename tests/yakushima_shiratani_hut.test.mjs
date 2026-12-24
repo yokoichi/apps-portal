@@ -89,3 +89,30 @@ test('a weathered concrete apron connects the doorway and shelf and stops before
  assert.equal(surface,6)
  assert(buried>=12&&new Set(edges.map(n=>n.toFixed(2))).size===3,JSON.stringify({edges,buried}))
 })
+
+test('Official hut reference: dark recessed door transom and attached faded vertical labels are present',()=>{
+ const m=new Mesh(42);hutGeometry(m,{path,floor,groundY})
+ const {vertices:v,indices:f}=m.pack(),z0=222.75,x0=path(z0)+6.20,y0=floor(z0)-.055
+ const local=i=>{const [x,y,z]=v.subarray(i*10,i*10+3);return [.5224*(x-x0)-.8527*(z-z0),y-y0,.8527*(x-x0)+.5224*(z-z0),v[i*10+6]]}
+ let glass=0,paper=0
+ for(let i=0;i<v.length/10;i++){
+  const a=local(i)
+  if(a[3]===62&&a[0]>-2.06&&a[0]<-1.06&&a[1]>2.12&&a[1]<2.53)glass++
+  if(a[3]===91)paper++
+ }
+ assert(glass>=12&&paper>=16)
+ function ray(u,h){
+  let hit=null,best=999
+  for(let j=0;j<f.length;j+=3){
+   const [a,b,c]=[f[j],f[j+1],f[j+2]].map(local)
+   const [ax,ay,az,k]=a,ux=b[0]-ax,uy=b[1]-ay,vx=c[0]-ax,vy=c[1]-ay,det=ux*vy-uy*vx
+   if(Math.abs(det)<1e-8)continue
+   const s=((u-ax)*vy-(h-ay)*vx)/det,t=(ux*(h-ay)-uy*(u-ax))/det
+   if(s<0||t<0||s+t>1)continue
+   const d=az+s*(b[2]-az)+t*(c[2]-az)
+   if(d<best){best=d;hit=k}
+  }
+  return hit
+ }
+ assert.equal(ray(-1.57,2.31),62,'transom opening is real glass, not plaster')
+})

@@ -1,6 +1,6 @@
 // A weathered shelter in the woods. The official photograph is a
 // visual reference, not a texture. This is exterior-only artwork.
-const WOOD=3,ROOF=11,IRON=22,CONCRETE=60,PLASTER=61,GLASS=62,SIGN=63,SOFFIT=78,ALUMINUM=81
+const WOOD=3,ROOF=11,IRON=22,CONCRETE=60,PLASTER=61,GLASS=62,SIGN=63,SOFFIT=78,ALUMINUM=81,NOTICE=91
 const width=5.6,depth=4.32,s=.5224,c=.8527
 export function hutGeometry(m,{path,floor,groundY}){
   const z=222.75,x=path(z)+6.20,base=floor(z)-.055
@@ -39,11 +39,18 @@ export function hutGeometry(m,{path,floor,groundY}){
   wall(-.65,1.58,.81,2.20)
   wall(2.50,1.58,.59,2.20)
   wall(.61,.61,3.31,.40)
-  wall(.22,2.33,4.70,.54)
+  // The park reference shows a dark transom above the sliding entrance,
+  // distinct from the opaque facade. Leave its real narrow opening.
+  wall(.78,2.33,3.58,.54)
+  wall(-1.57,2.56,1.12,.08)
+  wall(-1.57,2.075,1.12,.066)
   // Split the lower strip for the doorway; the room is not traversable.
-  box(-1.57,1.17,front+.133,1.03,2.03,.026,GLASS,.36)
-  box(-1.57,2.19,front+.019,1.16,.062,.267,IRON,.77)
-  for(const u of [-2.126,-1.567,-1.037])box(u,1.20,front+.014,.051,2.09,.185,IRON,.76)
+  box(-1.57,1.10,front+.133,1.03,1.88,.026,GLASS,.36)
+  box(-1.57,2.315,front+.112,1.015,.32,.026,GLASS,.38)
+  for(const h of [2.125,2.516])box(-1.57,h,front+.011,1.125,.040,.161,IRON,.83)
+  for(const u of [-2.126,-1.037])box(u,2.316,front+.015,.043,.426,.158,IRON,.78)
+  box(-1.57,2.065,front+.019,1.16,.062,.267,IRON,.77)
+  for(const u of [-2.126,-1.567,-1.037])box(u,1.12,front+.014,.051,1.94,.185,IRON,.76)
   box(-1.30,1.13,front-.092,.034,.17,.039,IRON,.93)
   // A rain-worn two-pane window and a narrower second pane.
   for(const [u,w,h,y] of [[1.07,2.35,1.04,1.49]]){
@@ -61,7 +68,14 @@ export function hutGeometry(m,{path,floor,groundY}){
     for(const t of [-.5,.5])
       box(u,y+t*h,front-.097,w+.022,.029,.012,ALUMINUM,t>0?.78:.94)
     box(u,y-h*.54,front-.042,w+.155,.070,.27,CONCRETE,.96)
+    // Two pale vertical notices adhere to the wired panes in the
+    // official photo. Keep the writing visually weathered and unreadable
+    // rather than inventing a hiking or facility instruction.
+    box(u-w*.32,y+.026,front+.086,.047,.38,.003,NOTICE,.96)
+    box(u+w*.34,y-.116,front+.060,.048,.35,.003,NOTICE,.91)
   }
+  for(const [u,h,w,d,light] of [[-.26,1.54,.095,.186,.86],[.18,1.56,.084,.184,.91]])
+    box(u,h,front-.010,w,d,.006,NOTICE,light)
   // Low concrete roof slab, dark trim, rainwater drip line and the
   // separate shaded ledge over the left entry.
   box(0,2.733,.032,width+.58,.147,depth+.64,CONCRETE,1.04,-.035,SOFFIT)
@@ -77,6 +91,11 @@ export function hutGeometry(m,{path,floor,groundY}){
   for(const v of [-.318,-.106,.106,.318])box(alcove,1.075,alcoveV+v,.185,1.24,.100,PLASTER,.96)
   for(const h of [.599,.815,1.031,1.247,1.463,1.657])
     box(alcove,h,alcoveV,.182,.077,.63,PLASTER,.91)
+  // A small sheltered timber shelf beneath the open ventilation blocks.
+  box(-2.27,.721,front-.37,.51,.054,.49,WOOD,.77)
+  box(-2.27,.352,front-.37,.50,.041,.43,WOOD,.72)
+  for(const u of [-2.49,-2.06])for(const v of [front-.57,front-.17])
+    box(u,.365,v,.058,.70,.058,WOOD,.74)
   // Scuffed rainwater conduit follows the foot of the pale outside wall.
   const line=[center(.47,.292,front-.039),center(1.54,.278,front-.052),center(2.29,.272,front-.039)]
   m.tube(line,[.025,.026,.026],IRON,7,.93,0,5.97)
