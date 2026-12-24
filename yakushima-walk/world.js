@@ -1,3 +1,4 @@
+import {packWornLitter} from './worn-litter.js?v=20261224.1'
 import {boardTopForFastener,packDeckFastener} from './deck-fastener.js?v=20261224.1'
 import {groundBushCandidate,packGroundBush} from './ground-bush-shoot.js?v=20261224.1'
 import {seatVisibleTrunk} from './fallen-trunk-seating.js?v=20261224.1'
@@ -1757,6 +1758,7 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null,branchOrigin=n
     forest(m,base)
     litter(m,base)
     packGroveLeafPockets(m,base,SPAN,{path,limit,groundY,wetBank,random})
+    packWornLitter(m,base,SPAN,{path,limit,groundY,wetBank,random})
     waterways(m,base)
     shelterSprigs(m,base)
     dressFordBank(m,base,SPAN,{path,groundY,wetBank,random})
