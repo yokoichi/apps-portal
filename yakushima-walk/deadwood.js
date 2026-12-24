@@ -9,8 +9,10 @@ const motifs=[
   [284.1, 2.86,0, .15,1.09],
   // Clear shoulder: the previous position threaded the hollow through a boulder.
   [299.20, -3.00,1,.88,1.02],
-  [309.6,-2.60,1, .68,.94],
-  [352.8, 3.10,1,-.53,1.07],
+  // The previous log crossed a root and granite shoulder. The new
+  // position was selected against their actual indexed faces.
+  [311.35,-3.24,1, 1.35,.94],
+  [353.10, 3.52,1,-.70,1.07],
   [431.6,-2.92,0, .73,.95],
   [498.32,-2.91,3,1.28,.97]
 ]

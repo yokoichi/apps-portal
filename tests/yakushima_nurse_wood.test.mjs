@@ -140,3 +140,40 @@ test('log seedlings have a fine petiole, curved shade leaves and subdued vertex 
   assert.ok(v[i+13][1]>(v[i+12][1]+v[i+14][1])*.5+.002,'blade curls along both edges')
  }
 })
+
+test('the two other hollow nurse logs clear actual rock and woody faces across their whole open mouths', async()=>{
+ const fs=await import('node:fs')
+ const {decodeFlora}=await import('../yakushima-walk/flora-fit.js')
+ const {unpackYakusugi}=await import('../yakushima-walk/yakusugi-history.js')
+ const {unpackNamedTrees}=await import('../yakushima-walk/named-trees.js')
+ const read=n=>{const b=fs.readFileSync(new URL('../yakushima-walk/'+n,import.meta.url));return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}
+ const natives=decodeFlora(read('flora/understory.ylf')),roots=await unpackYakusugi(read('flora/yakusugi-history.ykz')),named=await unpackNamedTrees(read('flora/named-yakusugi.ykz'))
+ const solids=new Set([0,1,2,8,10,14,20,23,26,30,31,35,36,37,38,41,42,43,44,47,52,66,73,76,79])
+ const targets=deadwoodSites.filter(s=>s.kind===1&&s.z>=308)
+ assert.equal(targets.length,2)
+ for(const s of targets){
+  const samples=[]
+  for(const z of [-1.39,-1.10,-.75])for(const u of [-.13,0,.13]){
+   const x=.14-.33*Math.sin(((z+1.42)/2.91)*Math.PI*.92)+u
+   const xx=path(s.z)+s.d+(Math.cos(s.a)*x-Math.sin(s.a)*z)*s.s
+   const zz=s.z+(Math.sin(s.a)*x+Math.cos(s.a)*z)*s.s
+   samples.push({x:xx,z:zz,rise:0})
+  }
+  const i=Math.floor(s.z/SPAN)
+  for(const j of [i-1,i,i+1]){
+   const {vertices:v,indices:f}=chunk(j,natives,roots,named)
+   for(let k=0;k<f.length;k+=3){
+    const a=f[k]*STRIDE,b=f[k+1]*STRIDE,c=f[k+2]*STRIDE
+    if(!solids.has(v[a+6]))continue
+    const [x,y,z]=v.subarray(a,a+3),[r,t,u]=v.subarray(b,b+3),[p,q,w]=v.subarray(c,c+3)
+    const den=(r-x)*(w-z)-(u-z)*(p-x)
+    if(Math.abs(den)<1e-7)continue
+    for(const a of samples){
+     const b=((a.x-x)*(w-z)-(a.z-z)*(p-x))/den,c=((r-x)*(a.z-z)-(u-z)*(a.x-x))/den
+     if(b>=0&&c>=0&&b+c<=1)a.rise=Math.max(a.rise,y+b*(t-y)+c*(q-y)-groundY(a.x,a.z))
+    }
+   }
+  }
+  assert(samples.every(q=>q.rise<.18),JSON.stringify({site:s,samples}))
+ }
+})
