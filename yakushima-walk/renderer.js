@@ -49,7 +49,7 @@ import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js
 import {canopyVisible} from './forest-sides.js?v=20261224.2'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
 import {random,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=20261224.2'
-import {skyVertex,skyFragment,vertex,depthFragment,fragment,waterFragment,finishFragment,forestVolumeFragment} from './shaders.js?v=20261221.2'
+import {skyVertex,skyFragment,vertex,depthFragment,opaquePreFragment,fragment,waterFragment,finishFragment,forestVolumeFragment} from './shaders.js?v=20261221.2'
 import {loadMaterials,surfaceDetailNear} from './materials.js?v=20261218.3'
 import {mossMicroTile} from './micro-material.js?v=8'
 import {HERO_Z,heroNear,loadHero} from './hero-assets.js?v=9'
@@ -219,6 +219,9 @@ export function createRenderer(canvas) {
   const finish=program(gl,skyVertex,finishFragment)
   let optics=null,spray=null,drops=null,coatTier=null,warmStep=false
   const parallelShaders=gl.getExtension('KHR_parallel_shader_compile')
+  const opaquePrePipeline=deferredProgram(gl,parallelShaders,vertex(),opaquePreFragment)
+  let opaquePre=null,opaquePreQueued=false
+
   const volumePipeline=deferredProgram(gl,parallelShaders,skyVertex,forestVolumeFragment)
   const airPipeline=deferredProgram(gl,parallelShaders,airVertex,airFragment)
   const sprayPipeline=deferredProgram(gl,parallelShaders,sprayVertex,sprayFragment)
@@ -1175,6 +1178,12 @@ export function createRenderer(canvas) {
       if(parallelShaders)for(const job of jobs)job.start()
       else jobs.forEach((job,i)=>setTimeout(()=>idle(job.start),i*180))
     }
+    if(!opaquePreQueued&&!phone&&z>211&&z<410){
+      opaquePreQueued=true
+      if(parallelShaders)opaquePrePipeline.start()
+      else if(typeof requestIdleCallback==='function')requestIdleCallback(opaquePrePipeline.start,{timeout:620})
+      else setTimeout(opaquePrePipeline.start,120)
+    }
     if(surfaceDetailNear(z))detailsReady()
     if(z>45&&z<94)boardReady()
     localProbes.prepare(z)
@@ -1239,55 +1248,74 @@ export function createRenderer(canvas) {
     gl.uniform1f(terrain.u.graniteMix,assetFade(graniteAt,700))
     gl.uniform1f(terrain.u.boardMix,assetFade(boardAt,600))
     gl.uniform1f(terrain.u.probeMix,assetFade(lit,410))
-    const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
     const water=[]
-    for(const i of sorted) {
-      const dz=i*SPAN+SPAN*.5-z
-      if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
-      const m=cache.get(i)
-      if(m.opaqueCuts)paintVisibleTerrain(m,eye,F,R,U,focal*h/w,focal)
-      else paint(m)
-      if(m.water&&visibleBounds(m.waterBounds,eye,F,R,U,focal*h/w,focal))water.push(m)
-      for(const tile of forest.get(i)??[])
-        if(canopyVisible(tile.bounds,eye,F,R,U,focal*h/w,focal))paint(tile.mesh)
-    }
-    const seedVisible=entryFarSeedMesh&&z<20&&!cache.has(3)&&!farPreviews.has(3)&&
-      (84-z)*ca>36-Math.abs(sa)*14
-    if(farPreviews.size||seedVisible){
-      gl.uniform1f(terrain.u.farPreview,1)
-      if(seedVisible)paint(entryFarSeedMesh)
-      for(const [i,preview] of farPreviews){
-        const dz=(i+.5)*SPAN-z
-        if(dz*ca>36-Math.abs(sa)*14&&Math.abs(dz)<92)paint(preview.mesh)
+    const submitOpaque=(shader,collectWater)=>{
+      const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
+      for(const i of sorted) {
+        const dz=i*SPAN+SPAN*.5-z
+        if(Math.abs(dz)>61 || dz*ca < -19-Math.abs(sa)*34)continue
+        const m=cache.get(i)
+        if(m.opaqueCuts)paintVisibleTerrain(m,eye,F,R,U,focal*h/w,focal)
+        else paint(m)
+        if(collectWater&&m.water&&visibleBounds(m.waterBounds,eye,F,R,U,focal*h/w,focal))water.push(m)
+        for(const tile of forest.get(i)??[])
+          if(canopyVisible(tile.bounds,eye,F,R,U,focal*h/w,focal))paint(tile.mesh)
       }
-      gl.uniform1f(terrain.u.farPreview,0)
-    }
-    const nearest=[...detail.keys()].sort((x,y)=>Math.abs(DETAIL_SPAN*(x+.5)-z)-Math.abs(DETAIL_SPAN*(y+.5)-z))
-    for(const i of nearest){
-      const dz=DETAIL_SPAN*(i+.5)-z
-      if(dz*ca < -8-Math.abs(sa)*11)continue
-      const near=detail.get(i)
-      if(near&&visibleBounds(near.bounds,eye,F,R,U,focal*h/w,focal))paint(near)
-    }
-    for(const layer of plantLayers)for(const parts of layer.tiles.values())for(const mesh of parts)
-      if(visibleBounds(mesh.bounds,eye,F,R,U,focal*h/w,focal))paint(mesh)
-    if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
-    for(const [site,mesh] of deadwood)if((site.z-z)*ca>-6-Math.abs(sa)*5)paint(mesh)
-    for(const [i,o] of flora)if(o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12)paint(o.mesh)
-    if(mountains&&(summitIsTerrain?readyRidge(z):fallbackRidge(z))){
-      if(mountains.sections){
-        gl.bindVertexArray(mountains.vao)
-        let start=0,count=0
-        for(const range of mountains.sections){
-          if(!visibleRelief(range,eye,F,R,U,focal*h/w,focal))continue
-          if(count&&range.first===start+count){count+=range.count;continue}
-          if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*start)
-          start=range.first;count=range.count
+      const seedVisible=entryFarSeedMesh&&z<20&&!cache.has(3)&&!farPreviews.has(3)&&
+        (84-z)*ca>36-Math.abs(sa)*14
+      if(farPreviews.size||seedVisible){
+        gl.uniform1f(shader.u.farPreview,1)
+        if(seedVisible)paint(entryFarSeedMesh)
+        for(const [i,preview] of farPreviews){
+          const dz=(i+.5)*SPAN-z
+          if(dz*ca>36-Math.abs(sa)*14&&Math.abs(dz)<92)paint(preview.mesh)
         }
-        if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*start)
-      }else paint(mountains)
-      if(summitTrees)paint(summitTrees)
+        gl.uniform1f(shader.u.farPreview,0)
+      }
+      const nearest=[...detail.keys()].sort((x,y)=>Math.abs(DETAIL_SPAN*(x+.5)-z)-Math.abs(DETAIL_SPAN*(y+.5)-z))
+      for(const i of nearest){
+        const dz=DETAIL_SPAN*(i+.5)-z
+        if(dz*ca < -8-Math.abs(sa)*11)continue
+        const near=detail.get(i)
+        if(near&&visibleBounds(near.bounds,eye,F,R,U,focal*h/w,focal))paint(near)
+      }
+      for(const layer of plantLayers)for(const parts of layer.tiles.values())for(const mesh of parts)
+        if(visibleBounds(mesh.bounds,eye,F,R,U,focal*h/w,focal))paint(mesh)
+      if(hero&&Math.abs(HERO_Z-z)<29&&(HERO_Z-z)*ca>-9-Math.abs(sa)*6)paint(hero)
+      for(const [site,mesh] of deadwood)if((site.z-z)*ca>-6-Math.abs(sa)*5)paint(mesh)
+      for(const [i,o] of flora)if(o.mesh&&(FLORA_SPAN*(i+.5)-z)*ca>-9-Math.abs(sa)*12)paint(o.mesh)
+      if(mountains&&(summitIsTerrain?readyRidge(z):fallbackRidge(z))){
+        if(mountains.sections){
+          gl.bindVertexArray(mountains.vao)
+          let start=0,count=0
+          for(const range of mountains.sections){
+            if(!visibleRelief(range,eye,F,R,U,focal*h/w,focal))continue
+            if(count&&range.first===start+count){count+=range.count;continue}
+            if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*start)
+            start=range.first;count=range.count
+          }
+          if(count)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,4*start)
+        }else paint(mountains)
+        if(summitTrees)paint(summitTrees)
+      }
     }
+    // Dense moss woodland only: prefill conservatively biased depth for
+    // actual solid surfaces, not cutout/dithered leaves. The regular
+    // shade pass still uses its ordinary LESS depth and original order.
+    if(!low&&z>240&&z<410&&!view.capture){
+      if(!opaquePre)opaquePre=opaquePrePipeline.get()
+      if(opaquePre){
+        viewUniforms(opaquePre);gl.uniform3fv(opaquePre.u.eye,eye)
+        gl.colorMask(false,false,false,false)
+        gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(0,2)
+        submitOpaque(opaquePre,false)
+        gl.disable(gl.POLYGON_OFFSET_FILL);gl.colorMask(true,true,true,true)
+        // All other uniforms and texture bindings remain attached to
+        // the original program. The bias preserves previous tie ordering.
+        viewUniforms(terrain)
+      }
+    }
+    submitOpaque(terrain,true)
     // Late sky means the volume shader shades only background pixels.
     // Run it before copying the opaque buffers for the stream optics.
     gl.bindVertexArray(null)

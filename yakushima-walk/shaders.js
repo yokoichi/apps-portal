@@ -193,6 +193,20 @@ void main(){
   gl_Position=vec4(dot(rel,rightDir)*lens.x,dot(rel,upDir)*lens.y,z*1.000042-.11999,z);`}
 }`
 }
+// Conservative opaque-only camera depth. Cutout and distance-dithered
+// geometry remains solely in the normal color pass. Offset is applied
+// in the renderer; visible triangles retain the original depth test.
+export const opaquePreFragment = `#version 300 es
+precision highp float;
+flat in int kind;
+out vec4 pixel;
+void main(){
+  if(kind==5||kind==6||kind==13||kind==25||kind==40||
+     (kind>=18&&kind<=23)||kind==28||kind==56||kind==57||
+     kind==4||kind==24||kind==27||kind==75)discard;
+  pixel=vec4(0.,0.,0.,1.);
+}
+`
 export const depthFragment = `#version 300 es
 precision highp float;
 in vec2 uv;
