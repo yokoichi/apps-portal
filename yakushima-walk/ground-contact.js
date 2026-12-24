@@ -60,6 +60,17 @@ vec2 objectContact(vec3 p,float offset,float dist){
   w*=reach*available;
   return vec2(mix(1.,baked.r,w),w*baked.g*(1.-baked.r));
 }
+// Elevation-based finish on low shoulders of actual ground-bound
+// rocks. Missing height data disables it rather than staining air.
+float groundSkirt(vec3 p,float offset){
+  if(contactMix<.003||abs(offset)>3.)return 0.;
+  float row=p.z<210.?(p.z-12.)*2.:p.z<340.?396.+(p.z-210.)*4.:916.+(p.z-340.)*2.;
+  vec2 st=vec2((32.+offset*5.)/64.,(277.5+row)/float(textureSize(skyAccess,0).y));
+  float code=texture(skyAccess,st).b;
+  float known=smoothstep(.006,.026,code)*(1.-smoothstep(.974,.994,code));
+  float h=p.y-(contactDatum(p.z)+18.*code-9.);
+  return contactMix*known*(1.-smoothstep(.26,.66,h));
+}
 float contactMoisture(vec3 p,float offset,float dist){
   float w=contactMix*(1.-smoothstep(1.10,1.42,abs(offset)))*(1.-smoothstep(16.,29.,dist));
   if(w<.003||p.z<145.||p.z>411.)return 0.;

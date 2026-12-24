@@ -31,6 +31,7 @@ import {cedarBarkGLSL} from './cedar-bark-fissures.js?v=20261224.1'
 import {canopySkyGapGLSL} from './canopy-sky-gap.js?v=20261224.1'
 import {mossFiberGLSL} from './moss-fiber-light.js?v=20261224.1'
 import {layeredAirGLSL} from './layered-air.js?v=20261224.1'
+import {weatheredPebbleGLSL} from './weathered-pebbles.js?v=20261224.1'
 import {pebbleContactGLSL} from './pebble-contact.js?v=20261221.1'
 import {groveLeafGLSL} from './grove-leaf-shade.js?v=20261221.1'
 import {summitStoneGLSL} from './summit-stone-skin.js?v=20261221.0'
@@ -224,6 +225,7 @@ ${entryDeckRainGLSL}
 ${satsukiDeckGLSL}
 ${groveLeafGLSL}
 ${pebbleContactGLSL}
+${weatheredPebbleGLSL}
 ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}${rainTrackGLSL}${rillGraniteGLSL}
@@ -2242,6 +2244,24 @@ void main(){
     base*=mix(vec3(1.),vec3(.53,.61,.55),pebblePatina);
     rough=mix(rough,.77,pebblePatina*.57);
     gloss*=1.-.47*pebblePatina;
+  }
+  if((kind==20||kind==1||kind==8)&&dist<25.){
+    float localPath=(4.*sin(p.z*.071)-1.65*sin(p.z*.139)+6.*sin(p.z*.034))*
+      (1.-smoothstep(17.,53.,p.z)*(1.-smoothstep(90.,123.,p.z)))*(1.-smoothstep(502.,544.,p.z));
+    float offset=p.x-localPath;
+    float footprint=kind==20?1.:(1.-smoothstep(1.46,2.82,abs(offset)));
+    float bed=kind==20?1.:groundSkirt(p,offset);
+    float amount=dryPebbleWeight(p.z,dist)*(1.-moss*.83)*footprint*bed*(kind==8?.36:kind==1?.56:.86);
+    vec3 stain=pebbleColour(uv.x,uv.y,.47*coarse+.31*tile.b+.22*fine.g);
+    // The quarry-like scatter of identical white stones becomes a mix
+    // of weathered biotite granite, soil and occasional exposed quartz.
+    vec3 oxidized=mix(vec3(.62,.62,.53),vec3(.83,.79,.71),stain.x);
+    vec3 mineral=mix(oxidized,vec3(.96,.916,.828),stain.y*.70);
+    float buried=stain.z*(1.-.34*stain.y);
+    base=mix(base,base*mineral,amount*.91);
+    base=mix(base,base*vec3(.76,.74,.67),buried*amount*.61);
+    rough=mix(rough,.70+.12*stain.z,amount*.44);
+    gloss*=1.-amount*buried*.37;
   }
   vec4 bridgeFinish=kind==29?satsukiDeck(p,uv,original,dist,fine,tile):vec4(0.);
   if(bridgeFinish.w>.002){
