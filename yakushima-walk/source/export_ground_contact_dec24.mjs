@@ -30,7 +30,7 @@ const sets=[
  [mossBoughSites,await unpackMossBoughs(read('../flora/moss-boughs.ykz')),placeMossBough],
  [[{z:HERO_Z}],decodeHero(read('../hero/moss-roots.ykm')),x=>x]
 ]
-const solid=new Set([0,1,2,3,7,8,10,11,12,14,15,16,18,20,22,23,26,29,30,31,32,35,36,37,38,41,42,43,44,45,47,52,53,59,60,61,62,63,64,66,69,70,71,72,73,76,78,79,80,81,84,91])
+const solid=new Set([0,1,2,3,7,8,10,11,12,14,15,16,18,20,22,23,26,29,30,31,32,35,36,37,38,41,42,43,44,45,47,52,53,59,60,61,62,63,64,66,69,70,71,72,73,76,77,78,79,80,81,84,91])
 const W=64,H=1309,Z0=12,DX=.20,L=DX*(W-1)/2
 const coords=Array.from({length:H},(_,j)=>j<396?12+j*.5:j<916?210+(j-396)*.25:340+(j-916)*.5)
 for(let tile=0;tile<=22;tile++){

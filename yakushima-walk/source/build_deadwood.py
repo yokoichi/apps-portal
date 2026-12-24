@@ -71,7 +71,7 @@ def mesh(group,label,points,faces,kind,uv=None,levels=0,ratio=1):
         me=bpy.data.meshes.new(name);me.from_pydata(points,[],faces);me.update()
         obj=bpy.data.objects.new(name,me);dst.objects.link(obj)
         me.materials.append(mats[kind]);obj['kind']=kind
-        for f in me.polygons:f.use_smooth=(kind!=WOOD)
+        for f in me.polygons:f.use_smooth=(kind not in (WOOD,ROOTBALL))
         if uv:
             layer=me.uv_layers.new(name='Runtime detail UV')
             for loop in me.loops:layer.data[loop.index].uv=uv[loop.vertex_index]
@@ -398,16 +398,37 @@ def profile(a,k=0):
 for k,(r,w) in enumerate(rings):
     for j in range(n):
         a=j*math.tau/n
-        amp=profile(a,k)*r
+        # Clods break up the smooth outline and face of the original root
+        # ball. Use deterministic low- and mid-frequency variation on the
+        # same closed control cage; all attached roots retain their axes.
+        amp=profile(a,k)*r*(1+.071*math.sin(a*17+.92*k)+.038*math.cos(a*11-1.6*k))
         X=1.10*amp*math.cos(a)
         h=1.04*amp*math.sin(a)+.053*math.sin(a*5+k*.81)
         y=-.783-.26*h+.09*X+w+.065*math.sin(a*3+.65)+.049*math.sin(a*6-.7*k)
         z=.53+h+.052*math.sin(a*2+k*.53)
+        crumb=math.sin(X*19.1+z*11.6)*math.cos(z*18.7-X*6.1)
+        clump=math.sin(X*8.4-z*11.1+.8)*math.cos(z*9.7+X*3.8)
+        y+=(.062*crumb+.083*clump)*math.sin(math.pi*min(1.,r+.02)) + .023*math.sin(a*13+k)
         clod.append((X-.061*r,y,z));uv.append((j/(n-1),k/(len(rings)-1)))
         if k:
             prev=(k-1)*n+j;t=(k-1)*n+(j+1)%n
             faces.append((prev,t,t+n,prev+n))
 mesh(throw,'Soil core split beside the exposed roots',clod,faces,ROOTBALL,uv)
+# Small angular clods are rooted in the exposed windward soil surface.
+# A closed six-point control mesh adds relief without covering the roots
+# or consuming the original larger wood geometry's triangle budget.
+for j in range(18):
+    ring=6+j%3
+    k=(j*7+j//3*2)%n
+    x,y,z=clod[ring*n+k]
+    r=.052+.049*(.5+.5*math.sin(j*4.23))
+    depth=.021+.026*(.5+.5*math.cos(j*3.37))
+    pts=[(x+r,y-.009,z),(x-.82*r,y+.009,z+.14*r),
+         (x,y+.004,z+r*.75),(x+.14*r,y+.009,z-r*.88),
+         (x+.18*r,y-depth,z+.12*r),(x,y+depth,z)]
+    mesh(throw,'Angular soil aggregate %02d'%j,pts,
+         [(0,2,4),(2,1,4),(1,3,4),(3,0,4),(2,0,5),(1,2,5),(3,1,5),(0,3,5)],ROOTBALL)
+
 for j,(a,length,width,branch) in enumerate([
     (-.18,1.39,.176,True),(.48,1.31,.178,True),(1.08,1.31,.219,True),
     (1.68,1.03,.182,False),(2.08,1.12,.191,True),(2.57,1.32,.194,True),

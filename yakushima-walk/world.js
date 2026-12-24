@@ -237,11 +237,11 @@ export class Mesh {
     // A loose stone over a steep dry triangle edge must read as part
     // of the bank. The earlier large-rock-only rule missed small spalls
     // (including two metre-scale downhill gaps at the bridge and ford).
-    const steepSpall=seat==='ground'&&kind===ROCK&&rx>.085&&rx<.75&&ry<.82&&
+    const steepSpall=seat==='ground'&&(kind===ROCK||kind===PEBBLE||kind===GRAVEL)&&rx>.085&&rx<.75&&ry<.82&&
       abs(x-path(z))>limit(z)+rx+.12&&!wetBank(x-path(z),z,.12)&&
       max(groundY(x-rx*.9,z),groundY(x+rx*.9,z),groundY(x,z-rz*.9),groundY(x,z+rz*.9))-
       min(groundY(x-rx*.9,z),groundY(x+rx*.9,z),groundY(x,z-rz*.9),groundY(x,z+rz*.9))>
-        .32+rx*.35
+        (.24+rx*.35)
     // The toe-facing bank contains small granite spalls well above
     // the stream. A spherical underside on the steep downhill face
     // looks suspended despite a buried uphill centre. Seat all of

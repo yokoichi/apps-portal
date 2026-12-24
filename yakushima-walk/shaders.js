@@ -1504,12 +1504,17 @@ void main(){
     float aggregate=smoothstep(.50,.82,.69*breakup+.31*tile.b);
     float settled=smoothstep(.58,.81,.52*coarse+.31*tile.b+.17*fine.g)
       *smoothstep(-.41,.45,N.y);
-    vec3 crumb=mix(vec3(.115,.083,.047),vec3(.321,.257,.174),.38*grains+.49*aggregate);
+    // Dark mineral clods still have visible fibrous soil on the
+    // shaded root plate; do not shade this as polished rubber.
+    float crumbs=n(p.xz*36.+vec2(p.y*15.,p.y*-21.));
+    float flecks=smoothstep(.53,.79,crumbs);
+    vec3 crumb=mix(vec3(.183,.134,.084),vec3(.431,.348,.239),
+      .31*grains+.39*aggregate+.22*flecks);
     base=mix(crumb,vec3(.200,.282,.104)*(.77+.28*tile.g),.85*settled);
-    rough=.86+.07*grains;
+    rough=.94+.055*grains;
     moss=.47*settled;
-    wetness=.21+.25*(1.-aggregate);
-    gloss=.035;
+    wetness=.08+.11*(1.-aggregate);
+    gloss=.007;
   } else if(kind==55){
     if(dot(N,dir)>0.)N=-N;
     // The nurse log opening is an annular shell; the fitted grain is
@@ -2613,6 +2618,7 @@ void main(){
   float falling=smoothstep(22.,31.,p.y)*(1.-smoothstep(35.,43.,p.y));
   vec3 reflectedLeaves=vec3(.26,.34,.176)*grove*windows*falling*(.39+.61*top);
   if(kind==61||kind==78||kind==81)fill+=vec3(.17,.162,.115)*(.63+.37*top);
+  if(kind==77)fill+=vec3(.18,.116,.071)*(.68+.32*top); // bounced earth in root plate recesses
   // Side-facing old wood gets a neutral reflected tone rather than
   // borrowing the saturated green coat of ground moss or young needles.
   bool timberWall=kind==2||kind==14||kind==37||kind==38||kind==42||kind==44||kind==47||kind==64||kind==70||kind==71||kind==79;
@@ -2683,7 +2689,7 @@ void main(){
   }
   float gradeLight=kind==24&&lightness>1.10?.99:lightness;
   vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*gradeLight*gradeLight+windowReflection;
-  bool porous=kind==18||kind==28||kind==43||kind==45||kind==69;
+  bool porous=kind==18||kind==28||kind==43||kind==45||kind==69||kind==77;
   // Porous moss: an optical fiber layer, not wet plastic or self-luminous paint.
   // Respect actual sun visibility, coarse surface normal and underlying color.
   float carpet=porous?1.:smoothstep(.12,.90,moss);
@@ -2723,6 +2729,7 @@ void main(){
   float exposed=clamp((.17+.83*gloss)*(1.-moss*.71)+coat*.61+(leaf?.21:0.),.02,1.);
   if(mature)exposed*=.26+.22*barkWet;
   if(kind==50)exposed*=.54+.43*bladeWet;
+  if(kind==77)exposed*=.07; // earth on a windthrown root plate is matte
   if(leaf)exposed*=1.+treeGap*max(0.,skyBounce)*.23;
   if(kind==6||kind==25||kind==40){
     float optical=kind==6?crownOptics:kind==25?needleOptics:broadleafOptics;

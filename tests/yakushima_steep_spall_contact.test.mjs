@@ -22,3 +22,14 @@ test('loose granite spalls on steep banks have no hanging skirt and a shallow in
   assert(q.crown<=.22+.55*q.ry,JSON.stringify(q))
  }
 })
+test('two visible uphill pebbles on the final ascent have grounded downhill rims',()=>{
+ const samples=[[[2.6849392068313813,44.55096792938251,479.58665753999617],.2886812434306399,.3043348117327449,.38992197133433065,20,7],
+ [[1.3897673283880914,43.89275895288053,480.82372704707086],.15555741556466252,.18984020790876124,.12817066749877167,1,5]]
+ for(const [p,rx,ry,rz,k,n] of samples){
+  const m=new Mesh(7282);m.rock(p,rx,ry,rz,k,1,n)
+  const {vertices:v}=m.pack()
+  let worst=-Infinity
+  for(let i=0;i<v.length;i+=10)if(v[i+9]<-.07)worst=Math.max(worst,v[i+1]-groundY(v[i],v[i+2]))
+  assert(worst<=.06,JSON.stringify({p,k,worst}))
+ }
+})

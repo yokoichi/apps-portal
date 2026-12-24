@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto'
 import {decodeDeadwood,deadwoodSites,bedDeadwood} from '../yakushima-walk/deadwood.js'
 import {groundY} from '../yakushima-walk/world.js'
 import {path,limit} from '../yakushima-walk/trail.js'
-test('refined stump contains fine irregular fracture and does not change the other three deadwood meshes',()=>{
+test('refined stump and windthrow preserve the nurse log and root shelf exactly',()=>{
  const b=readFileSync(new URL('../yakushima-walk/hero/deadwood.ykd',import.meta.url))
  let i=8,hashes=[]
  for(let n=0;n<4;n++){
@@ -14,7 +14,7 @@ test('refined stump contains fine irregular fracture and does not change the oth
  }
  assert.equal(i,b.length)
  assert.notEqual(hashes[0],'07be4dffb80db3d8012f4ab61aef25df6a17dcee7769085151de2922d919eb5e')
- assert.deepEqual(hashes.slice(1),['a775c40c90f074a7b0d510433506851faa287def65cb34eb1319ba5538e3b02a','9cbcb233df295091b1fc542d828ecd208ddd2de853f1c5a7d0d67cb578ae1a9f','2ef159a95c85c13bfcb244b00ea5f5a90d3870f897d03c6026ede62ff37da5c9'])
+ assert.deepEqual(hashes.slice(1),['a775c40c90f074a7b0d510433506851faa287def65cb34eb1319ba5538e3b02a','9cbcb233df295091b1fc542d828ecd208ddd2de853f1c5a7d0d67cb578ae1a9f','aed025659ab78b1850c2369832ce9874797bc96f7d62a79d931293acaa163842'])
  const meshes=decodeDeadwood(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength))
  assert(meshes[0].indices.length/3<3000)
  for(const site of deadwoodSites.filter(s=>s.kind===0)){
