@@ -24,12 +24,14 @@ test('additional sloping moss contact is local to dry visible mature forest, lea
 })
 import {closeDetail} from '../yakushima-walk/world.js'
 import {createHash} from 'node:crypto'
-test('the revised woodland twigs consume the same seeded sequence so all neighboring actual stones remain byte-identical',()=>{
+test('the revised woodland twigs consume the same seeded sequence so neighboring stones retain seeded horizontal positions, shapes and textures',()=>{
  const {vertices:v,indices:f}=closeDetail(39),p=new Map()
  for(let i=0;i<f.length;i+=3){const ids=[f[i],f[i+1],f[i+2]];if(!ids.every(x=>v[x*10+6]===20))continue;for(const id of ids){let s=p.get(id)||new Set();for(const k of ids)s.add(k);p.set(id,s)}}
  let seen=new Set(),clusters=[]
  for(const id of p.keys()){if(seen.has(id))continue;let q=[id],r=[];seen.add(id);while(q.length){let a=q.pop();r.push(a);for(const b of p.get(a))if(!seen.has(b)){seen.add(b);q.push(b)}}if(r.length>=20)clusters.push(r.sort((a,b)=>a-b))}
- const h=createHash('sha256');for(const r of clusters)for(const i of r)h.update(Buffer.from(v.slice(i*10,i*10+10).buffer))
+ // The contact repair changes only height and normals of steep pebbles.
+ // Their topology, original X/Z, material, tint and UV are unchanged.
+ const h=createHash('sha256');for(const r of clusters)for(const i of r){const a=v.subarray(i*10,i*10+10);h.update(Buffer.from(new Float32Array([a[0],a[2],a[6],a[7],a[8],a[9]]).buffer))}
  assert.equal(clusters.length,17)
- assert.equal(h.digest('hex'),'c37fc4a9eff09899edb4a9712060a72fed1b31c9271fbbf597fc0349cbe678ea')
+ assert.equal(h.digest('hex'),'f30c022dded3ad97c61de679991dfb0ce4b210111e62cb72f19072230eb182ca')
 })

@@ -15,14 +15,22 @@ test('only loose dry pebbles on the steep ravine wall are clipped or removed',()
 test('actual wall garnish is local, with all wet geometry and other detailed tiles untouched',async()=>{
  const {closeDetail}=await import('../yakushima-walk/world.js')
  const {createHash}=await import('node:crypto')
- const sha=v=>createHash('sha256').update(Buffer.from(v.buffer,v.byteOffset,v.byteLength)).digest('hex')
+ const sha=v=>{
+   const h=createHash('sha256')
+   for(let j=0;j<v.length;j+=10){
+     const a=v.slice(j,j+10)
+     // Later steep pebble seating may change Y and normals only.
+     h.update(Buffer.from(a[6]===20?new Float32Array([a[0],a[2],a[6],a[7],a[8],a[9]]).buffer:a.buffer))
+   }
+   return h.digest('hex')
+ }
  const actual=closeDetail(4)
  assert.equal(actual.vertices.length/10,4020)
  assert.equal(actual.indices.length/3,5556)
  // The detail tile contains only ground micro-dressing; the waterfall
  // surface and optical flow geometry remain in the untouched main chunk.
  assert(!actual.vertices.filter((n,i)=>i%10===6).some(n=>n===4||n===24||n===27))
- assert.equal(sha(closeDetail(3).vertices),'c7b53d8393b0011bac2ee5af528be21ec329cd78ea9a30b57480d38932c6255e')
+ assert.equal(sha(closeDetail(3).vertices),'2fbf1a090c2976faca4979bac7a0d848fbff95d94830611cca543315e04ed14e')
  // A later, separately tested visible foliage pass replaces 240 old kind-22
  // card triangles with 2000 kind-59 petiole/lamina triangles in tile 5.
  // Retain the prior guard over every non-plant triangle (position, normal,
