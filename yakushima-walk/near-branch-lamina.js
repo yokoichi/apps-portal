@@ -1,3 +1,4 @@
+import {senescentLeaf} from './broadleaf-age.js?v=20261224.1'
 // Replace a few actual low, eye-facing leaf sheets with individual
 // Blender-authored blades growing from attached curved branchlets.
 // At most three sprays per tile; the other cards remain lightweight.
@@ -51,10 +52,10 @@ function blade(m,origin,angle,size,tipRise,roll,tone,variant,free,compact=false)
   for(const k of [a,b,c])normals[k]=add(normals[k],n)
  }
  m.tube([origin,petiole],[.0018,.0015],51,3,tone*.80,0,angle)
- const base=m.n
+ const base=m.n,kind=senescentLeaf(origin,variant,tone)?90:54
  for(let i=0;i<pts.length;i++){
   const [u,t]=profile.uv[i]
-  m.point(pts[i],unit(normals[i]),54,tone*(.89+.16*t-.063*abs(u-.5)*2),u,t)
+  m.point(pts[i],unit(normals[i]),kind,tone*(.89+.16*t-.063*abs(u-.5)*2),u,t)
  }
  for(const [a,b,c] of profile.t)m.tri(base+a,base+b,base+c)
  return 1
