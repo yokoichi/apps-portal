@@ -1,3 +1,4 @@
+import {boardChip,boardRingSamples} from './bridge-board-chips.js?v=20261224.1'
 // Rough-cut cedar at the Shiratani entrance and Satsuki span. The
 // footway's crown, width and station coordinates remain independent.
 const BOARD=29,IRON=22,ENDGRAIN=80
@@ -10,17 +11,18 @@ const normal=(a,b)=>{
 }
 export const boardwalkAt=z=>(z>=-5&&z<17)||(z>=55&&z<=89)
 export function plank(m,{x,y,z,w,d,shade,bend,span}){
-  const b=.013,s=.008,run=[-.5,-.33,.01,.295,.5]
+  const b=.013,s=.008,run=boardRingSamples(z,span)
   const high=(u)=>y+.004*sin(z*28.11)+(.5+u)*bend+.007*cos(u*5.1+z*8.8)
   const J=(u,q)=>.005*sin(z*17.1+u*13.8+q*7.)+.003*cos(z*31.4+u*8.4-q*9.)
   const rings=run.map((u,k)=>{
     const X=x+u*w,Z=z+.014*sin(z*9.5)*u,H=high(u)
-    const edge=k===0||k===4
+    const edge=k===0||k===run.length-1
     const a=Z-d*.5+J(u,-1),c=Z+d*.5+J(u,1)
     const p=(dy,q)=>[X,H+dy,q]
-    return [p(-.11,a+s),p(-.11,c-s),p(-.086,c),p(-b,c),
-      p(0,c-b-(edge?.005:.0)),p(0,a+b+(edge?.006:.0)),
-      p(-b,a),p(-.086,a)]
+    const front=boardChip(z,u,-1,span),back=boardChip(z,u,1,span)
+    return [p(-.11,a+s),p(-.11,c-s),p(-.086,c),p(-b,c-back*.32),
+      p(0,c-b-(edge?.005:.0)-back),p(0,a+b+(edge?.006:.0)+front),
+      p(-b,a+front*.32),p(-.086,a)]
   })
   for(let i=1;i<rings.length;i++)for(let j=0;j<8;j++){
     const k=(j+1)%8,a=rings[i-1],b=rings[i]

@@ -1,3 +1,4 @@
+import {boardEndWearGLSL} from './board-endwear.js?v=20261224.1'
 import {summitCliffAirGLSL} from './summit-cliff-air.js?v=20261224.1'
 import {broadleafAgeGLSL} from './broadleaf-age.js?v=20261224.1'
 import {localGraniteGLSL} from './local-granite-forest.js?v=20261224.1'
@@ -213,7 +214,7 @@ uniform float shadowStep, garden, coverageAA, farPreview;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
-uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix,graniteMix;
+uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix,graniteMix,boardMix;
 ${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}${sevenStoneGLSL}${trunkMossColonyGLSL}
 
 ${grovePenumbraGLSL}
@@ -223,7 +224,7 @@ ${mossFiberGLSL}${summitCliffAirGLSL}${broadleafAgeGLSL}${localGraniteGLSL}${mos
 ${layeredAirGLSL}
 ${ravineAirDepthGLSL}
 ${distantForestSilhouetteGLSL}
-${entryDeckRainGLSL}
+${entryDeckRainGLSL}${boardEndWearGLSL}
 ${satsukiDeckGLSL}
 ${groveLeafGLSL}
 ${pebbleContactGLSL}
@@ -2282,6 +2283,27 @@ void main(){
     base=mix(base,base*vec3(.76,.74,.67),buried*amount*.61);
     rough=mix(rough,.70+.12*stain.z,amount*.44);
     gloss*=1.-amount*buried*.37;
+  }
+  if(boardMix>.002&&kind==29&&p.z>55.&&p.z<89.&&dist<16.&&original.y>.52){
+    float weight=boardMix*smoothstep(55.,57.,p.z)*(1.-smoothstep(87.,89.,p.z))*
+      (1.-smoothstep(8.,16.,dist))*smoothstep(.52,.84,original.y);
+    float id=floor(p.z*4.+.5),seed=fract(sin(id*6.728+.2)*11371.57);
+    vec2 site=vec2(uv.x*.96+seed*2.1,uv.y+seed*.73);
+    vec2 gx=du*vec2(.96,1.),gy=dv*vec2(.96,1.);
+    vec4 grain=mapped(surfaceColor,site,gx,gy,9.);
+    vec4 relief=mapped(surfaceRelief,site,gx,gy,9.);
+    vec3 timber=grain.rgb*(.77+.26*(1.-wetness));
+    float old=.68+.24*seed;
+    base=mix(base,timber*old,weight*.64);
+    vec3 slope=vec3(.5-relief.r,0.,relief.g-.5);slope-=N*dot(slope,N);
+    N=normalize(N+slope*weight*1.02);
+    rough=mix(rough,relief.b,weight*.41);
+  }
+  if(kind==29&&dist<13.){
+    vec3 endgrain=boardEndWear(p,uv,du,dv,dist,original.y);
+    base*=1.-endgrain.x*.76;
+    base=mix(base,base*vec3(1.12,1.04,.92),endgrain.y*.64);
+    rough=mix(rough,.77,endgrain.x*.32);
   }
   vec4 bridgeFinish=kind==29?satsukiDeck(p,uv,original,dist,fine,tile):vec4(0.);
   if(bridgeFinish.w>.002){

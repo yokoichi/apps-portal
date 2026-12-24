@@ -1086,6 +1086,11 @@ export function createRenderer(canvas) {
     if(!barkJob)barkJob=loaded.bark().then(ok=>{if(ok)barkAt=performance.now();return ok})
     return barkJob
   }
+  let boardJob=null,boardAt=Infinity
+  function boardReady(){
+    if(!boardJob)boardJob=loaded.board().then(ok=>{if(ok)boardAt=performance.now();return ok})
+    return boardJob
+  }
   function graniteReady(){
     if(!graniteJob)graniteJob=loaded.granite().then(ok=>{if(ok)graniteAt=performance.now();return ok})
     return graniteJob
@@ -1167,6 +1172,7 @@ export function createRenderer(canvas) {
       else jobs.forEach((job,i)=>setTimeout(()=>idle(job.start),i*180))
     }
     if(surfaceDetailNear(z))detailsReady()
+    if(z>45&&z<94)boardReady()
     localProbes.prepare(z)
     if(humusDetailNear(z))humusReady()
     if(barkDetailNear(z))barkReady()
@@ -1226,6 +1232,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(terrain.u.humusMix,assetFade(humusAt,620))
     gl.uniform1f(terrain.u.barkMix,assetFade(barkAt,680))
     gl.uniform1f(terrain.u.graniteMix,assetFade(graniteAt,700))
+    gl.uniform1f(terrain.u.boardMix,assetFade(boardAt,600))
     gl.uniform1f(terrain.u.probeMix,assetFade(lit,410))
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
     const water=[]
@@ -1348,6 +1355,7 @@ export function createRenderer(canvas) {
     // opportunity. The original playable fallback may still be saved.
     const tasks=[localProbes.ready(z)]
     if(z>21)tasks.push(detailsReady())
+    if(z>45&&z<94)tasks.push(boardReady())
     if(humusDetailNear(z))tasks.push(humusReady())
     if(barkDetailNear(z))tasks.push(barkReady())
     if(localGraniteNear(z))tasks.push(graniteReady())
@@ -1370,6 +1378,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,entryFarSeedReady:warmEntryFarSeed,localWaterReady:localProbes.ready,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,graniteReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,entryFarSeedReady:warmEntryFarSeed,localWaterReady:localProbes.ready,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,graniteReady,boardReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }
