@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,groundY} from '../yakushima-walk/world.js?v=20261224.3'
+import {Mesh,groundY} from '../yakushima-walk/world.js?v=20261224.4'
 import {buildRouteTile} from '../yakushima-walk/route-mesh.js'
 const targets=[{z:90.8287,x:1.3892},{z:138.5619,x:4.086},{z:13.4612,x:-3.6453},{z:15.3157,x:-3.5278}]
 test('loose granite spalls on steep banks have no hanging skirt and a shallow integrated crown',()=>{

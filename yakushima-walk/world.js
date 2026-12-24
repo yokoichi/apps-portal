@@ -52,7 +52,7 @@ import {placeNamedTree,namedTreePlaque} from './named-trees.js?v=20261218.3'
 import {scrambleRibs} from './scramble-ribs.js?v=20261219.3'
 import {summitShoulder} from './taikoiwa-slab.js?v=20261219.2'
 import {summitHeath} from './summit-heath.js?v=20261219.1'
-import {rootedSaddle,saddleRestDressing} from './tsuji-ridge.js?v=20261224.2'
+import {rootedSaddle,saddleRestDressing} from './tsuji-ridge.js?v=20261224.4'
 import {placeYakusugi} from './yakusugi-history.js?v=20261224.2'
 import {hutGeometry} from './shiratani-hut.js?v=20261224.2'
 import {catchment} from './hiryu-ridge.js?v=20261224.2'
@@ -1730,11 +1730,14 @@ function sights(m,base,yakusugi,named) {
     rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern})
     saddleRestDressing(m,{path,floor,groundY,limit,random})
     const p=[path(420)-1.86,floor(420),420]
-    m.box(shift(p,.24,1.46,0),1.18,.3,.12,WOOD)
-    m.box(shift(p,-.14,1.12,0),1,.23,.12,WOOD)
+    // Panels lap the near face of the planted post, not its centre.
+    // Post front is at z-.080; panel back at z-.074 retains solid contact.
+    const panelDepth=-.134,letterDepth=panelDepth-.064
+    m.box(shift(p,.24,1.46,panelDepth),1.18,.3,.12,WOOD)
+    m.box(shift(p,-.14,1.12,panelDepth),1,.23,.12,WOOD)
     const face=(dx,y,w,h,s)=>m.rect(
-      shift(p,dx-w,y+h,-.064),shift(p,dx+w,y+h,-.064),
-      shift(p,dx+w,y-h,-.064),shift(p,dx-w,y-h,-.064),SIGN,s)
+      shift(p,dx-w,y+h,letterDepth),shift(p,dx+w,y+h,letterDepth),
+      shift(p,dx+w,y-h,letterDepth),shift(p,dx-w,y-h,letterDepth),SIGN,s)
     face(.24,1.46,.54,.125,1);face(-.14,1.12,.43,.096,.6)
   }
   if(here(END)){

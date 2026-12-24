@@ -1,9 +1,9 @@
-import {pathNeedleLitter} from './path-needle-litter.js?v=20261224.1'
+import {pathNeedleLitter} from './path-needle-litter.js?v=20261224.4'
 // Scattered, flattened broad leaves in the damp trail margins. Grouped
 // along drainage edges, not sprinkled uniformly over the walking lane.
 // Keep the same actual terrain triangles, route geometry and shared material.
 import {path,limit} from './trail.js?v=7'
-import {DETAIL_SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261224.3'
+import {DETAIL_SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261224.4'
 const {sin,cos,PI,abs,hypot}=Math
 const allowed=z=>(z>=170&&z<190)||(z>=250&&z<320)||(z>=340&&z<390)
 const empty=()=>({vertices:new Float32Array(0),indices:new Uint32Array(0)})

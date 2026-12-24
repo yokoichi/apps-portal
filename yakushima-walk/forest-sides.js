@@ -7,7 +7,7 @@ import {isHighCanopyGap} from './beam-paths.js?v=20261218.3'
 // A pair of thin forest strips, not a forest painted over the entire valley.
 // Three staggered bands are visible from the trail in either direction.
 import {path,floor,limit} from './trail.js?v=7'
-import {Mesh,SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261224.3'
+import {Mesh,SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261224.4'
 
 export const SIDE_SPAN=SPAN
 const BARK=2,LOG=14,ROOT=31,LEAF=6,NEEDLE=25,BROAD=40
@@ -131,7 +131,16 @@ function hangingSpray(m,p,bend,a,r,h,light,leafy,primary,nearShoots){
         const shade=light*(.94+.42*R())
         if((crafted<13||j!==4)&&(crafted<24||j!==3)){
           const start=m.m
-          m.spray(at,theta,width,width*.91,fall,leafy?BROAD:NEEDLE,shade,width*.12)
+          // The low twig immediately behind the Tsuji direction post
+          // used to extend a broadleaf fan across the lower lettering.
+          // Keep a smaller attached shoot, leaving the same tree and
+          // RNG stream (including all the surrounding foliage) intact.
+          const signShoot=leafy&&at[2]>420.04&&at[2]<420.55&&
+            abs(at[0]-(path(420)-1.86))<.85&&at[1]>floor(420)+.84&&
+            at[1]<floor(420)+1.71&&sin(theta)<-.4
+          const size=signShoot?width*.32:width
+          m.spray(at,theta,size,size*.91,signShoot?fall*.32:fall,
+            leafy?BROAD:NEEDLE,shade,size*.12)
           if(!leafy&&realNeedleSite(at,width,path,floor))
             nearShoots.needles.push({p:at,angle:theta,length:width,rise:fall,shade,start,end:m.m,
               seed:Math.trunc(at[0]*829+at[2]*9143),score:abs(abs(at[0]-path(at[2]))-3.9)+.37*abs(at[1]-floor(at[2])-1.4)})

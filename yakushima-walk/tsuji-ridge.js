@@ -55,11 +55,11 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
       m.rock(at(x,z,-size*.28),size,size*.60,size*.83,ROCK,.72+.2*R(),8,.47)
       if(j%3===2)fern(m,at(x+.12,z-.04,-.036),.28+.31*R())
     }
-    const sZ=z0-1.28,sX=path(sZ)+1.90,soil=groundY(sX,sZ),front=sZ-.050
+    const sZ=z0-1.28,sX=path(sZ)+1.90,soil=groundY(sX,sZ),front=sZ-.102
     m.box([sX,soil+.21,sZ],.26,.49,.33,STONE,.88)
     m.tube([[sX,soil-.30,sZ],[sX-.032,soil+.56,sZ],[sX+.009,soil+1.25,sZ]],
       [.063,.058,.061],WOOD,9,.87,0,3.48)
-    m.box([sX,soil+1.07,sZ-.023],.73,.39,.043,WOOD,.91)
+    m.box([sX,soil+1.07,sZ-.074],.73,.39,.043,WOOD,.91)
     m.rect([sX-.35,soil+.887,front],[sX+.35,soil+.896,front],
       [sX+.35,soil+1.255,front],[sX-.35,soil+1.263,front],SIGN,.95)
     for(const u of [-.315,.315])for(const v of [.923,1.224])
@@ -70,7 +70,9 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
     const gz=416.35,gx=path(gz)-2.59,gy=groundY(gx,gz),heading=Math.atan2(path(gz+.12)-path(gz-.12),.24)
     const c=cos(heading),s=sin(heading),P=(u,v,w)=>[gx+c*u+s*w,gy+v,gz-s*u+c*w]
     for(const u of [-.43,.43]){
-      const q=P(u,0,0),g=groundY(q[0],q[2]),h=gy+.90
+      // Keep the support behind the guide face, with the board back
+      // overlapping the post by a small amount for a solid joint.
+      const q=P(u,0,.067),g=groundY(q[0],q[2]),h=gy+.90
       m.box([q[0],(g-.18+h)*.5,q[2]],.1,h-g+.18,.105,WOOD,.81)
     }
     const board=(depth)=>[P(-.59,.78,depth),P(.59,.78,depth),P(.59,1.43,depth),P(-.59,1.43,depth)]
