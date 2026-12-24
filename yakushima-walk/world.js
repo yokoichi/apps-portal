@@ -1,3 +1,4 @@
+import {visibleDeadEnd,sealWoodEnd} from './wood-endgrain.js?v=20261224.1'
 import {realFernCandidate,packRealFern} from './real-fern.js?v=20261224.1'
 import {packEpiphyteFerns} from './epiphyte-fern.js?v=20261224.1'
 import {sevenStoneWeight,shapeSevenStone,sevenStoneNormal} from './seven-tread-stones.js?v=20261224.1'
@@ -179,6 +180,13 @@ export class Mesh {
           const a=base+i,b=base+(wrap?i+1:(i+1)%sides)
           this.cell(a-ringSize,b-ringSize,b,a)
         }
+      }
+    }
+    if(wrap&&visibleDeadEnd(kind,points,radii,path,groundY,wetBank)){
+      const used=this.woodEndFaces||0,cost=sides*5
+      if(used+cost<=850){
+        sealWoodEnd(this,this.n-ringSize,sides,points,radii,shade,offset)
+        this.woodEndFaces=used+cost
       }
     }
     if(colony){
