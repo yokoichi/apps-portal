@@ -1,7 +1,7 @@
 // Waterfall plants live on the actual dry granite shoulder. Select exposed
 // triangles after the flume and shoulder are sculpted, never a free point
 // in the gorge. All leaf vertices must remain above solid and water.
-import {decodeEpiphyteFerns,placeEpiphyte} from './epiphyte-fern.js?v=20261224.1'
+import {decodeEpiphyteFerns,placeEpiphyte} from './epiphyte-fern.js?v=20261224.2'
 const {sin,cos,abs,hypot}=Math
 const sub=(a,b)=>a.map((v,i)=>v-b[i])
 const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x]

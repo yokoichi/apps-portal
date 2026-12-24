@@ -1,6 +1,6 @@
 // Tiny original filmy fern templates are placed by sampling the exact
 // triangle of a visible mossy host. No arbitrary air/ground coordinates.
-import {epiphyteFernData} from './epiphyte-fern-data.js?v=20261224.1'
+import {epiphyteFernData} from './epiphyte-fern-data.js?v=20261224.2'
 const S=10,{sin,cos,abs,hypot}=Math
 const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),sub=(a,b)=>add(a,b,-1)
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0)

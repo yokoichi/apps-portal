@@ -1,7 +1,7 @@
 // The old close dressing used irregular stone topology for bolt heads.
 // Keep exactly the same placements, with seated machined metal washers,
 // beveled hex caps, and the source plank's camber.
-import {boardRingSamples} from './bridge-board-chips.js?v=20261224.1'
+import {boardRingSamples} from './bridge-board-chips.js?v=20261224.2'
 const {sin,cos,PI,hypot,min,max}=Math
 const TAU=PI*2
 export function boardTopForFastener(z,d,span,floor){

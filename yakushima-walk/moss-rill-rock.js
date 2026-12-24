@@ -1,6 +1,6 @@
 // The above-water crest of the small mossy cascade should read as
 // rounded damp granite. Leave all existing submerged edge vertices.
-import {seepBed,seepActive} from './moss-seep.js?v=20261219.2'
+import {seepBed,seepActive} from './moss-seep.js?v=20261224.2'
 import {smooth} from './trail.js?v=7'
 export function seepRockAllowance(z,d,r,detail,seat,rim){
  if(!seepActive(z)||z<264.2||z>282.7||r<.26||detail<9||rim<.8||

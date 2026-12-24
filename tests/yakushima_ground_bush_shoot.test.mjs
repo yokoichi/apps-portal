@@ -21,7 +21,14 @@ test('The existing ground shoot becomes a bounded group of individual curved lea
 })
 
 test('The ranked actual native walk meshes replace the visible low bushes without forcing the unusable uphill card',async()=>{
- const {Mesh:RouteMesh,groundY,closeDetail}=await import('../yakushima-walk/world.js?v=20261221.2')
+ // Instrument the exact module instance used by the shipping route worker.
+ // A prior cache query creates a second Mesh prototype after release stamps.
+ const {readFileSync:readSource}=await import('node:fs')
+ const routeURL=new URL('../yakushima-walk/route-mesh.js',import.meta.url)
+ const source=readSource(routeURL,'utf8')
+ const spec=source.match(/from ['"](\.\/world\.js[^'"]*)['"]/)
+ assert(spec,'route mesh imports world')
+ const {Mesh:RouteMesh,groundY,closeDetail}=await import(new URL(spec[1],routeURL))
  const {buildRouteTile}=await import('../yakushima-walk/route-mesh.js')
  const {groundBushCandidate}=await import('../yakushima-walk/ground-bush-shoot.js')
  const {path,limit,floor}=await import('../yakushima-walk/trail.js')

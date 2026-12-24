@@ -23,5 +23,18 @@ test('actual wall garnish is local, with all wet geometry and other detailed til
  // surface and optical flow geometry remain in the untouched main chunk.
  assert(!actual.vertices.filter((n,i)=>i%10===6).some(n=>n===4||n===24||n===27))
  assert.equal(sha(closeDetail(3).vertices),'c7b53d8393b0011bac2ee5af528be21ec329cd78ea9a30b57480d38932c6255e')
- assert.equal(sha(closeDetail(5).vertices),'611814e08a49a431087e228f1f5930a3c89ed3d38a0a27273b0bef0ee37ab60f')
+ // A later, separately tested visible foliage pass replaces 240 old kind-22
+ // card triangles with 2000 kind-59 petiole/lamina triangles in tile 5.
+ // Retain the prior guard over every non-plant triangle (position, normal,
+ // material and UV) in this tile, independent of packed vertex order.
+ const next=closeDetail(5),triangles=[]
+ for(let i=0;i<next.indices.length;i+=3){
+  const corners=[0,1,2].map(j=>next.indices[i+j]*10)
+  if(corners.some(j=>[22,59].includes(next.vertices[j+6])))continue
+  const h=createHash('sha256')
+  for(const j of corners){const a=next.vertices.subarray(j,j+10);h.update(Buffer.from(a.buffer,a.byteOffset,a.byteLength))}
+  triangles.push(h.digest('hex'))
+ }
+ assert.equal(triangles.length,4392)
+ assert.equal(createHash('sha256').update(triangles.sort().join('')).digest('hex'),'a4e0c3c7c7b671926bff4dc973527820013b23bf160b4ecba3ef295a9d464916')
 })

@@ -1,7 +1,7 @@
 // Local leaf mats settle on either side of the wet compacted trail.
 // Layer the shoulder drifts instead of spreading identical confetti
 // across the whole path. This is original folded lamina geometry.
-import {packTreadLeaf} from './moss-litter.js?v=20261219.3'
+import {packTreadLeaf} from './moss-litter.js?v=20261224.2'
 const {sin,cos,abs}=Math,TAU=Math.PI*2
 export function leafPocketSites(base,span,{random,path,limit,groundY,wetBank}){
  const R=random(723141+base*4511),out=[]

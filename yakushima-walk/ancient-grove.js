@@ -1,5 +1,5 @@
-import {heroGroveAxis,roundedHeroBole,heroGroveSite} from './ancient-grove-silhouette.js?v=20261224.1'
-import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261220.1'
+import {heroGroveAxis,roundedHeroBole,heroGroveSite} from './ancient-grove-silhouette.js?v=20261224.2'
+import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261224.2'
 // Original composition for the moss valley. Each buttress is a flared
 // sheet of bark with both edges in the earth, not a cylinder laid on top.
 // The playable tread and the optional Blender rock are separate assets.

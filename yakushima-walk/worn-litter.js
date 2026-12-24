@@ -1,7 +1,7 @@
 // Small broken leaves and fine reddish cedar litter gather in actual
 // shallow tread depressions. Leave the heavily worn walking center clear;
 // clusters are not a repeated texture or a layer of decorative confetti.
-import {packTreadLeaf} from './moss-litter.js?v=20261219.3'
+import {packTreadLeaf} from './moss-litter.js?v=20261224.2'
 const {sin,cos,abs,hypot,min,max,sqrt,PI}=Math
 export function wornLitterSites(base,span,{path,limit,groundY,wetBank,random}){
  const R=random(129487+base*4711),sites=[]

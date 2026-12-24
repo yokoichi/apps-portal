@@ -1,7 +1,7 @@
 // Only legacy cards actually seen at walking-eye cameras are upgraded.
 // The original attachment and curve determine each 3-D cedar branch.
-import {visibleCanopyTargets} from './visible-canopy-targets.js?v=20261224.1'
-import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261220.1'
+import {visibleCanopyTargets} from './visible-canopy-targets.js?v=20261224.2'
+import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261224.2'
 const {sin,cos,abs,min,max,PI}=Math
 // Quantized z buckets avoid a route-wide scan for every distant card.
 const byZ=new Map()

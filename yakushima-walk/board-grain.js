@@ -1,4 +1,4 @@
-import {boardChip,boardRingSamples} from './bridge-board-chips.js?v=20261224.1'
+import {boardChip,boardRingSamples} from './bridge-board-chips.js?v=20261224.2'
 // Rough-cut cedar at the Shiratani entrance and Satsuki span. The
 // footway's crown, width and station coordinates remain independent.
 const BOARD=29,IRON=22,ENDGRAIN=80

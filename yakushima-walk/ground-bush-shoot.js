@@ -1,5 +1,5 @@
-import {LAMINAE} from './branch-leaf-profiles.js?v=20261224.1'
-import {groundBushTargets} from './ground-bush-targets.js?v=20261224.1'
+import {LAMINAE} from './branch-leaf-profiles.js?v=20261224.2'
+import {groundBushTargets} from './ground-bush-targets.js?v=20261224.2'
 // Existing shrub sheets are replaced with local original leaf geometry.
 // Every lateral leaf has its own petiole; keep the original rooted node,
 // breadth, rise and camera-facing extent instead of adding random bushes.

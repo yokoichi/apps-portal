@@ -1,6 +1,6 @@
 // Replace one unresolved low cedar card with attached woody geometry
 // and individual keeled needles, while respecting the existing tile cap.
-import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261220.1'
+import {addCedarShoot} from './cedar-shoot-mesh.js?v=20261224.2'
 const {sin,cos,abs}=Math
 export function realNeedleSite(p,length,path,floor){
  const d=abs(p[0]-path(p[2])),h=p[1]-floor(p[2])

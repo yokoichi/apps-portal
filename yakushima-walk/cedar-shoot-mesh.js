@@ -1,4 +1,4 @@
-import {NEEDLE_KIND} from './cedar-needle-material.js?v=20261224.1'
+import {NEEDLE_KIND} from './cedar-needle-material.js?v=20261224.2'
 // Three-dimensional cedar tips only on hand-authored near boughs.
 // A little tapered woody axis carries spiraled, keeled needles.
 const {cos,sin,abs,hypot}=Math

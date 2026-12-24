@@ -3,7 +3,7 @@
 // trees, and submit them via the same conservative bounds. No shadows
 // or LOD geometries in the close walking corridor or summit.
 import {path} from './trail.js?v=7'
-import {Mesh,SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261221.2'
+import {Mesh,SPAN,STRIDE,groundY,wetBank,random} from './world.js?v=20261224.2'
 const {abs,cos,sin,hypot,min,max,PI}=Math
 export const rearRavineSite=(z,d)=>z>27&&z<112&&abs(d)>26.0&&abs(d)<41.0
 const shift=([x,y,z],a,l,h)=>[x+cos(a)*l,y+h,z+sin(a)*l]

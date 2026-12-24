@@ -1,5 +1,5 @@
 import {band,smooth} from './trail.js?v=7'
-import {treadOffset} from './forest-tread.js?v=20261219.3'
+import {treadOffset} from './forest-tread.js?v=20261224.2'
 
 export function mossTreadWeight(d,z){
  return band(237,256,308,338,z)*(1-smooth(.64,1.38,Math.abs(d-treadOffset(d,z))))

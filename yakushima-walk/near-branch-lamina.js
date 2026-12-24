@@ -1,8 +1,8 @@
-import {senescentLeaf} from './broadleaf-age.js?v=20261224.1'
+import {senescentLeaf} from './broadleaf-age.js?v=20261224.2'
 // Replace a few actual low, eye-facing leaf sheets with individual
 // Blender-authored blades growing from attached curved branchlets.
 // At most three sprays per tile; the other cards remain lightweight.
-import {LAMINAE} from './branch-leaf-profiles.js?v=20261224.1'
+import {LAMINAE} from './branch-leaf-profiles.js?v=20261224.2'
 const {sin,cos,abs,hypot,min,max,PI}=Math
 const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k)
 const sub=(a,b)=>add(a,b,-1)

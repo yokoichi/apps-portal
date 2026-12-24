@@ -1,9 +1,9 @@
-import {rearRavineTile} from './rear-ravine.js?v=20261224.1'
-import {partitionSevenRoute} from './seven-route-bins.js?v=20261221.2'
-import {chunk,SPAN,STRIDE} from './world.js?v=20261221.2'
-import {satsukiCliff} from './satsuki-cliff.js?v=20261221.2'
-import {hiryuBanks,satsukiBanks,mergeBanks} from './hiryu-banks.js?v=20261221.2'
-import {canopyTile} from './forest-sides.js?v=20261221.2'
+import {rearRavineTile} from './rear-ravine.js?v=20261224.2'
+import {partitionSevenRoute} from './seven-route-bins.js?v=20261224.2'
+import {chunk,SPAN,STRIDE} from './world.js?v=20261224.2'
+import {satsukiCliff} from './satsuki-cliff.js?v=20261224.2'
+import {hiryuBanks,satsukiBanks,mergeBanks} from './hiryu-banks.js?v=20261224.2'
+import {canopyTile} from './forest-sides.js?v=20261224.2'
 
 // Main thread and Worker deliberately compile identical geometry, including
 // the light-only shadow batch. Delivery can never change how a tile looks.
