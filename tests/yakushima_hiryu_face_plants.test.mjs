@@ -13,7 +13,7 @@ test('real moist-face ferns attach only to selected dry granite shoulders, never
        const [x,y,z,nx,ny,nz,kind]=v.subarray(i,i+7)
        assert.ok(x-path(z)<-limit(z)-.40)
        assert.ok(y>groundY(x,z)+.06)
-       assert.ok(kind===51||kind===58)
+       assert.ok(kind===51||kind===87)
      }
    }
    return orig.call(this,p)

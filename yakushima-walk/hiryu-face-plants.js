@@ -45,7 +45,7 @@ export function hiryuFacePlants(m,first,last,solid,water,bankWater,{path,groundY
    for(let i=0;i<plant.vertices.length;i+=10){
      const [x,y,z,nx,ny,nz,kind]=plant.vertices.subarray(i,i+7)
      const rock=solid(x,z),river=bankWater(x,z)
-     if(kind===58&&(y<rock+.003||!dry(x,z,.05)||y<river+.16)){clear=false;break}
+     if((kind===58||kind===87)&&(y<rock+.003||!dry(x,z,.05)||y<river+.16)){clear=false;break}
    }
    if(!clear)continue
    picked.push(q);m.append(plant)

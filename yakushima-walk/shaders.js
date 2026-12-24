@@ -172,8 +172,8 @@ void main(){
     // The fern tip shivers in forest air; the base stays on its stem.
     p+=leafFlex(p,tip,time)*.37;
   }
-  if(kind==54||kind==58||kind==86){
-    vec3 flex=leafFlex(p,uv.y,time)*(kind==86?.42:1.);
+  if(kind==54||kind==58||kind==86||kind==87||kind==88){
+    vec3 flex=leafFlex(p,uv.y,time)*(kind==88?.065:kind==87?.16:kind==86?.42:1.);
     p+=flex;
     normal=normalize(norm+vec3(flex.x*.85,flex.y*.57,flex.z*.83));
   }
@@ -687,7 +687,7 @@ void main(){
   }
   bool underside=dot(N,dir)>0.;
   bool cutout=kind==5||kind==6||kind==13||kind==25||kind==40;
-  bool leaf=cutout||kind==19||kind==49||kind==50||kind==54||kind==58||kind==86;
+  bool leaf=cutout||kind==19||kind==49||kind==50||kind==54||kind==58||kind==86||kind==87||kind==88;
   float leafCoverage=1.,crownOptics=1.,fernOptics=.80,needleOptics=1.,broadleafOptics=1.;
   if(cutout){
     vec4 stamp=leafSurface(uv,kind);
@@ -1226,7 +1226,7 @@ void main(){
     gloss=.097+.15*wax;
     wetness=.27+.29*wax;
     bladeAge=age;bladeRib=keel;leafTransmission=.29+.14*age;
-  } else if(kind==54||kind==58){
+  } else if(kind==54||kind==58||kind==87||kind==88){
     if(dot(N,dir)>0.)N=-N;
     float rib=1.-smoothstep(.014,.052,abs(uv.x-.5));
     float vein=1.-smoothstep(.022,.19,abs(fract(uv.y*10. + abs(uv.x-.5)*2.4)-.5));
@@ -1235,14 +1235,14 @@ void main(){
                    smoothstep(.37,.72,coarse)),smoothstep(.40,.85,age));
     base=shade*(.87+.13*uv.y)+vec3(.041,.062,.013)*vein;
     base=mix(base,vec3(.363,.477,.148),rib*.63);
-    if(kind==58){
+    if(kind==58||kind==87||kind==88){
       float serration=smoothstep(.30,.50,abs(uv.x-.5))*
         smoothstep(.52,.79,fine.b)*smoothstep(.14,.62,uv.y);
       base=mix(base*vec3(1.04,1.09,.81),vec3(.331,.465,.111),serration*.31);
     }
-    gloss=.169;rough=(kind==58?.29:.33)+.19*breakup;wetness=.52;
+    gloss=.169;rough=((kind==58||kind==87||kind==88)?.29:.33)+.19*breakup;wetness=.52;
     if(cuticleMix>.002&&dist<26.){
-      vec2 leafUV=(vec2(kind==58?260.:4.,4.)+clamp(uv,0.,1.)*248.)/vec2(512.,256.);
+      vec2 leafUV=(vec2((kind==58||kind==87||kind==88)?260.:4.,4.)+clamp(uv,0.,1.)*248.)/vec2(512.,256.);
       vec4 cuticle=texture(cuticleMap,leafUV);
       float degree=cuticleMix*(1.-smoothstep(16.,26.,dist));
       float cells=smoothstep(.35,.77,cuticle.b+.12*fine.r);
@@ -1277,6 +1277,10 @@ void main(){
     if(underside){
       base=mix(base,base*vec3(.96,1.00,.85),.34);
       gloss*=.83;
+    }
+    if(kind==88){
+      base*=vec3(.94,.99,.74);
+      rough=max(rough,.53);wetness*=.75;gloss*=.61;leafTransmission=.28;
     }
     if(dist<11.){
       // Keep this leaf-local: the side veins bend into the tip rather
@@ -2365,7 +2369,7 @@ void main(){
     rough=mix(rough,.86,pile*.41);
     seamShade*=1.-boundary*felt*.13;
   }
-  if(underside&&(kind==49||kind==50||kind==54||kind==58||kind==86)){
+  if(underside&&(kind==49||kind==50||kind==54||kind==58||kind==86||kind==87||kind==88)){
     base*=vec3(.91,1.02,.88);
     wetness*=.48;rough=max(.49,rough);
     gloss*=.70;
@@ -2515,7 +2519,7 @@ void main(){
   float coat=wetness*(1.-moss*.89);
   float r=mix(max(.43,rough),.217,coat*.94);
   r=max(r,moss*.78+.07);
-  if(leaf)r=(kind==54||kind==58||kind==86)?rough:kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
+  if(leaf)r=(kind==54||kind==58||kind==86||kind==87||kind==88)?rough:kind==50?max(.243,rough-.094*bladeWet):kind==49?.296+.30*fine.r:.37+.30*fine.r;
   if((kind==6||kind==25||kind==40)&&dist<38.)
     r=mix(r,rough,(1.-smoothstep(15.,38.,dist))*.84);
   bool mature=kind==44||kind==47||kind==79;
@@ -2580,7 +2584,7 @@ void main(){
     }else if(kind==86){
       vec3 transmission=mix(vec3(.070,.141,.045),vec3(.144,.252,.077),bladeAge);
       c+=transmission*(.55+.45*leafTransmission)*beam*(.048+.44*pow(back,1.58))*(.38+.62*through)*(1.-.36*top);
-    }else if(kind==54||kind==58){
+    }else if(kind==54||kind==58||kind==87||kind==88){
       vec3 transmission=mix(vec3(.103,.216,.070),vec3(.31,.388,.081),bladeAge*.61);
       float tissue=(.51+.53*leafTransmission)*(1.-.31*bladeRib);
       c+=transmission*tissue*beam*(.073+.62*pow(back,1.50))*(.39+.61*through)*(1.-.39*top);
@@ -2607,7 +2611,7 @@ void main(){
   if(kind==4||kind==24||kind==27)c=mix(c,base*base,(kind==24||kind==27)?.79:.67);
   if(kind==15)c+=vec3(.1,.17,.16)*(.23+.54*(1.-tile.r));
   vec3 col=tone(c);
-  if(dist<25.&&forestMood>.04&&(kind==18||kind==43||kind==49||kind==54||kind==58||kind==69||kind==86)){
+  if(dist<25.&&forestMood>.04&&(kind==18||kind==43||kind==49||kind==54||kind==58||kind==69||kind==86||kind==87||kind==88)){
     // Cool reflected light in the near shadows; preserve the contrast
     // between leaf surfaces, deep hollows and rain-dark wood.
     float pocket=1.-smoothstep(.13,.51,col.g);

@@ -22,3 +22,13 @@ test('nearby leaves respond to the same travelling gust before individual flutte
  }
  assert.ok(span>coherence*12)
 })
+
+test('small fern pinnae and pendant moss bend by millimetres, not whole blade lengths',()=>{
+ let fern=0,moss=0
+ for(const z of [114,168,246,282,322,375])for(const x of [-4,0,4])for(let t=0;t<48;t+=.11){
+   const v=Math.hypot(...leafFlex(x,4,z,1,t))
+   fern=Math.max(fern,v*.16);moss=Math.max(moss,v*.065)
+ }
+ assert.ok(fern>.002&&fern<.009,fern)
+ assert.ok(moss>.001&&moss<.004,moss)
+})

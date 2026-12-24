@@ -68,7 +68,7 @@ export function packRealFern(m,p,a,L,W,rise,tint,bend,{path,limit,groundY,floor}
         for(const k of [x,y,z])normals[k]=sum(normals[k],n)
       }
       const first=m.n
-      for(let k=0;k<P.length;k++)m.point(P[k],unit(normals[k]),58,tone*(.92+.11*uvs[k][1]),...uvs[k])
+      for(let k=0;k<P.length;k++)m.point(P[k],unit(normals[k]),87,tone*(.92+.11*uvs[k][1]),...uvs[k])
       for(const [x,y,z] of tri)m.tri(first+x,first+y,first+z)
       count++
     }

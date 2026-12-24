@@ -74,6 +74,7 @@ export function placeEpiphyte(template,site,{path,limit,groundY}){
   if(py<groundY(px,pz)+.065||abs(px-path(pz))<limit(pz)+.43)return null
   if(k===58&&dot(sub(P,p),N)<-.002)return null
   v.set([...P,...normal],i)
+  if(k===58)v[i+6]=87 // millimetre-scale leaves need much smaller motion
  }
  return {vertices:v,indices:f}
 }

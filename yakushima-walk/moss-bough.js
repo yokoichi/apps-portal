@@ -1,4 +1,4 @@
-import {path} from './trail.js?v=7'
+import {path,floor,limit} from './trail.js?v=7'
 const STRIDE=10
 const layout=[
   [286.45,4.74,0,-.19,.92],
@@ -46,7 +46,16 @@ export function placeMossBough(pack,site,groundY){
     const yy=root+(groundY(xx,zz)-root)*w+y*site.s-.032
     placed.set([xx,yy,zz,nx*c-nz*s,ny,nx*s+nz*c],i)
   }
-  return {vertices:placed,indices}
+  const mesh={vertices:placed,indices}
+  if(pack.pendant){
+    let seed=81241
+    const random=key=>{
+      let s=key>>>0
+      return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)
+    }
+    return pack.pendant.attachPendantBough(mesh,site,{path,floor,limit,groundY,random})
+  }
+  return mesh
 }
 
 export async function unpackMossBoughs(buffer){
@@ -78,6 +87,9 @@ export async function loadMossBoughs(){
   try{
     if(typeof DecompressionStream!=='function')return null
     const r=await fetch(new URL('./flora/moss-boughs.ykz?v=20261224.1',import.meta.url))
-    return r.ok?await unpackMossBoughs(await r.arrayBuffer()):null
+    if(!r.ok)return null
+    const data=await unpackMossBoughs(await r.arrayBuffer())
+    try{data.pendant=await import('./pendant-moss.js?v=20261224.1')}catch{/* Original bough remains usable. */}
+    return data
   }catch{return null}
 }
