@@ -343,7 +343,7 @@ export class Mesh {
         this.append(temp.pack());this.realFernCount=(this.realFernCount||0)+1;return
       }
     }
-    const visibleTarget=(this.visibleCanopyCount||0)<6?visibleCanopyTarget(p,angle,length,kind,path,floor):null
+    const visibleTarget=(this.visibleCanopyCount||0)<9?visibleCanopyTarget(p,angle,length,kind,path,floor):null
     if(visibleTarget){
       const visibleTier=visibleTarget[6]??2
       const temp=new Mesh(728131,800),env={path,floor,limit,groundY}
