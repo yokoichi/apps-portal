@@ -1895,11 +1895,16 @@ void main(){
     vec3 drift=vec3(coarse,tile.r,tile.g)*.019;
     vec3 mw=axes;
     if(fineTier<.5&&max(mw.x,max(mw.y,mw.z))>.83)mw=step(vec3(.78),mw);
-    Surface mineral=sampledSurface(p*1.333+drift,mw,dpdx*1.333,dpdy*1.333,8.,dir,.007);
+    // Weathered zones desaturate the mineral tint, without
+    // smoothing out its centimetre-scale individual grains.
+    Surface mineral=sampledSurface(p*1.333+drift,mw,dpdx*1.333,dpdy*1.333,8.,dir,.006);
+    float weather=smoothstep(.40,.73,.67*coarse+.33*tile.b);
+    float bandAge=.19+.38*weather;
     vec3 pigment=mineral.tint*(1.-wetness*.18);
     // Preserve existing large-scale water staining and weathering.
     base=mix(base,pigment*(.81+.25*coarse),mineralMix*.28);
-    actualMineral=clamp(mineral.tint/vec3(.55,.538,.505),vec3(.52),vec3(1.42));
+    actualMineral=clamp(mineral.tint/vec3(.58,.565,.539),vec3(.66),vec3(1.29));
+    actualMineral=mix(actualMineral,vec3(dot(actualMineral,vec3(.29,.59,.12))),bandAge*.46);
     actualMineralWeight=mineralMix;
     vec3 grain=mineral.slope-N*dot(N,mineral.slope);
     N=normalize(N+grain*mineralMix*.92);
@@ -1991,7 +1996,7 @@ void main(){
   // preserving both brown wet patches and the texture of the rock.
   if(actualMineralWeight>.002){
     float age=1.-.32*wetness;
-    base*=mix(vec3(1.),actualMineral,actualMineralWeight*(.64+.19*age));
+    base*=mix(vec3(1.),actualMineral,actualMineralWeight*(.57+.16*age));
   }
   if((kind==0||kind==1||kind==26||kind==36||kind==41||kind==52||kind==73||kind==76)&&p.z<46.&&dist<31.){
     // Deepening the actual wet seam brings the near boulders forward.

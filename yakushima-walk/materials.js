@@ -125,7 +125,7 @@ export function loadMaterials(gl,low) {
   }
   let graniteTask=null
   function granite(){
-    if(!graniteTask)graniteTask=Promise.all([details(),image('./materials/yakushima-granite-original.webp?v=20261224.1')]).then(([ok,img])=>{
+    if(!graniteTask)graniteTask=Promise.all([details(),image('./materials/yakushima-granite-original.webp?v=20261224.2')]).then(([ok,img])=>{
       if(!ok||!graniteSlot||gl.isContextLost()||img.naturalWidth!==768||img.naturalHeight!==384)return false
       const tile=surfaceAtlasSize(low),c=document.createElement('canvas')
       c.width=c.height=tile

@@ -11,6 +11,6 @@ test('original coarse granite is a lazy optional mineral slice, not a new scene/
   assert.match(renderer,/if\(z>530\)graniteReady\(\)/)
   assert.match(renderer,/if\(z>530\)tasks.push\(graniteReady\(\)\)/)
   assert.match(shader,/graniteMix>\.002&&\(kind==10\|\|kind==23\|\|kind==66\)&&p.z>544.&&dist<19./)
-  assert.match(shader,/sampledSurface\(p\*1\.333\+drift,mw,dpdx\*1\.333,dpdy\*1\.333,8.,dir,\.007\)/)
+  assert.match(shader,/sampledSurface\(p\*1\.333\+drift,mw,dpdx\*1\.333,dpdy\*1\.333,8.,dir,\.006\)/)
   assert.ok(statSync(new URL('../yakushima-walk/materials/yakushima-granite-original.webp',import.meta.url)).size<225000)
 })
