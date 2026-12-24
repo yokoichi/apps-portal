@@ -14,7 +14,7 @@ export function combineGroundContact(sky,ground){
 export async function decodeGroundContact(buffer){
  if(buffer.byteLength<20||buffer.byteLength>390000||typeof DecompressionStream!=='function')throw Error('Contact field bounds')
  const h=new DataView(buffer)
- if(h.getUint32(0)!==0x59474331||h.getUint16(4)!==GROUND_W||h.getUint16(6)!==GROUND_H||h.getUint32(8)!==GROUND_BYTES)throw Error('Contact header')
+ if(h.getUint32(0)!==0x59474332||h.getUint16(4)!==GROUND_W||h.getUint16(6)!==GROUND_H||h.getUint32(8)!==GROUND_BYTES)throw Error('Contact header')
  const reader=new Blob([new Uint8Array(buffer,12)]).stream().pipeThrough(new DecompressionStream('deflate')).getReader()
  const result=new Uint8Array(GROUND_BYTES);let off=0
  try{
@@ -28,7 +28,7 @@ export async function decodeGroundContact(buffer){
 }
 export async function loadGroundContact(){
  try{
-  const r=await fetch(new URL('./materials/forest-ground-contact.ygc?v=20261224.3',import.meta.url))
+  const r=await fetch(new URL('./materials/forest-ground-contact.ygc?v=20261224.4',import.meta.url))
   return r.ok?await decodeGroundContact(await r.arrayBuffer()):null
  }catch{return null}
 }
@@ -41,6 +41,24 @@ vec2 groundContact(vec3 p,float offset){
  vec2 uv=vec2((32.+offset*5.)/64.,(277.5+row)/float(textureSize(skyAccess,0).y));
  vec4 baked=texture(skyAccess,uv);
  return vec2(mix(1.,baked.r,w),w*baked.g*(1.-baked.r));
+}
+// Same broad datum as the offline quantizer; the decoded height is
+// the sampled actual ground, not this analytic approximation.
+float contactDatum(float z){
+ return z<425.?z*.084:z<479.?36.+(z-425.)*.115:z<516.?42.2+(z-479.)*.54:62.18+(z-516.)*.233;
+}
+vec2 objectContact(vec3 p,float offset,float dist){
+  float w=contactMix*smoothstep(12.,20.,p.z)*(1.-smoothstep(529.,536.,p.z))
+    *(1.-smoothstep(5.1,6.25,abs(offset)))*(1.-smoothstep(12.,24.,dist));
+  if(w<.003)return vec2(1.,0.);
+  float row=p.z<210.?(p.z-12.)*2.:p.z<340.?396.+(p.z-210.)*4.:916.+(p.z-340.)*2.;
+  vec2 uv=vec2((32.+offset*5.)/64.,(277.5+row)/float(textureSize(skyAccess,0).y));
+  vec4 baked=texture(skyAccess,uv);
+  float available=smoothstep(.006,.026,baked.b)*(1.-smoothstep(.974,.994,baked.b));
+  float height=contactDatum(p.z)+18.*baked.b-9.;
+  float reach=1.-smoothstep(.12,.92,p.y-height);
+  w*=reach*available;
+  return vec2(mix(1.,baked.r,w),w*baked.g*(1.-baked.r));
 }
 float contactMoisture(vec3 p,float offset,float dist){
   float w=contactMix*(1.-smoothstep(1.10,1.42,abs(offset)))*(1.-smoothstep(16.,29.,dist));

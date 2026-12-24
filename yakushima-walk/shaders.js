@@ -409,7 +409,12 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     vec2 warp=vec2(hill+forestPatch*.4,forestPatch-hill*.28)*.21;
     mat2 turn=mat2(.83,.55,-.55,.83);
     float terrainRadius=length(p.xz-vec2(0.,552.));
-    float standScale=kind==46?mix(.043,.0246,smoothstep(64.,240.,terrainRadius)):crownSurfaceScale(dist);
+    float terrainScale=mix(.049,.0246,smoothstep(64.,240.,terrainRadius));
+    float foot=kind==48?smoothstep(.07,.82,uv.x):0.;
+    // At the buried skirt the projected leaf scale is exactly the
+    // surrounding slope's scale. Fine crown-specific tissue ramps in
+    // toward the exposed top, instead of cutting the ground abruptly.
+    float standScale=kind==46?terrainScale:mix(terrainScale,crownSurfaceScale(dist),foot);
     vec2 at=turn*(p.xz*standScale)+warp;
     vec4 upper=texture(canopyMap,at);
     vec2 topGrad=transpose(turn)*(upper.gb-.5);
@@ -418,7 +423,8 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
       // their normals through the same rotated and scaled texture frames.
       float group=smoothstep(.27,.73,.68*forestPatch+.32*hill);
       mat2 twist=mat2(.53,-.849,.849,.53);
-      float scale=kind==46?mix(.019,.039,group):(standScale*mix(.79,1.43,group));
+      float terrainSecond=mix(.019,.039,group);
+      float scale=kind==46?terrainSecond:mix(terrainSecond,standScale*mix(.79,1.43,group),foot);
       vec2 branch=twist*(p.xz*scale)+vec2(.48,.31)+warp.yx;
       vec4 lower=texture(canopyMap,branch);
       float mixLeaves=(1.-smoothstep(345.,522.,dist))*(.22+.46*group);
@@ -431,7 +437,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     if(w.y<.96){
       mat2 across=mat2(.59,.81,-.81,.59);
       mat2 along=mat2(.72,-.69,.69,.72);
-      float crossScale=kind==48?standScale:.043;
+      float crossScale=kind==48?mix(.043,standScale,foot):.043;
       vec4 a=texture(canopyMap,across*(p.zy*crossScale)+warp.yx+vec2(.37,.12));
       vec4 b=texture(canopyMap,along*(p.xy*crossScale*1.093)-warp+vec2(.18,.67));
       crowns=upper*w.y+a*w.x+b*w.z;
@@ -441,7 +447,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     spread-=dot(spread,N)*N;
     canopyShape=crowns;
     canopyDetail=kind==46?crownReliefWeight(dist,aboveTree,vegetation):0.;
-    nearCrown=kind==48?nearCrownTissue(dist,aboveTree):0.;
+    nearCrown=kind==48?nearCrownTissue(dist,aboveTree)*smoothstep(.025,.61,uv.x):0.;
     nearRidge=kind==46?nearRidgeTissue(dist,aboveTree,vegetation):0.;
     N=normalize(N-spread*textureFade*(1.-aboveTree)*(1.05+1.04*canopyDetail+nearCrown*.62+nearRidge*.34+interlock*1.76));
     crown=mix(crown,crowns.a*.76+crowns.r*.24,textureFade);
@@ -462,13 +468,13 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   trees*=1.+(micro-.52)*textureFade*.66;
   if(kind==48){
     float shoulder=clamp(uv.x,0.,1.);
-    trees*=crownRimTone(shoulder);
+    trees*=mix(vec3(1.),crownRimTone(shoulder),smoothstep(.03,.72,shoulder));
     trees*=.96+.086*(lightness-.82);
     float specific=(1.-smoothstep(73.,245.,dist))*(1.-aboveTree);
     float age=.60*smoothstep(.03,.94,uv.y)+.40*forestPatch;
     vec3 cultivar=mix(vec3(.77,.90,.955),vec3(1.17,1.13,.883),age);
-    float crownFoot=mix(.73,1.14,smoothstep(.05,.87,shoulder));
-    trees*=mix(vec3(1.),cultivar*crownFoot,specific*.71);
+    float crownFoot=mix(.90,1.08,smoothstep(.09,.86,shoulder));
+    trees*=mix(vec3(1.),cultivar*crownFoot,specific*.71*smoothstep(.015,.64,shoulder));
   }
   // A single directional source separates the spine from its leeward
   // fold; low cloud spots modulate it without painting false contours.
@@ -664,7 +670,7 @@ void main(){
     return;
   }
   if(kind==48){
-    vec3 canopyNormal=normalize(mix(vec3(0.,1.,0.),N,.34));
+    vec3 canopyNormal=normalize(mix(vec3(0.,1.,0.),N,mix(.24,.42,smoothstep(.04,.78,uv.x))));
     pixel=vec4(taikoiwaTerrain(p,canopyNormal,dir,dist),1.);
     return;
   }
@@ -2424,6 +2430,18 @@ void main(){
     float local=1.-smoothstep(12.,21.,dist);
     fill*=mix(vec3(1.),vec3(pow(occlusion.x,.78)),local*.85);
     fill+=vec3(.015,.045,.022)*occlusion.y*local;
+  }
+  // Extend the real terrain contact bake a short way onto the bottom
+  // of nearby boulders and root/trunk sides. Airborne branches aren't
+  // darkened, and the ground lighting/route do not move.
+  if(contactMix>.003&&dist<24.&&p.z>12.&&p.z<536.&&
+     (kind==1||kind==2||kind==8||kind==14||kind==31||kind==36||kind==37||kind==38||
+      kind==41||kind==42||kind==43||kind==44||kind==45||kind==47||kind==52||kind==73||kind==76||kind==79)){
+    float center=(4.*sin(p.z*.071)-1.65*sin(p.z*.139)+6.*sin(p.z*.034))*
+      (1.-smoothstep(17.,53.,p.z)*(1.-smoothstep(90.,123.,p.z)))*(1.-smoothstep(502.,544.,p.z));
+    vec2 local=objectContact(p,p.x-center,dist);
+    fill*=mix(vec3(1.),vec3(pow(local.x,.71)),.69);
+    fill+=vec3(.013,.033,.016)*local.y;
   }
   vec3 daylight=mix(vec3(2.94,2.417,1.64),vec3(3.24,2.57,1.694),rockGrove*.71);
   daylight=mix(daylight,vec3(2.73,2.675,2.492),openness*.74);

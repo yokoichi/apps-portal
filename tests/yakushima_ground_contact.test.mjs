@@ -30,3 +30,16 @@ test('the fine contact field is bounded, includes both open ground and shaded co
  assert.ok(wet>3000&&wet<6500,wet)
  await assert.rejects(decodeGroundContact(raw.slice(0,15)))
 })
+
+test('ground contact height is independently encoded and bounded for solid-foot shading',async()=>{
+ const b=fs.readFileSync(new URL('../yakushima-walk/materials/forest-ground-contact.ygc',import.meta.url))
+ assert.equal(b.subarray(0,4).toString(),'YGC2')
+ const raw=await decodeGroundContact(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength))
+ let finite=0,levels=new Set()
+ for(let i=2;i<raw.length;i+=4){const v=raw[i];if(v>1&&v<254){finite++;levels.add(v)}}
+ assert.ok(finite>GROUND_W*GROUND_H*.93,finite)
+ assert.ok(levels.size>45,levels.size)
+ const glsl=fs.readFileSync(new URL('../yakushima-walk/ground-contact.js',import.meta.url),'utf8')
+ assert.match(glsl,/float reach=1\.-smoothstep\(\.12,\.92,p\.y-height\)/)
+ assert.match(glsl,/float height=contactDatum\(p.z\)\+18\.\*baked.b-9\./)
+})
