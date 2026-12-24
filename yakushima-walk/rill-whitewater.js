@@ -7,7 +7,13 @@ export const rillWhitewaterWeight=(z,u,slope)=>{
  const drop=Math.max(...bands.map(([a,b,c,d])=>smooth(a,b,z)*(1-smooth(c,d,z))))
  return drop*bank*smooth(.022,.085,slope)
 }
+// Foam must break in both directions, so the exposed falls never look
+// like evenly spaced parallel boards across the tiny channel.
+export const rillBrokenFoam=(ribbon,clear,coarse,fine)=>ribbon*clear*(.055+.49*smooth(.41,.79,.64*coarse+.36*fine)+.115*smooth(.59,.86,fine))
 export const rillWhitewaterGLSL=`
+float rillBrokenFoam(float ribbon,float clear,float coarse,float fine){
+ return ribbon*clear*(.055+.49*smoothstep(.41,.79,.64*coarse+.36*fine)+.115*smoothstep(.59,.86,fine));
+}
 float rillWhitewater(float z,float u,float slope){
  float bank=1.-smoothstep(.37,.91,abs(u));
  float drop=0.;

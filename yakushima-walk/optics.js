@@ -351,10 +351,12 @@ void main(){
     float ledge=smoothstep(.032,.21,1.-normal0.y);
     foam=foam*.09+seepMovement(uv,clear,ledge)+arm*clear*(.18+.22*ledge);
     float ribbon=rillWhitewater(world.z,uv.x,1.-normal0.y);
-    float streak=smoothstep(.32,.77,n(vec2(uv.x*3.6+.09*sin(uv.y*.58),uv.y*.49+time*.63)));
-    // Thin divided cascades stand out against the adjacent dark rounded
-    // moss boulders, but smooth pools stay clear enough to see stones.
-    foam=max(foam,ribbon*clear*(.24+.63*streak));
+    // Independent world-space turbulence prevents the repeated UV
+    // bands from becoming perfectly straight white slats on a fall.
+    vec2 eddy=world.xz+vec2(.041*sin(world.z*9.7+time*.65),time*.32);
+    float coarse=n(eddy*vec2(7.9,5.7)+vec2(.31,.72));
+    float fine=n(eddy*vec2(19.6,14.2)+vec2(.47*time,-.37*time));
+    foam=max(foam,rillBrokenFoam(ribbon,clear,coarse,fine));
   }
   if(!cascade&&edgeCurl>.015){
     float shape=.63*shortFoam+.37*sweep;
