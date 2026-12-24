@@ -83,8 +83,11 @@ export async function loadMidstory(){
       if(r.ok)return await unpackMidstoryDetail(await r.arrayBuffer())
     }catch{/* Original three models remain available on failure. */}
   }
-  try{
-    const r=await fetch(new URL('./flora/midstory.ykm?v=1',import.meta.url))
-    return r.ok?decodeMidstory(await r.arrayBuffer()):null
-  }catch{return null}
+  return loadCompactMidstory()
+}
+let compactTask=null
+export function loadCompactMidstory(){
+  if(!compactTask)compactTask=fetch(new URL('./flora/midstory.ykm?v=1',import.meta.url))
+    .then(async r=>r.ok?decodeMidstory(await r.arrayBuffer()):null).catch(()=>null)
+  return compactTask
 }

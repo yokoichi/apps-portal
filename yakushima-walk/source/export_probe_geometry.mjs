@@ -1,3 +1,4 @@
+import {bridgeGroveSites} from '../bridge-grove.js'
 // Offline-only bridge between the actual renderer geometry and Blender
 // ray queries. No game code calls or downloads these intermediate files.
 import fs from 'node:fs'
@@ -54,6 +55,7 @@ const extras=[
  [himesharaSites,decodeHimeshara(read('../flora/himeshara.ykh')),placeHimeshara],
  [livingSites,decodeLivingWood(read('../flora/living-wood.ykg')),placeLivingWood],
  [lower,midstory,placeMidstory],
+ [bridgeGroveSites,decodeMidstory(read('../flora/midstory.ykm')),placeMidstory],
  [evergreenSites,decodeEvergreen(read('../flora/evergreen-shrubs.ykb')),placeEvergreen],
  [mossBoughSites,bow,placeMossBough],
  [rockSites,decodeSculptedRocks(read('../flora/grounded-rocks.ykr')),placeSculptedRock],
