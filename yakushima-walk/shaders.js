@@ -1,3 +1,4 @@
+import {mossAgeGLSL} from './moss-colony-age.js?v=20261224.1'
 import {sevenStoneGLSL} from './seven-tread-stones.js?v=20261224.1'
 import {trunkMossColonyGLSL} from './trunk-moss-colony.js?v=20261224.1'
 import {crownMosaicGLSL} from './summit-crown-mosaic.js?v=20261224.1'
@@ -214,7 +215,7 @@ ${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
 ${boughSkinGLSL}
-${mossFiberGLSL}
+${mossFiberGLSL}${mossAgeGLSL}
 ${layeredAirGLSL}
 ${ravineAirDepthGLSL}
 ${distantForestSilhouetteGLSL}
@@ -2304,6 +2305,16 @@ void main(){
     // sun reaches the upper edge. Preserve leaf-scale bump and dampness.
     vec3 colony=mossSpeciesTint(coarse,tile.g,wetness,.5+.5*N.y);
     tip*=mix(vec3(1.),colony,.67);
+    float ageWeight=mossAgeWeight(p.z,dist,mossResponse)*bakedMoss;
+    if(ageWeight>.002){
+      float mosaic=n(p.xz*.215+vec2(p.y*.113,-p.y*.068)+vec2(.41,.13));
+      float branch=.69*mosaic+.31*tile.g;
+      vec3 tissue=mossAgeTint(branch,micro.b,wetness,.5+.5*N.y);
+      // Reduce over-contrasty stipple within individual cushions, while
+      // preserving the actual little leaf normals and broader colonies.
+      tip=mix(tip,vec3(.78)+.23*tip,ageWeight*.46);
+      tip*=mix(vec3(1.),tissue,ageWeight*.66);
+    }
     base*=mix(vec3(1.),tip,(kind==28?.46:.90)*rim);
     N=normalize(N+(slope-N*dot(slope,N)));
     dew=mix(micro.a,max(0.,micro.a-.168)*1.36,bakedMoss)*rim;
