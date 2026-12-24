@@ -44,9 +44,9 @@ function clearBranch(a,b,r){
   return true
 }
 
-function tree(m,p,r,h,layer,casters,nearShoots){
+function tree(m,p,r,h,layer,casters,nearShoots,compact=false){
   const R=m.R,az=R()*TAU,lean=(R()-.22)*h*.117
-  const leafy=R()<.54,light=.64+.34*R(),sides=layer===0?7:5
+  const leafy=R()<.54,light=.64+.34*R(),sides=layer===0?7:layer===2&&compact?3:5
   const bend=shift(p,az,lean*.23,h*(layer===0?.23:.29)), fork=shift(p,az+.32,lean*.54,h*.56)
   const crown=shift(p,az,lean*.89,h*.83),tip=shift(p,az-.24,lean,h)
   const heel=shift(p,az+PI,r*.14)
@@ -70,7 +70,11 @@ function tree(m,p,r,h,layer,casters,nearShoots){
     const turn=shift(from,a+.31,reach*.48,reach*(.02+.15*R()))
     const to=shift(turn,a,reach*.52,reach*(-.09+.19*R()))
     if(!clearBranch(from,turn,r*.55)||!clearBranch(turn,to,.31))continue
-    if(layer<2||k<2)m.tube([from,turn,to],[r*.32,r*.18,.014],LOG,4,light)
+    if(layer<2||k<2)m.tube([from,turn,to],[r*.32,r*.18,.014],LOG,layer===2&&compact?3:4,light)
+    // Distant cards still need their parent bough: the old lowest-cost
+    // layer omitted it while rendering sprays at turn and tip. A slim
+    // three-sided twig reconnects those sprays without changing the RNG.
+    else m.tube([from,turn,to],[r*.23,r*.13,.010],LOG,3,light,0,a)
     const sprays=layer===0?5:layer===1?4:3
     for(let i=0;i<sprays;i++){
       const s=interpolate(turn,to,(i%3)*.5)
@@ -136,7 +140,7 @@ function hangingSpray(m,p,bend,a,r,h,light,leafy,primary,nearShoots){
   }
 }
 
-export function canopyTile(i,side,stems=[]){
+export function canopyTile(i,side,stems=[],compact=false){
   const z0=i*SPAN,trees=[],ravine=[],leaders=[]
   const casters=new Mesh(i*17+side,2500),nearShoots={count:0,needles:[]}
   if(z0+SPAN<=24||z0>=540)return null
@@ -157,12 +161,15 @@ export function canopyTile(i,side,stems=[]){
       const a=groundY(x,z)
       const y=min(a,groundY(x-r,z),groundY(x+r,z),groundY(x,z-r),groundY(x,z+r))-.08
       trees.push({x,y,z,r,layer})
-      const geometry=tree(m,[x,y,z],r,h,layer,casters,nearShoots)
+      const geometry=tree(m,[x,y,z],r,h,layer,casters,nearShoots,compact)
       if(ravineSkirtSite(z,d,layer))ravine.push(geometry)
       if(layer>=1&&ravineLeaderSite(z,d,r,layer))leaders.push(geometry)
     }
   }
   if(trees.length<3)return null
+  // Only crowded tiles simplify their deepest trunk and bough cross
+  // sections. Leaf silhouettes, near trunks and the hard budget stay intact.
+  if(m.m>6600*3&&!compact)return canopyTile(i,side,stems,true)
   // The visible high-detail cards have priority over decorative distant
   // leaders, but the same established triangle/shadow budget remains.
   // Process descending face offsets so unprocessed legacy ranges stay valid.
