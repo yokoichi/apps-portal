@@ -27,7 +27,7 @@ export function localWaterProbes(gl){
    const img=new Image()
    img.onerror=()=>resolve(null)
    img.onload=()=>resolve(img.naturalWidth===W&&img.naturalHeight===H?img:null)
-   img.src=new URL('./materials/water-probe-'+waterProbeSites[i].name+'.webp?v=20261224.1',import.meta.url)
+   img.src=new URL('./materials/water-probe-'+waterProbeSites[i].name+'.webp?v=20261224.2',import.meta.url)
   }).then(img=>{
    if(!img||gl.isContextLost())return false
    bind()
