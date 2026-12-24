@@ -178,24 +178,36 @@ const understory=[
   [303.7,-2.29,.61], [309.6,-2.35,.78], [314.1,2.31,.74],
   [322.2,-2.48,.63], [328.2,2.39,.57]
 ]
+// The leathery lower-storey leaf has a rounded shoulder and finer
+// asymmetric outline; real curvature at the rounded surface determines
+// the normals. Same seed, stalk, tip, foliage locations and clear path.
 function foldedLeaf(m,p,a,len,width,rise,bias,shade,env){
-  const cast=(t,u,lift)=>{
-    const w=sin(PI*t)**.75*width*u
-    return belowTrail(shift(p,cos(a)*len*t-sin(a)*w,lift+bias*w,
+  const phase=sin(p[0]*3.81+p[2]*.62+a)
+  const cast=(t,u)=>{
+    const envelope=sin(PI*t)**.72
+    const form=1+.075*sin(t*8.9+phase)+.038*u*sin(t*12.8+phase)
+    const w=envelope*width*u*form
+    const arch=rise*(.44*sin(t*PI)+t)
+    const crest=(1-u*u)*.21*width*envelope
+    const curl=width*.08*u*envelope*sin(t*8.6+phase)
+    return belowTrail(shift(p,cos(a)*len*t-sin(a)*w,arch+crest+bias*w+curl,
       sin(a)*len*t+cos(a)*w),env)
   }
-  const views=[0,.30,.64,1]
+  const normal=(t,u)=>{
+    const s=Math.max(.027,Math.min(.973,t))
+    const l=cast(Math.max(0,s-.016),u),r=cast(Math.min(1,s+.016),u)
+    const A=cast(s,Math.max(-1,u-.09)),B=cast(s,Math.min(1,u+.09))
+    const u0=r.map((v,i)=>v-l[i]),u1=B.map((v,i)=>v-A[i])
+    let n=[u1[1]*u0[2]-u1[2]*u0[1],u1[2]*u0[0]-u1[0]*u0[2],u1[0]*u0[1]-u1[1]*u0[0]]
+    const mag=Math.hypot(...n)||1
+    if(n[1]<0)n=n.map(x=>-x)
+    return n.map(x=>x/mag)
+  }
+  const views=[0,.16,.33,.54,.76,1]
   for(let i=0;i<views.length;i++){
     const t=views[i]
-    const arch=rise*(.44*sin(t*PI)+t)
-    const slope=rise*(1+.44*PI*cos(t*PI))/len
     for(const u of [-1,0,1]){
-      const crest=arch+(1-Math.abs(u))*.19*width*sin(t*PI)
-      const angle=slope+.44*(u-bias)
-      const dir=a+u*.31
-      const normal=[-cos(dir)*angle,1,-sin(dir)*angle]
-      const n=Math.hypot(...normal)
-      const q=m.point(cast(t,u,crest),normal.map(k=>k/n),49,shade*(1-.16*Math.abs(u)),(u+1)*.5,t)
+      const q=m.point(cast(t,u),normal(t,u),49,shade*(1-.13*Math.abs(u)),(u+1)*.5,t)
       if(i&&u!==-1)m.cell(q-4,q-3,q,q-1)
     }
   }
