@@ -1,3 +1,4 @@
+import {localGraniteGLSL} from './local-granite-forest.js?v=20261224.1'
 import {mossAgeGLSL} from './moss-colony-age.js?v=20261224.1'
 import {sevenStoneGLSL} from './seven-tread-stones.js?v=20261224.1'
 import {trunkMossColonyGLSL} from './trunk-moss-colony.js?v=20261224.1'
@@ -215,7 +216,7 @@ ${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
 ${boughSkinGLSL}
-${mossFiberGLSL}${mossAgeGLSL}
+${mossFiberGLSL}${localGraniteGLSL}${mossAgeGLSL}
 ${layeredAirGLSL}
 ${ravineAirDepthGLSL}
 ${distantForestSilhouetteGLSL}
@@ -1910,6 +1911,24 @@ void main(){
     vec3 grain=mineral.slope-N*dot(N,mineral.slope);
     N=normalize(N+grain*mineralMix*.92);
     rough=mix(rough,mineral.rough,mineralMix*.58);
+  }
+  if(graniteMix>.002&&dist<17.&&(kind==1||kind==8||kind==20||kind==36||kind==41||kind==76)){
+    float w=graniteMix*localGraniteWeight(p.z,dist,moss);
+    if(w>.003){
+      // Avoid the stretched vein texture on steep exposed slabs. The
+      // real coarse grains are projected from their actual face normals.
+      vec3 axis=axes;
+      if(fineTier<.5&&max(axis.x,max(axis.y,axis.z))>.83)axis=step(vec3(.78),axis);
+      vec3 phase=vec3(.013,.041,.027)*uv.x;
+      Surface m=sampledSurface(p*1.333+phase,axis,dpdx*1.333,dpdy*1.333,8.,dir,.0045);
+      float patina=smoothstep(.29,.72,.64*coarse+.36*tile.b);
+      vec3 damp=m.tint*mix(vec3(.62,.69,.64),vec3(.86,.85,.78),patina)*(1.-wetness*.22);
+      float substrate=kind==8?.42:.61;
+      base=mix(base,damp,w*substrate);
+      vec3 grain=m.slope-N*dot(N,m.slope);
+      N=normalize(N+grain*w*.64);
+      rough=mix(rough,m.rough,w*.35);
+    }
   }
   if((kind==10||kind==23||kind==66)&&p.z>547.){
     // Water tracks start at real seams over the lip; lichen only takes

@@ -1,3 +1,4 @@
+import {localGraniteNear} from './local-granite-forest.js?v=20261224.1'
 import {decodeEntryFarSeed} from './entry-far-seed.js?v=20261224.1'
 import {localWaterProbes} from './local-water-probe.js?v=20261224.1'
 import {farPreviewRange,farPreviewMesh} from './ravine-far-preview.js?v=20261224.1'
@@ -1169,7 +1170,7 @@ export function createRenderer(canvas) {
     localProbes.prepare(z)
     if(humusDetailNear(z))humusReady()
     if(barkDetailNear(z))barkReady()
-    if(z>530)graniteReady()
+    if(localGraniteNear(z))graniteReady()
     if(diffuseNear(z))diffuseReady()
     if(z>22&&z<115)denseCrownReady()
     if(groundContactNear(z))groundContactReady()
@@ -1349,7 +1350,7 @@ export function createRenderer(canvas) {
     if(z>21)tasks.push(detailsReady())
     if(humusDetailNear(z))tasks.push(humusReady())
     if(barkDetailNear(z))tasks.push(barkReady())
-    if(z>530)tasks.push(graniteReady())
+    if(localGraniteNear(z))tasks.push(graniteReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
     if(z>22&&z<115)tasks.push(denseCrownReady())
     if(groundContactNear(z))tasks.push(groundContactReady())
