@@ -9,7 +9,7 @@ import {realFernCandidate,packRealFern} from './real-fern.js?v=20261224.2'
 import {packEpiphyteFerns} from './epiphyte-fern.js?v=20261224.2'
 import {sevenStoneWeight,shapeSevenStone,sevenStoneNormal} from './seven-tread-stones.js?v=20261224.2'
 import {visibleCanopyTarget,anchorCanopyBranch,actualCedarCard} from './visible-canopy.js?v=20261224.2'
-import {nearBranchOrigin} from './cedar-branch-joints.js?v=20261224.2'
+import {nearBranchOrigin,branchAxisAt} from './cedar-branch-joints.js?v=20261224.2'
 import {packTreadGravel} from './tread-gravel.js?v=20261224.2'
 import {nearMossBoulder,subdivideMossBoulder} from './moss-boulder-smoothing.js?v=20261224.2'
 import {nearCardSite,actualCardBranches} from './near-branch-lamina.js?v=20261224.2'
@@ -1074,7 +1074,8 @@ function cedar(m,p,radius,height,near) {
     // Hold the authored foliage tips and old seeded positioning exactly;
     // only the branch's insertion slides back onto the actual bole.
     const candidate=(m.branchOrigin??nearBranchOrigin)(axis,oldStart,near,p[2],p[0]-path(p[2]),radius)
-    const start=branchCrossesClimb(candidate,elbow,thick)?oldStart:candidate
+    const seated=near?candidate:branchAxisAt(axis,oldStart[1])
+    const start=branchCrossesClimb(seated,elbow,thick)?oldStart:seated
     const routeClear=()=>!branchCrossesClimb(oldStart,elbow,thick)&&!branchCrossesClimb(elbow,tip,thick*.64)
     // Keep mossy lateral branches, but arch any low bough that would put
     // the walker inside solid wood now that the terrain climbs more steeply.
@@ -1083,6 +1084,7 @@ function cedar(m,p,radius,height,near) {
       if(!routeClear())continue
     }
     if(near||i<2)m.tube([start,elbow,tip],[thick,thick*.6,.027],LOG,5,bright*.88)
+    else m.tube([start,elbow,tip],[thick*.71,thick*.43,.013],LOG,3,bright*.88,0,a)
     if(i<3&&near&&closeTreeTips(p[0]-path(p[2]),p[2],radius)&&sin(p[2]*.87+p[0]*1.7+i)>.05)
       packBranchTips(m,elbow,a+.23,.85+radius*.22,.09,bright*.95,
         Math.trunc(8393*p[2]+727*p[0]+1157*i),{path,floor,limit})
