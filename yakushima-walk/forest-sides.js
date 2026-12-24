@@ -141,6 +141,7 @@ export function canopyTile(i,side,stems=[]){
   const casters=new Mesh(i*17+side,2500),nearShoots={count:0,needles:[]}
   if(z0+SPAN<=24||z0>=540)return null
   const m=new Mesh((i*128917)^(side>0?95071:53861),4200),R=random((i*721189)^(side>0?87501:35183))
+  m.deferCanopy=[]
   for(let layer=0;layer<3;layer++){
     const count=[10,10,12][layer]
     for(let j=0;j<count;j++){
@@ -162,6 +163,18 @@ export function canopyTile(i,side,stems=[]){
     }
   }
   if(trees.length<3)return null
+  // The visible high-detail cards have priority over decorative distant
+  // leaders, but the same established triangle/shadow budget remains.
+  // Process descending face offsets so unprocessed legacy ranges stay valid.
+  let refinedCards=0
+  for(const item of m.deferCanopy.sort((a,b)=>b.start-a.start)){
+    const {start,end,mesh}=item,removed=end-start
+    if(removed<3||m.m-removed+mesh.indices.length>6600*3)continue
+    m.f.copyWithin(start,end,m.m);m.m-=removed
+    m.append(mesh);refinedCards++
+    nearShoots.needles=nearShoots.needles.filter(q=>q.end<=start||q.start>=end)
+    for(const q of nearShoots.needles)if(q.start>=end){q.start-=removed;q.end-=removed}
+  }
   for(const geometry of ravine){
     const part=ravineCrownSkirts(geometry,{path,limit,floor,groundY,random,Mesh})
     if(!part.mesh.indices.length||m.m+part.mesh.indices.length>6600*3||
@@ -199,7 +212,7 @@ export function canopyTile(i,side,stems=[]){
   }
   // Bounds include a small allowance for wind deformation in the shader.
   const bounds=lo.map((a,k)=>(a+hi[k])*.5).concat(lo.map((a,k)=>(hi[k]-a)*.5+.38))
-  return {...mesh,bounds,trees,shadow:casters.pack()}
+  return {...mesh,bounds,trees,refinedCards,shadow:casters.pack()}
 }
 
 // Conservative AABB-vs-camera planes, retaining edge foliage during pitch,

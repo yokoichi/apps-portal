@@ -356,6 +356,7 @@ export class Mesh {
       }
     }
     const visibleTarget=(this.visibleCanopyCount||0)<9?visibleCanopyTarget(p,angle,length,kind,path,floor):null
+    let deferred=null
     if(visibleTarget){
       const visibleTier=visibleTarget[6]??2
       const temp=new Mesh(728131,800),env={path,floor,limit,groundY}
@@ -364,10 +365,16 @@ export class Mesh {
         actualCardBranches(temp,p,angle,length,width,rise,shade,bend,env,visibleTier===1)
       if(count>=(needles?100:34)&&
         anchorCanopyBranch(temp,p,visibleTarget[7],length,shade,env)&&temp.m/3<=(needles?2710:2600)){
-        this.append(temp.pack());this.visibleCanopyCount=(this.visibleCanopyCount||0)+1;return
+        this.visibleCanopyCount=(this.visibleCanopyCount||0)+1
+        if(this.deferCanopy){
+          // A supplementary side tile has a hard total mesh budget.
+          // Keep its ordinary card until the complete base is built,
+          // then replace only the measured cards that can actually fit.
+          deferred={mesh:temp.pack(),start:this.m,target:visibleTarget};this.deferCanopy.push(deferred)
+        }else {this.append(temp.pack());return}
       }
     }
-    if((kind===LEAF||kind===BROADLEAF)&&this.nativeCardCount!==3&&nearCardSite(p,angle,length,kind,path,floor)){
+    if(!deferred&&(kind===LEAF||kind===BROADLEAF)&&this.nativeCardCount!==3&&nearCardSite(p,angle,length,kind,path,floor)){
       const temp=new Mesh(72209,500)
       const leaves=actualCardBranches(temp,p,angle,length,width,rise,shade,bend,{path,floor,limit})
       if(leaves>=34&&temp.m/3<=2600){
@@ -433,6 +440,7 @@ export class Mesh {
       }
       if(k)for(let j=0;j+1<pairing.length;j++){const d=i+j,n=pairing.length;this.cell(d-n,d-n+1,d+1,d)}
     }
+    if(deferred)deferred.end=this.m
   }
   solidAt([x,y,z],start){
     let top=-Infinity
