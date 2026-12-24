@@ -1,3 +1,4 @@
+import {appendMicroShelves} from './micro-shelves.js?v=20261224.1'
 // Original Blender-decimated forest floor motifs. Geometry is optional and
 // never downloaded during boot. Each site drapes the base on rendered terrain.
 import {path} from './trail.js?v=7'
@@ -66,7 +67,7 @@ export function bedDeadwood(geometry,site,groundY){
     const h=groundY(a,b)
     bed.set([a,rootY+(h-rootY)*w+y*site.s-(site.kind===1?.132:.06),b,c*nx-s*nz,ny,s*nx+c*nz],i)
   }
-  return {vertices:bed,indices}
+  return appendMicroShelves({vertices:bed,indices},site,groundY)
 }
 
 export async function loadDeadwood(){

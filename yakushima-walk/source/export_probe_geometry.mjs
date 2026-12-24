@@ -62,8 +62,8 @@ const extras=[
 const alphas=new Set([5,6,13,25,40,74])
 const leaves=new Set([19,33,49,50,54,58,86,87,88,89,90])
 const earth=new Set([0,1,8,10,20,23,26,30,35,36,41,52,66,72,73,76,78,80,81])
-const wood=new Set([2,3,12,14,29,31,37,38,42,44,47,53,61,64,70,71,79])
-const fixed=new Set([7,11,15,16,22,59,60,62,63])
+const wood=new Set([2,3,12,14,29,31,37,38,42,44,47,53,61,64,70,71,79,84])
+const fixed=new Set([7,11,15,16,22,59,60,62,63,91])
 // Dense moss surfaces are genuinely opaque geometry. Low plants and
 // wood stems are represented by the actual triangles, not leaf cards.
 const moss=new Set([18,28,43,45,69])
