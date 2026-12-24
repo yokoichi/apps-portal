@@ -468,7 +468,7 @@ vec3 distantForestFog(vec3 fog,vec3 p,vec3 N,float dist,float river,float open,i
  // surface. No new texture, shadow or geometry in the distant fast path.
  float sunlit=smoothstep(-.43,.70,dot(N,normalize(vec3(.68,.64,.37))));
  float stand=.50+.24*sin(p.x*.27+p.z*.16)+.22*cos(p.z*.22-p.x*.14+p.y*.09);
- if(kind==6||kind==25||kind==40||kind==54||kind==86||kind==19){
+ if(kind==6||kind==25||kind==40||kind==54||kind==86||kind==87||kind==88||kind==19){
     vec3 shade=mix(vec3(.60,.78,.71),vec3(.88,.966,.804),sunlit*.66+stand*.34);
     shade*=.95+.09*clamp(lightness,.6,1.2);
     return mix(fog,fog*shade,w*.79);
