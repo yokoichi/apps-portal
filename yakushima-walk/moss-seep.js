@@ -50,7 +50,7 @@ export function carveSeep(y,d,z){
 }
 // Submerged gravel needs a rounded upper face, not seven concentric rings.
 function rillPebble(m,[x,y,z],radius,stretch,height,yaw,shade,phase,groundY){
-  const n=6,ends=[]
+  const n=radius<.045?4:radius<.075?5:6,ends=[]
   const ca=cos(yaw),sa=sin(yaw)
   const tip=m.point([x,y+height,z],[0,1,0],52,shade,.55,.68)
   for(let j=0;j<n;j++){

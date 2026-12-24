@@ -49,9 +49,12 @@ test('card fallback remains available, and near rill leaves use a bounded Blende
     return n
   }
   const far=chunk(10,pack),reserve=chunk(11,pack),fallback=chunk(11,null)
-  assert.equal(counts(far,[50,51]),0,'mesh upgrade is local, not a compulsory atlas task')
-  assert.equal(counts(fallback,[50,51]),0)
+  assert.equal(counts(far,[50]),0,'mesh upgrade is local, not a compulsory atlas task')
+  assert.equal(counts(fallback,[50]),0)
   assert.ok(counts(fallback,[5,13])>7400,'offline forest still carries its plants')
   assert.ok(counts(reserve,[5,13])<counts(fallback,[5,13])*.77)
-  assert.ok(counts(reserve,[50,51])>9900&&counts(reserve,[50,51])<17600)
+  // Kind 51 is also used by the new original procedural rachises.
+  // Count the increment above the fallback, keeping the same mesh budget.
+  const native=counts(reserve,[50,51])-counts(fallback,[51])
+  assert.ok(native>9900&&native<17600,native)
 })

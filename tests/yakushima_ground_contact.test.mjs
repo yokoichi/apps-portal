@@ -22,8 +22,11 @@ test('the fine contact field is bounded, includes both open ground and shaded co
  assert.ok(b.length<390000,b.length)
  const raw=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),data=await decodeGroundContact(raw)
  assert.equal(data.length,GROUND_W*GROUND_H*4)
- let dark=0,open=0
- for(let i=0;i<data.length;i+=4){if(data[i]<175)dark++;if(data[i]>239)open++;assert.equal(data[i+3],255)}
+ let dark=0,open=0,wet=0
+ for(let i=0;i<data.length;i+=4){if(data[i]<175)dark++;if(data[i]>239)open++;if(data[i+3]!==255)wet++}
  assert.ok(dark>200&&open>1000,JSON.stringify({dark,open}))
+ // Alpha is now a terrain-basin moisture mask; the separate moisture
+ // test checks every non-dry sample against its allowed route windows.
+ assert.ok(wet>3000&&wet<6500,wet)
  await assert.rejects(decodeGroundContact(raw.slice(0,15)))
 })

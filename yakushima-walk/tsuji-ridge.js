@@ -6,7 +6,7 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
   const z0=416.08,d0=2.62,x0=path(z0)+d0,y0=groundY(x0,z0)
   const R=random(90331)
   const root=[x0,y0-.13,z0]
-  const previous=m.R
+  const previous=m.R,first=m.n
   m.R=R
   try{
     cedar(m,root,.93,19.61,true)
@@ -81,6 +81,17 @@ export function rootedSaddle(m,{path,floor,groundY,limit,random,cedar,fern}){
       m.rock(P(u,v,-.032),.010,.012,.010,22,.69,6,0,'attached')
 
   }finally{m.R=previous}
+  // The outer ring of an attached root can extend into the corridor
+  // farther than its safe centerline. Tuck only that protruding skin
+  // below ankle height while preserving the root/trunk attachment.
+  if(m.v)for(let j=first*10;j<m.n*10;j+=10){
+    const x=m.v[j],z=m.v[j+2],d=abs(x-path(z)),top=floor(z)+.182
+    if(m.v[j+6]===ROOT&&z>412&&z<420&&d<limit(z)+.15&&m.v[j+1]>top){
+      m.v[j+1]=top
+      const nx=m.v[j+3],ny=m.v[j+4]+.20,nz=m.v[j+5],h=Math.hypot(nx,ny,nz)||1
+      m.v.set([nx/h,ny/h,nz/h],j+3)
+    }
+  }
 }
 
 

@@ -994,7 +994,7 @@ function cedar(m,p,radius,height,near) {
     const thick=radius*(.16+.26*R())
     // Hold the authored foliage tips and old seeded positioning exactly;
     // only the branch's insertion slides back onto the actual bole.
-    const candidate=nearBranchOrigin(axis,oldStart,near,p[2],p[0]-path(p[2]),radius)
+    const candidate=(m.branchOrigin??nearBranchOrigin)(axis,oldStart,near,p[2],p[0]-path(p[2]),radius)
     const start=branchCrossesClimb(candidate,elbow,thick)?oldStart:candidate
     const routeClear=()=>!branchCrossesClimb(oldStart,elbow,thick)&&!branchCrossesClimb(elbow,tip,thick*.64)
     // Keep mossy lateral branches, but arch any low bough that would put
@@ -1706,8 +1706,9 @@ function sights(m,base,yakusugi,named) {
     }
   }
 }
-export function chunk(i,nativeFlora=null,yakusugi=null,named=null) {
+export function chunk(i,nativeFlora=null,yakusugi=null,named=null,branchOrigin=nearBranchOrigin) {
   const m=new Mesh(121031+i*11593),base=SPAN*i
+  m.branchOrigin=branchOrigin
   m.stems=[]
   const useNative=Array.isArray(nativeFlora)&&(bedding(base+.001)||bedding(base+SPAN-.001)||bedding(base+SPAN*.5))
   m.nativeFlora=useNative?nativeFlora:null
