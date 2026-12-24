@@ -1,3 +1,4 @@
+import {seatVisibleTrunk} from './fallen-trunk-seating.js?v=20261224.1'
 import {visibleDeadEnd,sealWoodEnd} from './wood-endgrain.js?v=20261224.1'
 import {closePinnaSite,packClosePinna,closeStalkSite,closeStalkKnots} from './close-pinnae.js?v=20261224.1'
 import {realFernCandidate,packRealFern} from './real-fern.js?v=20261224.1'
@@ -1173,7 +1174,8 @@ function forest(m,base) {
     const a=onGround([path(z)+d,0,z],.14),b=onGround([path(z+run)+d,0,z+run],.08)
     const c=onGround(shift(a,.28,0,1.25),.17)
     const elbow=onGround(shift(c,(b[0]-c[0])*.53,0,(b[2]-c[2])*.53),.15)
-    m.tube([a,c,elbow,b],[.32,.29,.235,.18],LOG,8)
+    const seated=seatVisibleTrunk([a,c,elbow,b],[.32,.29,.235,.18],{groundY,path,limit,wetBank})
+    m.tube(seated.points,seated.radii,LOG,8)
     m.tube([c,shift(c,d>0?-.82:.85,1,.5)],[.13,.04],LOG,5)
   }
   if(base<137)for(let j=0;j<57;j++){
