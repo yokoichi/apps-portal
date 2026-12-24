@@ -224,7 +224,7 @@ export function createRenderer(canvas) {
   const edge=phone?1024:2048
   const maxArea=phone?960000:1980000
   const textureLimit=gl.getParameter(gl.MAX_TEXTURE_SIZE)
-  let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null,humusAt=Infinity,humusJob=null,barkAt=Infinity,barkJob=null
+  let developed=Infinity,lit=Infinity,surfaceDetailed=Infinity,detailJob=null,humusAt=Infinity,humusJob=null,barkAt=Infinity,barkJob=null,graniteAt=Infinity,graniteJob=null
   const loaded=loadMaterials(gl,phone)
   const localProbes=localWaterProbes(gl)
   const surfaces=loaded.surfaces.then(ok=>{
@@ -1085,6 +1085,10 @@ export function createRenderer(canvas) {
     if(!barkJob)barkJob=loaded.bark().then(ok=>{if(ok)barkAt=performance.now();return ok})
     return barkJob
   }
+  function graniteReady(){
+    if(!graniteJob)graniteJob=loaded.granite().then(ok=>{if(ok)graniteAt=performance.now();return ok})
+    return graniteJob
+  }
   function humusReady(){
     if(!humusJob)humusJob=loaded.humus().then(ok=>{if(ok)humusAt=performance.now();return ok})
     return humusJob
@@ -1165,6 +1169,7 @@ export function createRenderer(canvas) {
     localProbes.prepare(z)
     if(humusDetailNear(z))humusReady()
     if(barkDetailNear(z))barkReady()
+    if(z>530)graniteReady()
     if(diffuseNear(z))diffuseReady()
     if(z>22&&z<115)denseCrownReady()
     if(groundContactNear(z))groundContactReady()
@@ -1219,6 +1224,7 @@ export function createRenderer(canvas) {
     gl.uniform1f(terrain.u.surfaceDetail,assetFade(surfaceDetailed,510))
     gl.uniform1f(terrain.u.humusMix,assetFade(humusAt,620))
     gl.uniform1f(terrain.u.barkMix,assetFade(barkAt,680))
+    gl.uniform1f(terrain.u.graniteMix,assetFade(graniteAt,700))
     gl.uniform1f(terrain.u.probeMix,assetFade(lit,410))
     const sorted=[...cache.keys()].sort((x,y)=>Math.abs(SPAN*x+SPAN/2-z)-Math.abs(SPAN*y+SPAN/2-z))
     const water=[]
@@ -1343,6 +1349,7 @@ export function createRenderer(canvas) {
     if(z>21)tasks.push(detailsReady())
     if(humusDetailNear(z))tasks.push(humusReady())
     if(barkDetailNear(z))tasks.push(barkReady())
+    if(z>530)tasks.push(graniteReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
     if(z>22&&z<115)tasks.push(denseCrownReady())
     if(groundContactNear(z))tasks.push(groundContactReady())
@@ -1362,6 +1369,6 @@ export function createRenderer(canvas) {
       if(near(z))tasks.push(part.ready())
     return Promise.allSettled(tasks)
   }
-  return {draw,ready,preparePhoto,entryFarSeedReady:warmEntryFarSeed,localWaterReady:localProbes.ready,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
+  return {draw,ready,preparePhoto,entryFarSeedReady:warmEntryFarSeed,localWaterReady:localProbes.ready,farPreviewTiles:()=>[...farPreviews.keys()],activeRill:()=>rillInView,waterOptics:()=>!!(optics&&backdrop),volumeLight:()=>!!(volumeRenderer&&volumeSurface),antialiasSamples:()=>ms?.checked?2:0,detailsReady,humusReady,barkReady,graniteReady,mossReady,youngFernReady:youngFerns.ready,diffuseReady,groundContactReady,denseCrownReady,currentReady,heroReady,deadwoodReady,understoryReady:understory.ready,midstoryReady:midstory.ready,livingReady:living.ready,stoneReady:stone.ready,evergreenReady:evergreen.ready,mossBoughReady:arches.ready,cuticleReady,ikoiwaReady:firstGranite.ready,creekWoodReady:creekWood.ready,ravineBoughReady:ravineBough.ready,himesharaReady:copperTree.ready,canopyBankReady:shelves.ready,landmarkTreesReady,namedTreesReady,summitReady,valleyReady,floraReady,showsRealSummit:z=>readyRidge(z)&&summitIsTerrain,
     quality(factor){scale=factor}}
 }

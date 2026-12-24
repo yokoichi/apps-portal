@@ -1,3 +1,5 @@
+import {hiryuFacePlants} from './hiryu-face-plants.js?v=20261224.1'
+import {limit} from './trail.js?v=7'
 import {relaxHiryuShoulder} from './hiryu-shoulder.js?v=20261224.1'
 // Hiryu Otoshi: a fan of channels cut across the bank, not a ramp down
 // the river. All dimensions belong to the compressed scene, not a survey.
@@ -285,4 +287,6 @@ export function buildHiryu(m,{path,stream,groundY,random}){
     }
   }
   relaxHiryuShoulder(m,apronFirst,88,52,groundY,hiryuBend,hiryuWidth)
+  const shoulder=surfaceOf(m,apronStart,streamStart),flow=surfaceOf(m,streamStart,m.m,FALL)
+  hiryuFacePlants(m,apronStart,streamStart,shoulder,flow,bankWater,{path,groundY,limit})
 }

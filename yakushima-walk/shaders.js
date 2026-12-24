@@ -208,7 +208,7 @@ uniform float shadowStep, garden, coverageAA, farPreview;
 uniform vec2 detailFade;
 uniform sampler2DArray surfaceColor,surfaceRelief;
 uniform sampler2D probeMap,mossMicro,canopyMap,leafAtlas,cuticleMap;
-uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix;
+uniform float materialMix, fineTier, probeMix,canopyAvailable,leafInk,surfaceDetail,bakedMoss,cuticleMix,humusMix,barkMix,graniteMix;
 ${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}${textureFunctions}${cloudFormation}${materialLight}${summitAtmosphere}${diffuseGLSL}${groundContactGLSL}${forestTreadGLSL}${ravineGlazeGLSL}${hiryuWallMaterialGLSL}${sevenLoamGLSL}${sevenStoneGLSL}${trunkMossColonyGLSL}
 
 ${grovePenumbraGLSL}
@@ -1876,6 +1876,25 @@ void main(){
     wetness=max(wetness,lip*.62+.16*tile.g);
     rough=mix(rough,.49,worn*.42);
   }
+  vec3 actualMineral=vec3(1.);float actualMineralWeight=0.;
+  if(graniteMix>.002&&(kind==10||kind==23||kind==66)&&p.z>544.&&dist<19.){
+    // Coarse Yakushima biotite granite: pale tabular orthoclase phenocrysts
+    // among feldspar, quartz and discrete darker biotite. Same mineral map
+    // supplies tint, roughness and tiny faceted normal changes.
+    float mineralMix=graniteMix*smoothstep(544.,547.,p.z)*(1.-smoothstep(8.,19.,dist))*(1.-.72*moss);
+    vec3 drift=vec3(coarse,tile.r,tile.g)*.019;
+    vec3 mw=axes;
+    if(fineTier<.5&&max(mw.x,max(mw.y,mw.z))>.83)mw=step(vec3(.78),mw);
+    Surface mineral=sampledSurface(p*1.333+drift,mw,dpdx*1.333,dpdy*1.333,8.,dir,.007);
+    vec3 pigment=mineral.tint*(1.-wetness*.18);
+    // Preserve existing large-scale water staining and weathering.
+    base=mix(base,pigment*(.81+.25*coarse),mineralMix*.28);
+    actualMineral=clamp(mineral.tint/vec3(.55,.538,.505),vec3(.52),vec3(1.42));
+    actualMineralWeight=mineralMix;
+    vec3 grain=mineral.slope-N*dot(N,mineral.slope);
+    N=normalize(N+grain*mineralMix*.92);
+    rough=mix(rough,mineral.rough,mineralMix*.58);
+  }
   if((kind==10||kind==23||kind==66)&&p.z>547.){
     // Water tracks start at real seams over the lip; lichen only takes
     // hold on quiet mineral patches, not along a painted terrain band.
@@ -1957,6 +1976,12 @@ void main(){
     base=mix(base,base*vec3(1.067,1.034,.921)+vec3(.014,.009,.001),film*.60);
     base*=1.-.31*flake*(1.-.45*shell);
     rough=mix(rough,.43,.38*fractured*puddle);
+  }
+  // Individual minerals remain legible through the later macro stain,
+  // preserving both brown wet patches and the texture of the rock.
+  if(actualMineralWeight>.002){
+    float age=1.-.32*wetness;
+    base*=mix(vec3(1.),actualMineral,actualMineralWeight*(.64+.19*age));
   }
   if((kind==0||kind==1||kind==26||kind==36||kind==41||kind==52||kind==73||kind==76)&&p.z<46.&&dist<31.){
     // Deepening the actual wet seam brings the near boulders forward.
