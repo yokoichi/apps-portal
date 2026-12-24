@@ -1,3 +1,4 @@
+import {summitStandLightGLSL} from './summit-stand-light.js?v=20261224.1'
 import {wetGraniteGLSL} from './waterfall-mineral.js?v=20261224.1'
 import {boardEndWearGLSL} from './board-endwear.js?v=20261224.1'
 import {summitCliffAirGLSL} from './summit-cliff-air.js?v=20261224.1'
@@ -221,7 +222,7 @@ ${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
 ${boughSkinGLSL}
-${mossFiberGLSL}${summitCliffAirGLSL}${broadleafAgeGLSL}${localGraniteGLSL}${wetGraniteGLSL}${mossAgeGLSL}
+${mossFiberGLSL}${summitCliffAirGLSL}${summitStandLightGLSL}${broadleafAgeGLSL}${localGraniteGLSL}${wetGraniteGLSL}${mossAgeGLSL}
 ${layeredAirGLSL}
 ${ravineAirDepthGLSL}
 ${distantForestSilhouetteGLSL}
@@ -604,6 +605,16 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     float litCrown=smoothstep(.24,.74,.49*canopyShape.r+.31*canopyShape.a+.20*micro);
     vec3 leafBounce=mix(vec3(.043,.083,.054),vec3(.116,.16,.075),litCrown);
     trees=trees*mix(vec3(1.),vec3(1.47,1.56,1.36),opening)+leafBounce*opening;
+  }
+  float standLight=summitTissueWeight(kind,dist,uv.x,aboveTree,openAnbo);
+  if(standLight>.003){
+    float branch=n(p.xz*.92+vec2(.46,-.37)*p.y+vec2(.31,.13));
+    float cells=.55*branch+.45*canopyShape.a;
+    float face=smoothstep(-.48,.74,dot(slope,normalize(vec3(.68,.64,.37))))*.73+.27*strike;
+    // Preserve the existing filtered leaf structures while making the
+    // brightest little rounded tops less identical on the near slopes.
+    vec3 tissue=summitTissueTint(forestPatch,uv.y,cells,uv.x,face);
+    trees*=mix(vec3(1.),tissue,standLight*.72);
   }
   float aerial=1.-exp(-dist*.00106);
   float below=smoothstep(135.,590.,dist)*(1.-smoothstep(-49.,67.,p.y));
