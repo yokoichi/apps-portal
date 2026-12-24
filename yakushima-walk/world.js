@@ -1,4 +1,5 @@
 import {visibleDeadEnd,sealWoodEnd} from './wood-endgrain.js?v=20261224.1'
+import {closePinnaSite,packClosePinna,closeStalkSite,closeStalkKnots} from './close-pinnae.js?v=20261224.1'
 import {realFernCandidate,packRealFern} from './real-fern.js?v=20261224.1'
 import {packEpiphyteFerns} from './epiphyte-fern.js?v=20261224.1'
 import {sevenStoneWeight,shapeSevenStone,sevenStoneNormal} from './seven-tread-stones.js?v=20261224.1'
@@ -1835,6 +1836,11 @@ export function detailWindow(z,low=false){
     .filter(k=>k>=-2&&k<=Math.floor(END/DETAIL_SPAN))
 }
 function leafBlade(m,p,a,length,width,rise,kind,l,roll=0){
+  if(kind===FROND&&(m.closePinnaCount||0)<190&&closePinnaSite(p,length,width,path,wetBank)){
+    packClosePinna(m,p,a,length,width,rise,l,roll)
+    m.closePinnaCount=(m.closePinnaCount||0)+1
+    return
+  }
   const tip=ring(p,a,length,rise)
   const mid=ring(p,a,length*.56,rise*.56+.066*length)
   const b=ring(mid,a+PI/2,width,width*roll)
@@ -1848,9 +1854,15 @@ function fernShape(m,p,size,density,shade){
     const a=base+2.38*j+R()*.3,l=size*(.5+R()*.6)
     const r=(type===1?.2:.42)+R()*.47
     const f=u=>ring(p,a,u*l,l*(sin(u*PI*(type===2?.69:.91))*r+u*(type===2?.48:.14)))
-    const stems=[f(0),f(.28),f(.66),f(1)]
-    m.tube(stems,[.012,.009,.006,.002].map(k=>k*size),FROND,3,shade*1.13)
     const slots=type===1?(density?7:5):(density?10:7)
+    if((m.closeFernStalks||0)<55&&closeStalkSite(p,size,path,wetBank)){
+      const good=closeStalkKnots(f,slots,size)
+      m.tube(good.points,good.radii,51,4,shade*1.05)
+      m.closeFernStalks=(m.closeFernStalks||0)+1
+    }else{
+      const stems=[f(0),f(.28),f(.66),f(1)]
+      m.tube(stems,[.012,.009,.006,.002].map(k=>k*size),FROND,3,shade*1.13)
+    }
     for(let k=1;k<=slots;k++){
       const t=k/(slots+1)
       const at=f(t),span=l*max(.020,((type===1?.23:.14)+.08*sin(t*PI))*(1-t*.61))
