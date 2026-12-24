@@ -1030,12 +1030,19 @@ function cedar(m,p,radius,height,near) {
       if(edge<1.55)q[1]=min(q[1],floor(q[2])-.12+(j>=3?.08:0))
       return q
     })
+    const radii=(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k=>k*radius)
     const ridgeButtress=p[2]>501&&p[2]<520&&radius>.47&&abs(p[0]-path(p[2]))<6
-    if(ridgeButtress){
-      R() // Preserve the exact rest of the forest's seeded variation.
-      packRidgeCedarRoot(m,root,radius,{path,limit,groundY},bright)
+    // Outside the original showcase of a few mature cedars, the same
+    // steep terrain exposes unsupported root chords. Use a compact
+    // terrain-seated rib wherever the actual route's bank needs it.
+    const upperSeat=root[0][2]>425&&root[0][2]<545&&radius>.14&&
+      abs(root[0][0]-path(root[0][2]))<9.5&&needsRootSeat(root,radii,groundY)
+    if(ridgeButtress||upperSeat){
+      R() // Preserve the seeded forest.
+      const rows=packRidgeCedarRoot(m,root,radius,{path,limit,groundY},bright,!ridgeButtress)
+      const mid=rows[Math.floor(rows.length*.5)]
+      root[2]=mid[Math.floor(mid.length*.5)]
     }else{
-      const radii=(nearGrove?[.38,.27,.185,.086,.022]:[.44,.35,.25,.12,.029]).map(k=>k*radius)
       if(p[2]>276&&p[2]<316&&radius>=.44&&root[0][2]>274&&
          root.slice(2).some(q=>abs(q[0]-path(q[2]))<2.48)){
         const runner=finishedGroveRunner(root,radii,groundY)

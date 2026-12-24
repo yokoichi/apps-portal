@@ -52,8 +52,8 @@ export function packRootFlare(m,points,radius,{path,limit,groundY},shade){
 
 // Mature cedar grips the bank with a continuous rib, not an elevated
 // straight plank. Sample the visible earth at every point on each edge.
-export function ridgeCedarRib(points,radius,{path,limit,groundY}){
- const result=[],segments=24,width=10
+export function ridgeCedarRib(points,radius,{path,limit,groundY},compact=false){
+ const result=[],segments=compact?12:24,width=compact?6:10
  const seed=points[0][0]*6.23+points[0][2]*.71
  for(let i=0;i<=segments;i++){
   const t=i/segments,p=curve(points,t),a=curve(points,t-.022),b=curve(points,t+.022)
@@ -79,15 +79,16 @@ export function ridgeCedarRib(points,radius,{path,limit,groundY}){
  }
  return result
 }
-export function packRidgeCedarRoot(m,points,radius,env,shade){
- const rows=ridgeCedarRib(points,radius,env),last=rows.length-1,L=rows[0].length
+export function packRidgeCedarRoot(m,points,radius,env,shade,compact=false){
+ const rows=ridgeCedarRib(points,radius,env,compact),last=rows.length-1,L=rows[0].length
  for(let i=0;i<rows.length;i++)for(let j=0;j<L;j++){
   const p=rows[i][j],a=rows[i][min(L-1,j+1)],b=rows[i][max(0,j-1)]
   const c=rows[min(last,i+1)][j],d=rows[max(0,i-1)][j]
   const x=c[0]-d[0],y=c[1]-d[1],z=c[2]-d[2],u=a[0]-b[0],v=a[1]-b[1],w=a[2]-b[2]
   let n=unit(y*w-z*v,z*u-x*w,x*v-y*u)
   if(n[1]<0)n=n.map(q=>-q)
-  const h=m.point(p,n,31,shade*(.84+.09*cos(j*.59+i*.24)), -.99+.087*j,i*.129)
+  const h=m.point(p,n,31,shade*(.84+.09*cos(j*.59+i*.24)), -.99+.87*j/(L-1),i*.129*24/last)
   if(i&&j)m.cell(h-L-1,h-1,h,h-L)
  }
+ return rows
 }
