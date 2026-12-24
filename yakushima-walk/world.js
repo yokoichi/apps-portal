@@ -1,3 +1,4 @@
+import {boardTopForFastener,packDeckFastener} from './deck-fastener.js?v=20261224.1'
 import {groundBushCandidate,packGroundBush} from './ground-bush-shoot.js?v=20261224.1'
 import {seatVisibleTrunk} from './fallen-trunk-seating.js?v=20261224.1'
 import {trunkBarkUV,periodicBarkU} from './cylindrical-bark.js?v=20261224.1'
@@ -1971,7 +1972,11 @@ function wetWood(m,z,low){
   const material=suspension?FIXING:PEBBLE
   for(const s of [-1,1]){
     const d=s*(width*.33+R()*.033)
-    m.rock([center+d,height-.004,z],.025+.008*R(),.012,.021,FIXING,1.1,6)
+    const radius=.025+.008*R(),n=m.n,faces=m.m
+    // Preserve the legacy RNG consumed by the old rock-shaped fitting.
+    m.rock([center+d,height-.004,z],radius,.012,.021,FIXING,1.1,6)
+    m.n=n;m.m=faces
+    packDeckFastener(m,[center+d,boardTopForFastener(z,d,suspension,floor),z],radius*.84,suspension,z*.71+s*.82)
     if(z%(suspension?1:2)===0){
       const p=[center+s*(width*.5-.037),height,z]
       if(!suspension){
