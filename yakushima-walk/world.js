@@ -1,3 +1,4 @@
+import {groundBushCandidate,packGroundBush} from './ground-bush-shoot.js?v=20261224.1'
 import {seatVisibleTrunk} from './fallen-trunk-seating.js?v=20261224.1'
 import {trunkBarkUV,periodicBarkU} from './cylindrical-bark.js?v=20261224.1'
 import {visibleDeadEnd,sealWoodEnd} from './wood-endgrain.js?v=20261224.1'
@@ -348,6 +349,16 @@ export class Mesh {
   // Extra transverse curvature near the trail breaks the sheet-flat
   // silhouette at the angle where a walker sees the understory from below.
   spray(p,angle,length,width,rise,kind,shade,bend=0) {
+    if((this.groundBushCount||0)<3&&groundBushCandidate(p,angle,length,width,kind,path,floor)){
+      const h=p[1]-groundY(p[0],p[2]),seat=h>.066?this.solidAt(p,0):p[1]
+      if(Number.isFinite(seat)&&Math.abs(p[1]-seat)<.11){
+        const temp=new Mesh(241226,240)
+        const leaves=packGroundBush(temp,p,angle,length,width,rise,shade,bend,{path,floor,limit,groundY})
+        if(leaves>=9&&temp.m/3<=950){
+          this.append(temp.pack());this.groundBushCount=(this.groundBushCount||0)+1;return
+        }
+      }
+    }
     if((this.realFernCount||0)<8&&realFernCandidate(p,angle,length,width,kind,path,floor,limit)){
       const temp=new Mesh(241224,600)
       const count=packRealFern(temp,p,angle,length,width,rise,shade,bend,{path,limit,groundY,floor})
