@@ -208,6 +208,19 @@ export class Mesh {
     if(seat==='climb-outcrop')
       return packClimbOutcrop(this,x,z,rx,ry,rz,kind,shade,detail,rim,{groundY,path,limit})
     ;[x,y,z]=seatRillRock(x,y,z,rx,ry,rz,kind,seat,{path,limit,groundY})
+    // The long creek runs past the trail-facing side of Hiryu's apron.
+    // At this exact bend overlapping loose spheres formerly hid the entire
+    // water cross-section. Keep a narrow meandering lane around them.
+    const poolLane=zz=>{const r=stream(zz);return path(zz)+r.x+.455*(r.width+.5)}
+    const poolBoulder=kind===ROCK&&seat!=='attached'&&z+rz>38.9&&z-rz<41.0&&
+      abs(x-poolLane(z))<rx*1.35+.43&&y+ry>stream(z).h-.05
+    const poolSide=x<poolLane(z)?-1:1
+    const poolSmall=poolBoulder&&rx<.45&&abs(x-poolLane(z))<.66
+    if(poolSmall)y=min(y,stream(z).h-ry*1.30-.075)
+    else if(poolBoulder&&abs(x-poolLane(z))<.65){
+      const prior=x;x=poolLane(z)+poolSide*.69
+      y+=groundY(x,z)-groundY(prior,z)
+    }
     // Pebbles sit on earth or on the actual riverbed, never on the water.
     // For exposed ledges and fording steps, preserve the crown and bury
     // the existing lower profile instead of lowering the walking surface.
@@ -259,6 +272,12 @@ export class Mesh {
         const top=kind===STEP?Math.max(0,vertical-.56)*.6:0
         const p=[x+rx*t*dx,y+ry*(vertical-top+.13*cos(seed)*t*dx)-buried*max(0,-f)**1.45,
           z+rz*t*dz+rx*t*dx*a0]
+        if(poolBoulder&&!poolSmall&&poolSide*(p[0]-x)<0){
+          // Compress just the creek-facing hemisphere, preserving the
+          // opposite weathered silhouette and the grounded foot.
+          const available=max(.065,poolSide*(x-poolLane(p[2]))-.44)
+          p[0]=x+(p[0]-x)*min(1,available/(rx*1.38))
+        }
         if(seat==='ford-step'){
           const contour=fordStepContour(...p,{x,y,z,rx,ry,rz,f,t,a,seed})
           p[0]=contour[0];p[1]=contour[1];p[2]=contour[2]
