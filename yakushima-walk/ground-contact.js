@@ -28,7 +28,7 @@ export async function decodeGroundContact(buffer){
 }
 export async function loadGroundContact(){
  try{
-  const r=await fetch(new URL('./materials/forest-ground-contact.ygc?v=20261224.5',import.meta.url))
+  const r=await fetch(new URL('./materials/forest-ground-contact.ygc?v=20261224.6',import.meta.url))
   return r.ok?await decodeGroundContact(await r.arrayBuffer()):null
  }catch{return null}
 }
