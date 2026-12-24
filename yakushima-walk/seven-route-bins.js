@@ -2,7 +2,7 @@
 // triangles are submitted in bounded draw packets, not simplified.
 // Shadows and transparent river meshes keep the existing full ranges.
 import {path} from './trail.js?v=7'
-import {packLayers} from './world.js?v=20261224.2'
+import {packLayers} from './world.js?v=20261224.3'
 export const sevenTile=(i,span)=>i*span>=216&&(i+1)*span<=288
 export const mossTile=(i,span)=>i*span>=288&&(i+1)*span<=336
 // Reuse the same conservative bins beyond the moss forest through the

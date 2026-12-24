@@ -24,7 +24,7 @@ import {windTreeSites,windTreeNear,loadWindTree,placeWindTree} from './wind-tree
 import {loadWetFern,placeWetFern,wetFernNear,wetFernSites} from './wet-fern.js?v=20261219.2'
 import {cameraRise,focalFor} from './field-lens.js?v=20261219.2'
 import {fullSampleSurface,photoSurface} from './display-budget.js?v=20261219.2'
-import {buildRouteTile,preloadNext} from './route-mesh.js?v=20261224.2'
+import {buildRouteTile,preloadNext} from './route-mesh.js?v=20261224.3'
 import {airRoomAt,packAir,airVertex,airFragment} from './forest-air.js?v=20261218.3'
 import {canopyBankSites,canopyBankNear,loadCanopyBank,placeCanopyBank} from './canopy-bank.js?v=20261219.1'
 import {himesharaSites,himesharaNear,loadHimeshara,placeHimeshara} from './himeshara.js?v=20261218.3'
@@ -46,9 +46,9 @@ import {livingSites,livingNear,loadLivingWood,placeLivingWood} from './living-wo
 import {loadMidstory,midstoryNear,sites as midstorySites,placeMidstory} from './midstory.js?v=20261219.1'
 import {loadUnderstory,understoryNear,understorySites,placeUnderstory} from './understory.js?v=20261218.3'
 import {bedDeadwood,deadwoodNear,deadwoodSites,loadDeadwood} from './deadwood.js?v=20261221.2'
-import {canopyVisible} from './forest-sides.js?v=20261224.2'
+import {canopyVisible} from './forest-sides.js?v=20261224.3'
 import {path,floor,heading,mix,band,smooth} from './trail.js?v=7'
-import {random,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=20261224.2'
+import {random,SPAN,STRIDE,landscape,closeDetail,detailWindow,DETAIL_SPAN,packLayers,groundY} from './world.js?v=20261224.3'
 import {skyVertex,skyFragment,vertex,depthFragment,opaquePreFragment,fragment,waterFragment,finishFragment,forestVolumeFragment} from './shaders.js?v=20261221.2'
 import {loadMaterials,surfaceDetailNear} from './materials.js?v=20261218.3'
 import {mossMicroTile} from './micro-material.js?v=8'
@@ -773,7 +773,7 @@ export function createRenderer(canvas) {
     if(requestedHorizon||typeof Worker!=='function')return
     requestedHorizon=true
     try{
-      const worker=new Worker(new URL('./horizon-worker.js?v=20261224.2',import.meta.url),{type:'module'})
+      const worker=new Worker(new URL('./horizon-worker.js?v=20261224.3',import.meta.url),{type:'module'})
       horizonWorker=worker
       const finish=()=>{worker.terminate();if(horizonWorker===worker)horizonWorker=null}
       worker.onmessage=e=>{if(!mountains)horizonData=e.data;finish()}
@@ -900,7 +900,7 @@ export function createRenderer(canvas) {
     if(!workerTried){
       workerTried=true
       try{
-        worker=new Worker(new URL('./route-worker.js?v=20261224.2',import.meta.url),{type:'module'})
+        worker=new Worker(new URL('./route-worker.js?v=20261224.3',import.meta.url),{type:'module'})
         worker.onmessage=({data})=>{
           if(pendingTile?.i===data.i&&pendingTile?.epoch===data.epoch)pendingTile=null
           if(!data.mesh||data.epoch!==epoch||cache.has(data.i)||walkZ===null||

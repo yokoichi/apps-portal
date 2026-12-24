@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict'
-import {Mesh} from '../yakushima-walk/world.js?v=20261224.2'
+import {Mesh} from '../yakushima-walk/world.js?v=20261224.3'
 import {buildRouteTile} from '../yakushima-walk/route-mesh.js'
 const distance=(p,a,b,r0,r1)=>{
  const d=b.map((v,i)=>v-a[i]),q=p.map((v,i)=>v-a[i])

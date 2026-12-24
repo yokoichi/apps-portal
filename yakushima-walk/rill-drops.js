@@ -1,7 +1,7 @@
 // Occasional canopy drips remain after the rain. Place them only in the
 // existing off-trail pools; the shallows and water volume do not move.
 import {path,smooth} from './trail.js?v=7'
-import {seepBed} from './moss-seep.js?v=20261224.2'
+import {seepBed} from './moss-seep.js?v=20261224.3'
 
 export const rainDropSites=Object.freeze([
  [267.61,-.22,8.16,2.13],[268.99,.28,6.34,3.42],[269.73,-.50,7.51,1.73],

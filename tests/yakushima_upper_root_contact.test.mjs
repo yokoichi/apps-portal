@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,groundY} from '../yakushima-walk/world.js?v=20261224.2'
+import {Mesh,groundY} from '../yakushima-walk/world.js?v=20261224.3'
 import {buildRouteTile} from '../yakushima-walk/route-mesh.js'
 import {needsRootSeat} from '../yakushima-walk/steep-root-seat.js'
 import {path} from '../yakushima-walk/trail.js'
