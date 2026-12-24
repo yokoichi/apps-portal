@@ -1,3 +1,4 @@
+import {wetGraniteNear} from './waterfall-mineral.js?v=20261224.1'
 import {localGraniteNear} from './local-granite-forest.js?v=20261224.1'
 import {decodeEntryFarSeed} from './entry-far-seed.js?v=20261224.1'
 import {localWaterProbes} from './local-water-probe.js?v=20261224.1'
@@ -1177,6 +1178,7 @@ export function createRenderer(canvas) {
     if(humusDetailNear(z))humusReady()
     if(barkDetailNear(z))barkReady()
     if(localGraniteNear(z))graniteReady()
+    if(wetGraniteNear(z))graniteReady()
     if(diffuseNear(z))diffuseReady()
     if(z>22&&z<115)denseCrownReady()
     if(groundContactNear(z))groundContactReady()
@@ -1359,6 +1361,7 @@ export function createRenderer(canvas) {
     if(humusDetailNear(z))tasks.push(humusReady())
     if(barkDetailNear(z))tasks.push(barkReady())
     if(localGraniteNear(z))tasks.push(graniteReady())
+    if(wetGraniteNear(z))tasks.push(graniteReady())
     if(diffuseNear(z))tasks.push(diffuseReady())
     if(z>22&&z<115)tasks.push(denseCrownReady())
     if(groundContactNear(z))tasks.push(groundContactReady())

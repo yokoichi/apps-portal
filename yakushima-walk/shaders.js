@@ -1,3 +1,4 @@
+import {wetGraniteGLSL} from './waterfall-mineral.js?v=20261224.1'
 import {boardEndWearGLSL} from './board-endwear.js?v=20261224.1'
 import {summitCliffAirGLSL} from './summit-cliff-air.js?v=20261224.1'
 import {broadleafAgeGLSL} from './broadleaf-age.js?v=20261224.1'
@@ -220,7 +221,7 @@ ${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
 ${boughSkinGLSL}
-${mossFiberGLSL}${summitCliffAirGLSL}${broadleafAgeGLSL}${localGraniteGLSL}${mossAgeGLSL}
+${mossFiberGLSL}${summitCliffAirGLSL}${broadleafAgeGLSL}${localGraniteGLSL}${wetGraniteGLSL}${mossAgeGLSL}
 ${layeredAirGLSL}
 ${ravineAirDepthGLSL}
 ${distantForestSilhouetteGLSL}
@@ -1944,6 +1945,22 @@ void main(){
     vec3 grain=mineral.slope-N*dot(N,mineral.slope);
     N=normalize(N+grain*mineralMix*.92);
     rough=mix(rough,mineral.rough,mineralMix*.58);
+  }
+  if(graniteMix>.002&&dist<22.&&(kind==1||kind==26||kind==36||kind==41||kind==73||kind==76)){
+    float w=graniteMix*wetGraniteWeight(p.z,dist,moss,wetness);
+    if(w>.002){
+      vec3 axis=axes;
+      if(fineTier<.5&&max(axis.x,max(axis.y,axis.z))>.83)axis=step(vec3(.78),axis);
+      vec3 phase=vec3(.013,.041,.027)*uv.x;
+      Surface mineral=sampledSurface(p*1.333+phase,axis,dpdx*1.333,dpdy*1.333,8.,dir,.0065);
+      vec3 ratio=clamp(mineral.tint/vec3(.58,.565,.539),vec3(.66),vec3(1.36));
+      // Preserve the wet blue-grey rock and the dark water line. Quartz
+      // and biotite only modulate the original opaque material.
+      base*=mix(vec3(1.),ratio,w*.59);
+      vec3 slope=mineral.slope-N*dot(N,mineral.slope);
+      N=normalize(N+slope*w*.78);
+      rough=mix(rough,mineral.rough,w*.27*(1.-wetness*.67));
+    }
   }
   if(graniteMix>.002&&dist<17.&&(kind==1||kind==8||kind==20||kind==36||kind==41||kind==76)){
     float w=graniteMix*localGraniteWeight(p.z,dist,moss);
