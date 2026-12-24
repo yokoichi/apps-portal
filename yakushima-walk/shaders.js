@@ -1,3 +1,4 @@
+import {runnerPatinaGLSL} from './runner-patina.js?v=20261224.1'
 import {summitStandLightGLSL} from './summit-stand-light.js?v=20261224.1'
 import {wetGraniteGLSL} from './waterfall-mineral.js?v=20261224.1'
 import {boardEndWearGLSL} from './board-endwear.js?v=20261224.1'
@@ -235,7 +236,7 @@ ${entryWetRockGLSL}
 ${scrambleWashGLSL}
 ${mossTreadGLSL}${rainTrackGLSL}${rillGraniteGLSL}
 ${trailEarthGLSL}${humusDetailGLSL}${barkDetailGLSL}${mossFeltGLSL}${rootFinishGLSL}
-${rootSkinGLSL}
+${rootSkinGLSL}${runnerPatinaGLSL}
 ${fordFinishGLSL}
 ${fordStepGLSL}
 ${glassInterior}
@@ -2638,6 +2639,33 @@ void main(){
     base=mix(base,max(treadWood,base*.96),runner*.68);
     fill+=vec3(.060,.049,.031)*runner*(1.-.58*beam);
     rough=mix(rough,.83,runner*.41);
+    float humidRoot=runnerPatinaWeight(p.z,p.x-rootPath,dist,original.y,moss);
+    if(humidRoot>.002){
+      float fibres=n(vec2(uv.x*6.12+.22*sin(uv.y*.82),uv.y*.64)+.12*tile.g);
+      base*=mix(vec3(1.),runnerPatina(fibres,fine.b,coarse),humidRoot*.84);
+      if(barkMix>.002){
+        // Reuse the genuine broken bark-plate relief on the exposed
+        // runner crown. Worn high ridges remain paler, old cracks
+        // carry irregular dark bark, not uniform clean yellow wood.
+        vec2 scale=vec2(1.34,.78),site=uv*scale;
+        vec4 plate=mapped(surfaceColor,site,du*scale,dv*scale,7.);
+        vec4 relief=mapped(surfaceRelief,site,du*scale,dv*scale,7.);
+        float old=smoothstep(.26,.78,.61*fibres+.23*relief.a+.16*coarse);
+        float worn=.66+.34*smoothstep(.32,.88,original.y);
+        vec3 timber=plate.rgb*mix(vec3(.87,.91,.92),vec3(1.42,1.38,1.25),worn*.62);
+        base=mix(base,timber,humidRoot*barkMix*(.28+.45*old));
+        vec2 gx=du*scale,gy=dv*scale;
+        float det=gx.x*gy.y-gx.y*gy.x;
+        vec3 across=dpdx*gy.y-dpdy*gx.y,along=dpdy*gx.x-dpdx*gy.x;
+        across*=sign(det)*inversesqrt(max(1e-12,dot(across,across)));
+        along*=sign(det)*inversesqrt(max(1e-12,dot(along,along)));
+        float valid=smoothstep(1e-11,2e-9,abs(det));
+        vec3 reliefSlope=across*(.5-relief.r)+along*(relief.g-.5);
+        reliefSlope-=N*dot(N,reliefSlope);
+        N=normalize(N+reliefSlope*humidRoot*barkMix*.55*valid);
+      }
+      rough=mix(rough,.79,humidRoot*.26);
+    }
   }
   float gradeLight=kind==24&&lightness>1.10?.99:lightness;
   vec3 c=base*base*(fill*(.90+.10*seamShade)+direct*(.64+.36*seamShade)+reflectedLeaves)*gradeLight*gradeLight+windowReflection;
