@@ -1,3 +1,4 @@
+import {summitCliffAirGLSL} from './summit-cliff-air.js?v=20261224.1'
 import {broadleafAgeGLSL} from './broadleaf-age.js?v=20261224.1'
 import {localGraniteGLSL} from './local-granite-forest.js?v=20261224.1'
 import {mossAgeGLSL} from './moss-colony-age.js?v=20261224.1'
@@ -218,7 +219,7 @@ ${camera}${light}${leaves}${needlePigmentGLSL}${cedarNeedleGLSL}${cardGlareGLSL}
 ${grovePenumbraGLSL}
 ${cedarBarkGLSL}
 ${boughSkinGLSL}
-${mossFiberGLSL}${broadleafAgeGLSL}${localGraniteGLSL}${mossAgeGLSL}
+${mossFiberGLSL}${summitCliffAirGLSL}${broadleafAgeGLSL}${localGraniteGLSL}${mossAgeGLSL}
 ${layeredAirGLSL}
 ${ravineAirDepthGLSL}
 ${distantForestSilhouetteGLSL}
@@ -625,8 +626,7 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
   // On the visible steep faces of that join, stone breaks through the
   // canopy rather than stretching the forest texture down a wall.
   if(kind==46&&dist>12.&&dist<70.&&p.y<61.&&slope.y<.78&&dir.z>.11){
-    float wall=(1.-smoothstep(.35,.77,slope.y))*(1.-smoothstep(40.,69.,dist))
-       *smoothstep(12.,19.,dist)*(1.-smoothstep(51.,61.,p.y));
+    float wall=cliffWallWeight(dist,p.y,slope.y,dir.z,openAnbo);
     vec2 faultPlane=vec2(p.x*.73+p.z*.35-p.y*.21,p.y+p.x*.22-p.z*.17);
     vec2 plate=faultPlane*vec2(.052,.084);
     float boulder=n(plate+vec2(.25,.65));
@@ -639,7 +639,17 @@ vec3 taikoiwaTerrain(vec3 p,vec3 N,vec3 dir,float dist){
     granite=mix(granite,granite*vec3(.53,.67,.69),grooves*.61);
     vec3 seamMoss=mix(vec3(.040,.064,.038),vec3(.179,.224,.139),porous);
     granite=mix(granite,seamMoss*(.58+.42*reliefLight),grooves*porous*.72);
-    trees=mix(trees,granite,wall*(.54+.46*smoothstep(.21,.71,boulder)));
+    float ledge=cliffLedgeShade(slope.y,forestPatch,boulder);
+    float run=n(faultPlane*vec2(.084,.194)+vec2(.33,.27));
+    float mineral=smoothstep(.28,.80,.62*run+.38*slab);
+    // Cool reflected light in wet gullies remains much dimmer than the
+    // sunlit ridge. Layered rock scars retain depth at the dark join.
+    vec3 reflected=mix(vec3(.062,.085,.092),vec3(.116,.135,.128),mineral);
+    granite+=reflected*(.40+.60*porous)*(.65+.35*ledge)*(1.-aboveTree);
+    float rooted=ledge*smoothstep(.27,.82,.57*forestPatch+.43*run);
+    vec3 mossPocket=mix(vec3(.041,.077,.043),vec3(.155,.214,.109),mineral);
+    granite=mix(granite,mossPocket,rooted*.51);
+    trees=mix(trees,granite,wall*(.54+.46*smoothstep(.21,.71,boulder))*(1.-.48*rooted));
   }
   // Wet shoulders reflect neutral sky between the varied green tree
   // species. Keep the sunny face warm but lift deep greens toward the
