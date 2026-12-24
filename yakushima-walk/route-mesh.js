@@ -8,9 +8,9 @@ import {canopyTile} from './forest-sides.js?v=20261224.2'
 // Main thread and Worker deliberately compile identical geometry, including
 // the light-only shadow batch. Delivery can never change how a tile looks.
 export function buildRouteTile(i,flora=null,rooted=null,named=null){
- const original=chunk(i,flora,rooted,named)
+ const original=chunk(i,flora,rooted,named,undefined,i===0?satsukiCliff(i,SPAN):null)
  const solid=i===1?mergeBanks(original,hiryuBanks()):i>=2&&i<=3?
-   mergeBanks(mergeBanks(original,satsukiBanks(i,SPAN)),satsukiCliff(i,SPAN)):(i===0||i===4)?mergeBanks(original,satsukiCliff(i,SPAN)):original
+   mergeBanks(mergeBanks(original,satsukiBanks(i,SPAN)),satsukiCliff(i,SPAN)):i===4?mergeBanks(original,satsukiCliff(i,SPAN)):original
  const sides=[]
  for(const side of [-1,1]){
    const tile=canopyTile(i,side,solid.stems)

@@ -1740,7 +1740,7 @@ function sights(m,base,yakusugi,named) {
     }
   }
 }
-export function chunk(i,nativeFlora=null,yakusugi=null,named=null,branchOrigin=nearBranchOrigin) {
+export function chunk(i,nativeFlora=null,yakusugi=null,named=null,branchOrigin=nearBranchOrigin,entryCliff=null) {
   const m=new Mesh(121031+i*11593),base=SPAN*i
   m.branchOrigin=branchOrigin
   m.stems=[]
@@ -1769,10 +1769,13 @@ export function chunk(i,nativeFlora=null,yakusugi=null,named=null,branchOrigin=n
   paintAncientGrove(m,base,{path,floor,limit,groundY,random,fern,nativeFlora:useNative})
   packEntryBluffs(m,base,SPAN,{path,groundY,wetBank,random})
   hiryuWallPlates(m,base,SPAN,{path,groundY,stream})
-  packEntryRaincourse(m,base,SPAN,{path,groundY,stream})
   packCreekGarden(m,base,SPAN,{path,limit,groundY,wetBank,random})
   packEntryBankPlants(m,base,SPAN,{path,limit,groundY,wetBank})
   packEpiphyteFerns(m,base,SPAN,{path,limit,groundY,wetBank,random})
+  // The entry rain feeder must sample the complete bank, including the
+  // separately authored outer cliff; this was previously merged too late.
+  if(entryCliff&&base===0)m.append(entryCliff)
+  packEntryRaincourse(m,base,SPAN,{path,groundY,stream})
   return {...m.pack(),stems:m.stems}
 }
 

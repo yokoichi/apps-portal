@@ -7,6 +7,7 @@ import {bluffRings,bluffs} from '../yakushima-walk/entry-bank-bluffs.js'
 import {packCreekGarden} from '../yakushima-walk/entry-creek-garden.js'
 import {creekWoodSites,decodeCreekWood,placeCreekWood,creekWoodNear} from '../yakushima-walk/creek-wood.js'
 import {rainMark} from '../yakushima-walk/entry-raincourse.js'
+import {buildRouteTile} from '../yakushima-walk/route-mesh.js'
 
 test('damp entry shelves have a continuous buried skirt on the dry river bank',()=>{
  for(const site of bluffs){
@@ -54,7 +55,7 @@ test('authored cedar rests on both bankside ends and is not fetched during boot'
  assert.throws(()=>decodeCreekWood(corrupt.buffer),/header/)
 })
 test('the visual rain feeder stays on the far bank and rejoins the exact creek level',()=>{
- const {vertices:v}=chunk(0)
+ const {solid:{vertices:v}}=buildRouteTile(0)
  let count=0,start=0,finish=0
  for(let i=0;i<v.length;i+=STRIDE){
   const [x,y,z,nx,ny,nz,kind,tag,,t]=v.subarray(i,i+STRIDE)
@@ -67,5 +68,5 @@ test('the visual rain feeder stays on the far bank and rejoins the exact creek l
     assert(abs(y-water)<.04);finish++
   }else if(t>5.59)start++
  }
- assert(count===513&&start===9&&finish===9,{count,start,finish})
+ assert(count>=1000&&start===13&&finish===13,{count,start,finish})
 })

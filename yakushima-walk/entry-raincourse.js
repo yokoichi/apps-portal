@@ -6,7 +6,7 @@ const clamp=(v,lo=0,hi=1)=>min(hi,max(lo,v))
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
 const mix=(a,b,t)=>a+(b-a)*t
 const TAU=2*Math.PI
-const N=56,C=8
+const N=224,C=12
 const kindBed=26,kindFilm=24,kindFoam=27
 export const rainMark=.365
 const axes=[
@@ -21,7 +21,7 @@ function curve(t,[z,d,w]){
 }
 function exposedBank(mesh,groundY){
  const B=new Map(),v=mesh.v,f=mesh.f,key=(x,z)=>x+z*4096
- const W=.64,host=new Set([1,26,36,41,52])
+ const W=.64,host=new Set([0,1,18,20,23,26,30,36,41,52,73,76])
  for(let i=0;i<mesh.m;i+=3){
    const a=f[i]*10,b=f[i+1]*10,c=f[i+2]*10
    if(!host.has(v[a+6]))continue
@@ -39,38 +39,57 @@ function exposedBank(mesh,groundY){
  }
  return(x,z)=>{
    const g=groundY(x,z)
-   let y=g
+   let y=-Infinity
    for(const [X,Y,Z,ez,ex,dz,dx,dy,ey] of B.get(key(Math.floor(x/W),Math.floor(z/W)))||[]){
      const p=x-X,q=z-Z,a=p*ez-q*ex,b=q*dx-p*dz
      if(a>=-.001&&b>=-.001&&a+b<=1.001){
        const waterSeat=Y+a*dy+b*ey
-       if(waterSeat<g+1.21)y=max(y,waterSeat)
+       y=max(y,waterSeat)
      }
    }
-   return y
+   return Number.isFinite(y)?y:g
  }
 }
 function branchPoint(t,u,line,{path,groundY,stream,bank},layer){
  const [z,d,w]=curve(t,line),[zz,dd]=curve(clamp(t+.012),line)
  const [za,da]=curve(clamp(t-.012),line)
  const x=path(z)+d,rx=path(zz)+dd-path(za)-da,rz=zz-za
- const size=hypot(rx,rz)||1,s=layer===0?2.20:1.
+ const size=hypot(rx,rz)||1,s=1.
  const X=x-u*rz/size*w*s,Z=z+u*rx/size*w*s
- const water=stream(Z).h,Y=bank(X,Z),g=groundY(X,Z)
+ const water=stream(Z).h,Y=bank(X,Z)
  const rad=1-max(0,abs(u)-.14)**2
- const approach=smooth(.65,.95,t),toe=smooth(.86,1.,t)
- // The crest flattens before its toe tapers away below the current.
- const floor=mix(Y+.020+.037*rad,water+.052+.19*(1.-approach),approach)-.069*toe
- const height=layer===0 ? mix(g-.030,floor-.026,max(0,1-abs(u)**1.28)) :
-   floor+.013+.036*rad*(1.-toe)+.005*sin(t*TAU*4.13+u*3.9)
+ const toe=smooth(.89,1.,t)
+ // Keep the complete stream against the actual visible stone, not the
+ // earlier analytic ground or a time-dependent blend below the bank.
+ // Only blend into the receiving creek after the rock is submerged.
+ const clearance=.022+.021*rad+.002*sin(t*TAU*4.13+u*3.9)
+ const film=max(Y+clearance,water+.018*(1.-toe)+.002)
+ const height=layer===0?Y+.006*rad:film
  return [X,height,Z]
 }
-function submit(m,rows,cols,sample,kind,shade){
+function submit(m,rows,cols,sample,kind,shade,support){
  const grid=[]
  for(let r=0;r<=rows;r++){
   const row=[]
   for(let c=0;c<=cols;c++)row.push(sample(r/rows,c/cols*2.-1.))
   grid.push(row)
+ }
+ // Refine the thin film where a steep facet crosses the interior of
+ // a triangle. Sampling only its corners left small swallowed patches.
+ // The receiving creek toe is never lifted by an unrelated rock.
+ if(support){
+  const weights=[[1/3,1/3,1/3],[.5,.25,.25],[.25,.5,.25],[.25,.25,.5]]
+  for(let pass=0;pass<2;pass++)for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+   const q=grid[r][c],a=grid[r+1][c],b=grid[r][c+1],d=grid[r+1][c+1]
+   for(const corners of [[q,a,b],[a,d,b]]){
+    let lift=0
+    for(const W of weights){
+     const at=[0,1,2].map(i=>corners.reduce((sum,v,j)=>sum+v[i]*W[j],0))
+     lift=max(lift,support(at[0],at[2])+.012-at[1])
+    }
+    if(lift>.002)for(const v of corners)v[1]+=lift
+   }
+  }
  }
  for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
   const p=grid[r][c],a=grid[max(0,r-1)][c],b=grid[min(rows,r+1)][c]
@@ -94,12 +113,18 @@ export function packEntryRaincourse(m,base,span,env){
  env={...env,bank:exposedBank(m,env.groundY)}
  for(const line of axes){
   submit(m,N,C,(t,u)=>branchPoint(t,u,line,env,0),kindBed,(t,u)=>.59+.13*cos(65*t+u*2.4))
-  submit(m,N,C,(t,u)=>branchPoint(t,u,line,env,1),kindFilm,()=>rainMark)
+  const film=submit(m,N,C,(t,u)=>branchPoint(t,u,line,env,1),kindFilm,()=>rainMark,env.bank)
+  const onFilm=(t,u)=>{
+    const a=clamp(t)*N,b=clamp((u+1)*.5)*C,r=min(N-1,Math.floor(a)),c=min(C-1,Math.floor(b)),y=a-r,x=b-c
+    const q=film[r][c],e=film[r+1][c],f=film[r][c+1],g=film[r+1][c+1]
+    return x+y<=1?q.map((v,i)=>v*(1-x-y)+e[i]*y+f[i]*x):
+       e.map((v,i)=>v*(1-x)+f[i]*(1-y)+g[i]*(x+y-1))
+  }
   for(let f=0;f<3;f++){
    const a=.517+f*.112,b=a+.203-f*.035
    submit(m,13,3,(t,u)=>{
     const at=mix(a,b,t),width=(.187+f*.055)*sin(PI*t)+.02
-    const q=branchPoint(at,(f-1)*.43+u*width+.06*sin(t*9.+f),line,env,1)
+    const q=onFilm(at,(f-1)*.43+u*width+.06*sin(t*9.+f))
     return [q[0],q[1]+.006,q[2]]
    },kindFoam,(t,u)=>.49+.32*sin(PI*t))
   }
