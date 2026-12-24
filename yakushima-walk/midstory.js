@@ -20,13 +20,13 @@ export const sites=Object.freeze(layout.map(([z,d,kind,a,s])=>Object.freeze({z,d
 export const midstoryNear=z=>sites.some(site=>Math.abs(z-site.z)<23)
 export function decodeMidstory(bytes) {
   const v=new DataView(bytes)
-  if(v.byteLength<36||v.byteLength>220000||v.getUint32(0)!==0x594b4d32||
+  if(v.byteLength<36||v.byteLength>950000||v.getUint32(0)!==0x594b4d32||
     v.getUint16(4,true)!==3||v.getUint16(6,true)!==18)throw Error('Midstory header')
   const data=[];let p=8
   for(let j=0;j<3;j++) {
     if(p+8>v.byteLength)throw Error('Midstory mesh header')
     const n=v.getUint32(p,true),m=v.getUint32(p+4,true);p+=8
-    if(!n||n>5400||m<3||m>14997||m%3||p+n*18+m*2>v.byteLength)throw Error('Midstory size')
+    if(!n||n>14500||m<3||m>43000||m%3||p+n*18+m*2>v.byteLength)throw Error('Midstory size')
     const vertices=new Float32Array(n*STRIDE),indices=new Uint32Array(m)
     for(let k=0;k<n;k++,p+=18) {
       const xyz=[0,2,4].map(i=>v.getInt16(p+i,true)/1000)
@@ -57,10 +57,32 @@ export function placeMidstory(pack,site,groundY){
     const w=1.-.85*Math.min(1,Math.max(0,y)*.65)
     const yy=root+(groundY(xx,zz)-root)*w+y*site.s-.032
     placed.set([xx,yy,zz,nx*c-nz*s,ny,nx*s+nz*c],i)
+    if(pack.detail&&placed[i+6]===54)placed[i+6]=89
   }
   return {vertices:placed,indices}
 }
+export async function unpackMidstoryDetail(buffer){
+  if(typeof DecompressionStream!=='function'||buffer.byteLength<16||buffer.byteLength>630000)throw Error('Midstory detail bounds')
+  const header=new DataView(buffer),len=header.getUint32(4)
+  if(header.getUint32(0)!==0x594b4d44||len<36||len>950000)throw Error('Midstory detail header')
+  const result=new Uint8Array(len),stream=new Blob([new Uint8Array(buffer,8)]).stream().pipeThrough(new DecompressionStream('deflate'))
+  const reader=stream.getReader();let pos=0
+  try{
+    for(;;){const {value,done}=await reader.read();if(done)break
+      if(pos+value.length>len){await reader.cancel();throw Error('Midstory detail overflow')}
+      result.set(value,pos);pos+=value.length
+    }
+  }finally{reader.releaseLock()}
+  if(pos!==len)throw Error('Midstory detail truncated')
+  const data=decodeMidstory(result.buffer);data.detail=true;return data
+}
 export async function loadMidstory(){
+  if(typeof DecompressionStream==='function'){
+    try{
+      const r=await fetch(new URL('./flora/midstory-detail.ykz?v=20261224.2',import.meta.url))
+      if(r.ok)return await unpackMidstoryDetail(await r.arrayBuffer())
+    }catch{/* Original three models remain available on failure. */}
+  }
   try{
     const r=await fetch(new URL('./flora/midstory.ykm?v=1',import.meta.url))
     return r.ok?decodeMidstory(await r.arrayBuffer()):null
