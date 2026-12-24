@@ -2405,8 +2405,12 @@ void main(){
       vec3 pigment=ink.rgb;
       vec3 ratio=clamp(pigment/vec3(.212,.152,.108),vec3(.57),vec3(1.58));
       float nearPlate=1.-smoothstep(3.2,8.8,dist);
-      base*=mix(vec3(1.),ratio,barkWeight*(.47+.12*nearPlate));
-      base=mix(base,pigment,barkWeight*(.17+.07*nearPlate));
+      // The upright bole has its real unwrapped circumference at eye
+      // level. Let the authored broken plates carry more color there
+      // instead of the overly regular legacy procedural pinstripes.
+      float adoption=kind==2?.64+.16*nearPlate:.47+.12*nearPlate;
+      base*=mix(vec3(1.),ratio,barkWeight*adoption);
+      base=mix(base,pigment,barkWeight*(kind==2?.25+.10*nearPlate:.17+.07*nearPlate));
       vec3 slope=across*(.5-relief.r)+along*(relief.g-.5);
       slope-=N*dot(slope,N);
       N=normalize(N+slope*barkWeight*(1.05+.13*nearPlate));

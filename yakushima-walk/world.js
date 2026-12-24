@@ -1,4 +1,5 @@
 import {seatVisibleTrunk} from './fallen-trunk-seating.js?v=20261224.1'
+import {trunkBarkUV,periodicBarkU} from './cylindrical-bark.js?v=20261224.1'
 import {visibleDeadEnd,sealWoodEnd} from './wood-endgrain.js?v=20261224.1'
 import {closePinnaSite,packClosePinna,closeStalkSite,closeStalkKnots} from './close-pinnae.js?v=20261224.1'
 import {realFernCandidate,packRealFern} from './real-fern.js?v=20261224.1'
@@ -145,7 +146,8 @@ export class Mesh {
   // Rings transported along a centreline, with a fluted base for old cedars.
   tube(points,radii,kind,sides=6,shade=1,colony=0,phase,rooted=false) {
     let axis,run=0
-    const offset=phase??this.R()*11,wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG
+    const offset=phase??this.R()*11,cylindrical=kind===BARK&&trunkBarkUV(points,radii,sides,rooted,path),
+      barkRadius=radii[2],wrap=kind===LOG||kind===ROOT||kind===CABLE||kind===SNAG||cylindrical
     if(kind===BARK&&rooted&&!colony&&cedarTrunkSite(points[0][2],abs(points[0][0]-path(points[0][2])),radii[0],sides,points.length)){
       const refined=cedarTrunkRefine(points,radii,sides,offset)
       points=refined.points;radii=refined.radii;sides=refined.sides
@@ -176,7 +178,7 @@ export class Mesh {
         const p=shift(points[k],n[0]*r,n[1]*r,n[2]*r)
         if(rooted&&k===0)p[1]=min(p[1],groundY(p[0],p[2])-.24)
         this.point(p,surfaceNormal,kind,shade*groove*(k||!fluted||colony?1:.57),
-          wrap?offset+period*i/sides:offset+ca*radii[0],run)
+          cylindrical?periodicBarkU(offset,i,sides,barkRadius):wrap?offset+period*i/sides:offset+ca*radii[0],run)
         if(colony&&i<sides&&n[1]>.24&&cos(j*1.91+k*.8+offset)>-.45)samples.push([p,surfaceNormal])
         if(k&&i<sides){
           const a=base+i,b=base+(wrap?i+1:(i+1)%sides)
