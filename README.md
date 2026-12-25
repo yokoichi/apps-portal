@@ -8,7 +8,7 @@ GitHub Pages で公開するアプリポータル用の静的サイトです。
 - Ichikeshi URL: https://apps.yokoichi.jp/ichikeshi/ (en: https://apps.yokoichi.jp/ichikeshi/en/)
 - Xブックマークエクスポーター URL: https://apps.yokoichi.jp/x-bookmark-exporter/ (Chrome Web Store公開中)
 - Xブックマークエクスポーター Privacy: https://apps.yokoichi.jp/x-bookmark-exporter/privacy/
-- まとめて非表示 for メルカリ（メルカリ非公式） URL: https://apps.yokoichi.jp/matomete-hihyoji/ (Chrome Web Store申請準備中)
+- まとめて非表示 for メルカリ（メルカリ非公式） URL: https://apps.yokoichi.jp/matomete-hihyoji/ (Chrome Web Store公開中)
 - まとめて非表示 for メルカリ Privacy: https://apps.yokoichi.jp/matomete-hihyoji/privacy/
 - AI Label Remover URL: https://apps.yokoichi.jp/ai-label-remover/ (en: https://apps.yokoichi.jp/ai-label-remover/en/) (ブラウザ内C2PA削除ツール＋Lightroom Classicプラグイン配布)
 - Google Pixel to mac Video Fixer URL: https://apps.yokoichi.jp/video-fixer/ (旧URL https://video-fixer.pages.dev/ から移設。ブラウザ内でVP9 mp4をH.264に変換)
