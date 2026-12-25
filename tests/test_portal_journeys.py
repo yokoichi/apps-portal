@@ -43,14 +43,27 @@ class Document(HTMLParser):
 
 
 class PortalJourneyTests(unittest.TestCase):
-    def test_root_offers_ten_named_single_detail_links(self):
+    def test_root_offers_twelve_named_single_detail_links(self):
         d = Document(ROOT / 'index.html')
         rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
         self.assertEqual([urlsplit(urljoin(ORIGIN + '/', a['href'])).path for a in rows],
-                         ['/yorishiro/', '/tozankinen/', '/ichikeshi/', '/kokomemo/', '/realtime-search-shortcut/', '/x-bookmark-exporter/', '/matomete-hihyoji/', '/video-fixer/', '/ai-label-remover/', '/face-mosaic/', '/photo-collage/'])
-        for a, name in zip(rows, ['Yorishiro', '登山記念', '位置消し', 'kokomemo', 'リアルタイム検索', 'Xブックマークエクスポーター', 'まとめて非表示 for メルカリ', 'Google Pixel to mac Video Fixer', 'AI Label Remover', '顔モザイク加工', 'フォトコラージュ作成']):
+                         ['/yorishiro/', '/tozankinen/', '/ichikeshi/', '/kokomemo/', '/realtime-search-shortcut/', '/x-bookmark-exporter/', '/matomete-hihyoji/', '/video-fixer/', '/ai-label-remover/', '/face-mosaic/', '/photo-collage/', '/yakushima-walk/'])
+        for a, name in zip(rows, ['Yorishiro', '登山記念', '位置消し', 'kokomemo', 'リアルタイム検索', 'Xブックマークエクスポーター', 'まとめて非表示 for メルカリ', 'Google Pixel to mac Video Fixer', 'AI Label Remover', '顔モザイク加工', 'フォトコラージュ作成', '白谷雲水峡']):
             self.assertIn(name, a.get('aria-label', ''))
         self.assertEqual(d.nested_controls, [])
+
+    def test_yakushima_walk_entry_on_both_portal_languages(self):
+        for page, label in [('index.html', '白谷雲水峡'), ('en/index.html', 'Yakushima')]:
+            d = Document(ROOT / page)
+            base = ORIGIN + '/' + page.removesuffix('index.html')
+            rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
+            hits = [a for a in rows if urlsplit(urljoin(base, a['href'])).path == '/yakushima-walk/']
+            self.assertEqual(len(hits), 1, page)
+            self.assertIn(label, hits[0]['aria-label'])
+            if page.startswith('en/'):
+                self.assertEqual(hits[0].get('hreflang'), 'ja')
+            icons = [a for a in d.by_tag('img') if urlsplit(urljoin(base, a['src'])).path == '/yakushima-walk/icon.svg']
+            self.assertEqual(len(icons), 1, page)
 
     def test_home_pages_omit_support_and_legal_links(self):
         for page in ['index.html', 'en/index.html']:
@@ -176,7 +189,7 @@ class PortalJourneyTests(unittest.TestCase):
         for filename in ['index.html', 'en/index.html']:
             d = Document(ROOT / filename)
             rows = [a for a in d.by_tag('a') if 'portal-row' in a.get('class', '').split()]
-            self.assertEqual(len(rows), 11)
+            self.assertEqual(len(rows), 12)
             self.assertTrue(rows[9]['href'].endswith('face-mosaic/en/' if filename.startswith('en/') else 'face-mosaic/'))
             self.assertTrue(rows[7]['href'].endswith('video-fixer/'))
             self.assertTrue(rows[8]['href'].endswith('ai-label-remover/en/' if filename.startswith('en/') else 'ai-label-remover/'))
